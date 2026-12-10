@@ -1,11 +1,12 @@
 # Implementation status
 
-Current goal: 1 | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: 2 | Awaiting combined physical validation | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
-| 1 | PARTIAL — awaiting physical validation | Build and 8 synthetic assertions passed | Git commit containing this log |
-| 2–7 | NOT STARTED | — | — |
+| 1 | PARTIAL — stopped by operator; remaining physical validation deferred to Goal 2 | Build and 8 synthetic tests passed; preliminary Mac Chrome GPU observation | a05db5d |
+| 2 | PARTIAL | Build and 12 automated tests passed; physical acceptance pending | Goal 2 implementation commit |
+| 3–7 | NOT STARTED | — | — |
 | E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
 
 ## Goal 1 acceptance
@@ -15,12 +16,31 @@ Current goal: 1 | Scope: proposed A | Productive elapsed: awaiting operator cloc
 | Scaffold and build | PASS | npm run build, TypeScript and Vite 7.3.8 |
 | Synthetic squat/geometry | PASS | npm test, 8/8: degenerate angle, valid cycle with no early/duplicate award, partial, lean, stationary, start at bottom, stale and lost recovery |
 | Local page and versioned model available | PASS | Vite on 127.0.0.1:5173, curl page and 200 model response; USB reverse installed for CPH2585 |
-| Mac Chrome GPU and CPU camera, retry and release | NOT TESTED | Requires operator |
+| Mac Chrome GPU camera startup | PASS (preliminary) | Operator confirmed live camera and GPU inference in Chrome |
+| Mac Chrome CPU fallback, retry and release | NOT TESTED | Requires operator |
 | OnePlus Chrome GPU and CPU camera, retry and release | NOT TESTED | Requires operator |
 | Per-device side and diagonal: ≥12 unique pose Hz, ≥95% required coverage, ≤250 ms p95 response target | NOT TESTED | UI exposes callback-to-result proxy, not physical motion-to-display latency |
 | Per-device ≥4/5 qualifying cycles, zero awards on five negatives and on loss/recovery | NOT TESTED | Requires operator |
 | Optional auth, public HTTPS, step/duck | NOT TESTED | Deferred from first pass |
 
-Enabled: unranked camera probe only. MediaPipe Tasks Vision 0.10.17, Google Lite float16 v1, GPU first with automatic or manually forced CPU, main-thread latest distinct frame scheduling. SHA-256: 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a. Model is fetched locally using README steps. License for public redistribution remains to be verified. No deployment URL. Browser network privacy audit remains untested.
+### Preliminary live observation — MacBook Chrome
 
-Next human action: run the live Mac and OnePlus protocol in chat and provide device/view metrics, counts, CPU fallback and stop/retry observations, and productive elapsed time. Choose a supported fitness path after evidence. Goal 2 requires separate authorization.
+Operator reported GPU at 640 × 480, 29.9 unique pose Hz, 20.2 ms p95 callback-to-result proxy, and 15.8 ms p95 inference. Coverage was 0.0% with the lower body outside the frame. While seated, tracking loss displayed correctly and the practice count remained 0.
+
+Full-body tracking, squat recognition, CPU fallback, tracking recovery, and OnePlus validation remain NOT TESTED. The seated sample does not establish the supported-framing coverage or movement gates.
+
+Goal 1 enabled the unranked camera probe. MediaPipe Tasks Vision 0.10.17, Google Lite float16 v1, GPU first with automatic or manually forced CPU, main-thread latest distinct frame scheduling. SHA-256: 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a. Model is fetched locally using README steps. License for public redistribution remains to be verified. No deployment URL. Browser network privacy audit remains untested.
+
+The operator conditionally authorized Goal 2 with the existing camera pipeline and checkpoint preserved. Run the deferred physical acceptance checks in GOALS.md once the complete Squat Challenge is available. Record actual results per device and choose a supported fitness path from that evidence.
+
+## Goal 2 acceptance
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Production build | PASS | npm run build, TypeScript and Vite 7.3.8 |
+| Synthetic repetition logic and round clock | PASS | npm test, 12/12 across squat and round suites |
+| Local challenge | Implemented | 3-second countdown, 45-second monotonic round, practice and active scores, tracking feedback, stop, unranked results, replay |
+| MacBook and OnePlus physical acceptance | NOT TESTED | Combined Goal 1/2 checks in GOALS.md pending operator |
+| Supported camera profile and ranked eligibility | NOT TESTED | Requires physical evidence; challenge is local and unranked |
+
+No physical result was inferred from synthetic cases. Productive elapsed time is awaiting the operator clock. Next human action: run the combined device protocol after opening the challenge. Goal 3 has not started.

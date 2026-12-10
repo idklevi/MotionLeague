@@ -62,3 +62,28 @@ it.each(['lost', 'stale'] as const)('discards a pending rep on %s observations a
   hold(900, 'top');
   expect(probe.count).toBe(1);
 });
+
+it('requires a return and treats a bottom bounce as part of the same cycle', () => {
+  const {probe, hold} = setup();
+  hold(2700, 'top');
+  hold(1100, 'bottom');
+  hold(300, 'partial');
+  hold(500, 'bottom');
+  expect(probe.count).toBe(0);
+  hold(800, 'top');
+  expect(probe.count).toBe(1);
+});
+
+it('requires a fresh standing dwell at the round boundary', () => {
+  const {probe, hold} = setup();
+  hold(2700, 'top');
+  expect(probe.ready).toBe(true);
+  hold(1700, 'bottom');
+  probe.lose();
+  hold(800, 'top');
+  expect(probe.ready).toBe(true);
+  expect(probe.count).toBe(0);
+  hold(1700, 'bottom');
+  hold(800, 'top');
+  expect(probe.count).toBe(1);
+});

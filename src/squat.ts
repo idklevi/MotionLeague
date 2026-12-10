@@ -30,6 +30,12 @@ export class SquatProbe {
   private dwell?: number;
   private fresh = 0;
 
+  get ready() {
+    return this.valid && this.armed && !this.start && this.angle >= 160 &&
+      !!this.baseline && !!this.filter &&
+      Math.abs(this.filter[1].y - this.baseline.hip) <= .07 * this.baseline.length;
+  }
+
   lose() {
     this.valid = false;
     this.cue = 'Tracking lost. Return to standing in frame.';
@@ -112,7 +118,10 @@ export class SquatProbe {
       return false;
     }
     if (!this.start) {
-      if (top) this.standingAngle = angle;
+      if (top) {
+        this.standingAngle = angle;
+        if (this.cue !== 'Rep counted' && this.cue !== 'Cycle too short') this.cue = 'Ready. Lower when comfortable.';
+      }
       if (angle < 145 || drop > .08) {
         this.start = {t: frame.time, angle: this.standingAngle};
         this.cue = 'Lower';
