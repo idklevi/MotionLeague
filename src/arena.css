@@ -1,0 +1,170 @@
+:root {
+  --yellow: #ffd900; --purple: #6900c8; --pink: #f50092; --lime: #a7d82e;
+  --cyan: #00d4e8; --ink: #18151b; --paper: #fff9ed; --white: #fff;
+  --fitness-stage: #273522; --warning: #ffda5b;
+  --grid: 52px; --gutter: 48px;
+  font: 16px/1.45 "Space Grotesk", system-ui, sans-serif;
+  color: var(--ink); background-color: var(--yellow);
+  background-image: linear-gradient(to right, #18151b1f 1px, transparent 1px), linear-gradient(to bottom, #18151b1f 1px, transparent 1px);
+  background-size: var(--grid) var(--grid);
+}
+* { box-sizing: border-box; }
+.wrap { width: min(1200px, calc(100% - 2 * var(--gutter))); max-width: none; margin-inline: auto; padding: 0; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3, .brand { font-family: "Bricolage Grotesque", "Arial Black", system-ui, sans-serif; font-weight: 950; letter-spacing: -.045em; line-height: 1; }
+h2 { font-size: clamp(1.65rem, 3vw, 2.75rem); }
+h3 { font-size: 1.35rem; }
+a { color: inherit; }
+.site-header { min-height: 72px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 2px solid var(--ink); }
+.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; text-decoration: none; font-size: 1.4rem; }
+.brand svg { width: 40px; height: 40px; border: 2px solid var(--ink); border-radius: 8px; background: var(--pink); box-shadow: 2px 2px var(--ink); }
+.site-header nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.site-header nav a { display: inline-grid; place-items: center; min-height: 44px; padding-inline: 10px; text-decoration: none; font-size: .9rem; font-weight: 750; }
+.site-header nav a[aria-current] { text-decoration: underline 3px var(--purple); text-underline-offset: 5px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+main:focus { outline: none; }
+button, .button {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  background: var(--yellow); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px;
+  padding: 8px 15px; font: inherit; font-weight: 800; text-decoration: none; cursor: pointer;
+  box-shadow: 4px 4px var(--ink); transition: transform 140ms, box-shadow 140ms;
+}
+.primary { background: var(--purple); color: var(--white); }
+button:not(:disabled):hover, .button:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px var(--ink); }
+button:not(:disabled):active, .button:active { transform: translate(2px,2px); box-shadow: 2px 2px var(--ink); }
+button:disabled { opacity: .65; cursor: default; }
+.chip { display: inline-block; width: fit-content; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 4px 8px; font-size: .78rem; font-weight: 850; }
+.poster { min-height: 435px; position: relative; isolation: isolate; display: grid; justify-items: center; align-content: center; gap: 22px; padding: 28px 0 32px; }
+.hero-type { display: grid; justify-items: center; font-size: clamp(56px, 8vw, 112px); color: var(--purple); line-height: .86; text-transform: uppercase; -webkit-text-stroke: 2px var(--ink); text-shadow: 4px 4px var(--ink); }
+.hero-top { transform: rotate(-4deg) translateX(-22px); }
+.hero-bottom { transform: rotate(3deg) translateX(18px); }
+.speech { z-index: 1; position: relative; display: block; background: var(--lime); color: var(--yellow); line-height: .88; padding: 6px 32px 14px; border: 3px solid var(--ink); border-radius: 20px; box-shadow: 6px 6px var(--ink); transform: rotate(2deg); }
+.speech::after { content: ""; position: absolute; right: 13%; bottom: -16px; width: 23px; height: 23px; background: var(--lime); border: solid var(--ink); border-width: 0 3px 3px 0; transform: skewY(43deg); }
+.poster > p { font-size: clamp(.95rem, 2vw, 1.18rem); font-weight: 850; text-align: center; }
+.sticker { display: block; width: clamp(64px, 11vw, 148px); flex: none; }
+.poster .sticker, .poster-badge { position: absolute; pointer-events: none; }
+.poster-pad { left: 8%; top: 23%; transform: rotate(-19deg); }
+.poster-bolt { right: 9%; top: 12%; transform: rotate(9deg); }
+.poster-watch { right: 8%; bottom: 11%; transform: rotate(14deg); }
+.poster-weight { left: 22%; bottom: 7%; width: 82px; transform: rotate(-22deg); }
+.poster-badge { left: 9%; bottom: 9%; display: grid; place-items: center; text-align: center; width: 80px; aspect-ratio: 1; background: var(--purple); color: var(--white); border: 3px solid var(--ink); border-radius: 50%; box-shadow: 4px 4px var(--ink); font-size: .77rem; font-weight: 950; line-height: 1.03; transform: rotate(-13deg); }
+.choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }
+.choice, .catalogue, .branch-hero, .notice-panel, .results-frame, .practice-panel, .preview-set, .challenge-intro {
+  border: 3px solid var(--ink); border-radius: 18px; box-shadow: 7px 7px var(--ink);
+}
+.choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 165px; padding: 16px 22px; text-decoration: none; transition: transform 140ms, box-shadow 140ms; }
+.choice:hover { transform: translate(-2px,-2px); box-shadow: 9px 9px var(--ink); }
+.choice:active { transform: translate(2px,2px); box-shadow: 5px 5px var(--ink); }
+.choice h2 { margin-top: 9px; }
+.choice p { font-weight: 850; margin-top: 6px; }
+.choice small { font-size: .87rem; }
+.choice-arcade, .catalogue, .results-frame { background: var(--purple); color: var(--white); }
+.choice-fitness, .branch-hero { background: var(--lime); }
+.catalogue { margin-top: 32px; padding: 24px; border-width: 4px; }
+.catalogue > h2 { width: fit-content; padding: 8px 14px; color: var(--ink); background: var(--yellow); border: 2px solid var(--ink); border-radius: 10px; box-shadow: 4px 4px var(--ink); margin: 0 0 20px; }
+.activity-card { max-width: 340px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 16px; padding: 10px; }
+.squat-art { display: block; width: 100%; border: 2px solid var(--ink); border-radius: 10px; }
+.activity-card > div { padding: 12px 4px 5px; }
+.activity-card p { margin: 7px 0 12px; }
+.branch-hero, .challenge-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 35%); gap: 22px; align-items: center; margin-top: 24px; padding: clamp(16px, 4vw, 48px); }
+.branch-hero h1, .notice-panel h1, .challenge h1 { color: var(--purple); font-size: clamp(2.5rem, 7vw, 5.5rem); margin-block: 12px; }
+.branch-hero h1 { text-transform: uppercase; }
+.challenge-intro .squat-art, .branch-hero .squat-art { max-width: 340px; justify-self: end; }
+.notice-panel, .challenge-intro, .practice-panel { background: var(--paper); }
+.notice-panel { margin-top: 32px; padding: 24px; }
+.notice-panel .button { margin-top: 16px; }
+.site-footer { padding-block: 32px 22px; display: flex; justify-content: space-between; gap: 12px; font-size: .875rem; }
+.challenge { padding-bottom: 32px; }
+.preview-set { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr); gap: 0; margin-top: 24px; background: var(--paper); overflow: hidden; }
+.preview-set.hidden { display: none; }
+.squat-preview { width: 100%; position: relative; align-self: start; background: var(--fitness-stage); }
+.squat-preview video { width: 100%; height: auto; max-height: none; background: var(--fitness-stage); }
+.squat-preview video:not([src]) { min-height: 0; }
+.squat-preview:has(.preview-placeholder) video { aspect-ratio: 4/3; }
+.preview-placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: var(--paper); font-weight: 800; text-align: center; padding: 12px; }
+.framing-guide { position: absolute; inset: 6% 12%; border: 2px dashed #fff9edb3; border-radius: 14px; pointer-events: none; }
+.setup-panel { padding: 20px; display: grid; align-content: start; gap: 12px; }
+.setup-panel h2, .practice-panel h2 { font-size: clamp(1.35rem, 3vw, 2rem); }
+.setup-status { background: var(--lime); padding: 8px; border: 2px solid var(--ink); border-radius: 8px; overflow-wrap: anywhere; }
+.warning { background: var(--warning); color: var(--ink); }
+.diagnostics { font-size: .82rem; }
+.diagnostics summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
+.diagnostics output { margin-top: 6px; }
+.practice-panel { margin-top: 20px; padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.practice-panel p { margin-top: 7px; }
+.game-screen { width: 100%; max-width: none; min-height: 100vh; min-height: 100dvh; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: var(--ink); color: var(--paper); }
+.game-screen :focus-visible { outline-color: var(--paper); }
+.game-hud { width: min(100%, 960px); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.game-hud > div { display: grid; min-width: 0; }
+.game-hud > div:last-child { text-align: right; }
+.game-hud > div > span { font-size: .75rem; font-weight: 850; letter-spacing: .1em; }
+.game-hud strong, .result-count, .countdown { font: 950 clamp(56px, 9vw, 112px)/.95 "Space Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.game-hud > div:first-child strong { color: var(--lime); animation: score-pop 200ms ease-out; }
+.game-hud > div:last-child strong { font-size: clamp(32px, 6vw, 64px); }
+.tracking { background: var(--lime); }
+.game-screen .preview-set { display: block; width: fit-content; border-color: var(--lime); margin: 0; box-shadow: none; background: var(--fitness-stage); }
+.game-screen .squat-preview video { width: 100%; height: auto; }
+.game-screen .squat-preview { width: fit-content; }
+.game-controls { position: sticky; bottom: 0; width: min(100%, 960px); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; background: var(--ink); }
+.game-controls p { font-size: clamp(1rem, 3vw, 1.65rem); font-weight: 850; }
+.game-controls button { flex: none; }
+.rep-cue { color: var(--lime); }
+.countdown { position: absolute; inset: 0; width: 1.4em; height: 1.4em; margin: auto; display: grid; place-items: center; background: var(--yellow); color: var(--purple); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 6px 6px var(--ink); }
+.results-frame { max-width: 680px; margin: 40px auto; padding: clamp(14px, 4vw, 32px); }
+.score-ticket { text-align: center; padding: 24px 12px; border: 3px solid var(--ink); border-radius: 12px; color: var(--ink); background: var(--paper); }
+.score-ticket .controls { justify-content: center; margin-top: 18px; }
+.result-count { color: var(--purple); margin: 8px 0; }
+@keyframes score-pop { from { transform: scale(.94); } to { transform: scale(1); } }
+@media (max-width: 920px) {
+  :root { --gutter: 24px; }
+  .poster-pad, .poster-badge { left: 3%; }
+  .poster-bolt, .poster-watch { right: 3%; }
+  .poster-weight { display: none; }
+}
+@media (max-width: 640px) {
+  :root { --gutter: 16px; --grid: 36px; }
+  .site-header { padding-block: 6px; flex-wrap: wrap; gap: 0; }
+  .site-header nav { width: 100%; gap: 4px; }
+  .site-header nav a { flex: 1; padding-inline: 4px; }
+  .poster { min-height: 322px; gap: 16px; padding: 24px 0 20px; }
+  .hero-type { font-size: clamp(44px, 12vw, 68px); -webkit-text-stroke-width: 1.5px; text-shadow: 3px 3px var(--ink); }
+  .hero-top { transform: rotate(-4deg) translateX(-8px); }
+  .hero-bottom { transform: rotate(3deg) translateX(8px); }
+  .speech { padding: 6px 18px 10px; border-radius: 12px; }
+  .speech::after { width: 16px; height: 16px; bottom: -12px; }
+  .poster-pad { left: 0; top: 47%; transform: rotate(-13deg); }
+  .poster-bolt { right: 0; top: 24%; }
+  .poster-badge, .poster-watch { display: none; }
+  .choices, .preview-set { grid-template-columns: 1fr; }
+  .choice { min-height: 135px; padding: 12px 14px; }
+  .catalogue { padding: 16px; }
+  .branch-hero, .challenge-intro { grid-template-columns: 1fr; padding: 16px; }
+  .branch-hero .squat-art, .challenge-intro .squat-art { width: min(100%, 240px); justify-self: start; }
+  .practice-panel { align-items: start; flex-direction: column; }
+  .site-footer { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+.challenge-intro a { display: inline-flex; min-height: 44px; align-items: center; }
+.squat-preview canvas { pointer-events: none; }
+@media (max-width: 640px) {
+  .poster { min-height: 292px; }
+  .poster-bolt { top: 13%; }
+  .challenge-intro { grid-template-columns: minmax(0, 1fr) 86px; gap: 8px; }
+  .challenge-intro .squat-art { width: 100%; }
+  .challenge-intro h1 { font-size: clamp(1.85rem, 8vw, 3.1rem); }
+  .setup-panel { padding: 14px; gap: 10px; }
+}
+@media (max-width: 360px) {
+  .challenge-intro { grid-template-columns: 1fr; }
+  .challenge-intro .squat-art { display: none; }
+  .choice .sticker { width: 56px; }
+}
+@media (max-width: 640px) {
+  .squat-preview:has(.preview-placeholder) video { aspect-ratio: 16/7; }
+  .branch-hero h1 { font-size: clamp(2rem, 8.4vw, 3.4rem); }
+}
+@media (max-width: 360px) {
+  .poster-bolt { top: 9%; }
+}

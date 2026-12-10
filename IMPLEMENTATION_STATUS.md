@@ -1,12 +1,13 @@
 # Implementation status
 
-Current goal: none | Goal 2 automated acceptance complete; physical acceptance deferred to Goal 7 | Goal 3 conditionally authorized, not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: none | Goal 3 delivered; physical acceptance deferred to Goal 7 | Goal 4 not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
 | 1 | PARTIAL — stopped by operator; remaining physical validation deferred to Goal 2 | Build and 8 synthetic tests passed; preliminary Mac Chrome GPU observation | a05db5d |
 | 2 | PARTIAL overall; automated acceptance PASS | Build, 18 automated tests and headless Chrome smoke passed; physical acceptance deferred to Goal 7 | Goal 2 automated acceptance commit |
-| 3–7 | NOT STARTED | — | — |
+| 3 | PASS for implementation and automated UI acceptance | Build, 18 regression tests and headless Chrome responsive checks passed | Goal 3 design commit |
+| 4–7 | NOT STARTED | — | — |
 | E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
 
 ## Goal 1 acceptance
@@ -71,3 +72,11 @@ Build and 15 automated tests passed, including frame ID deduplication, diagnosti
 - `npm test` passed 18/18 across three suites. Deterministic landmarks cover calibration, complete and incomplete reps, posture negatives, bounce/duplicate suppression, too-fast and timed-out cycles, repeated/out-of-order/stale observations and tracking recovery. Separate automated checks cover presented frame deduplication and round clock/scoring boundaries.
 - `npm run build` passed. `node scripts/squat-browser-smoke.mjs` passed against local Vite in Chrome with camera permission denied. It checks both pages, initial camera opt-in, the disabled start gate before calibration and after denial, Stop resetting the denial state, and uncaught exceptions. Initial DevTools permission descriptor was rejected; the corrected descriptor passed. No camera feed was simulated.
 - NOT TESTED until Goal 7: supported-framing pose Hz and coverage by device/view, physical latency, physical valid/invalid rep counts, live recovery, GPU/CPU and stop/replay checks not already observed, and OnePlus physical validation. Preserve local unranked status. Goal 3 is conditionally authorized and has not started.
+
+### Goal 3 — MotionLeague design and Fitness Arena
+
+- Reinspected the supplied reference. Delivered the yellow grid landing, outlined hero with a lime speech bubble, original inline SVG stickers and squat illustration, both branch choices, purple fitness catalogue, shared navigation and availability screens. Arcade and rankings have no playable content or placeholder data.
+- Redesigned the squat introduction, camera framing and opt-in, loading and denial states, calibration and practice, dark full viewport HUD with existing live overlay, countdown and timer, tracking feedback, stop, unranked results and replay. Optional sound defaults off. Camera manager, frame scheduling, skeleton filter, squat detector and round/scoring modules were preserved.
+- PASS: `npm run build`, `npm test` (18/18), `git diff --check`. Headless Chrome passed keyboard branch navigation and focus, routes and unavailable messages, camera opt-in/denial and reset, disabled start until readiness, reduced motion, 44px controls, no horizontal overflow and no uncaught runtime exceptions. Command: `MOTIONLEAGUE_SCREENSHOTS=<output-directory> node scripts/squat-browser-smoke.mjs`.
+- Captured 15 viewport screenshots for home, fitness and squat setup at 1440, 1280, 768, 390 and 320 CSS px, plus a 390px permission denial screenshot. Inspected the requested widths and adjusted mobile sticker clearance, headline, intro and empty preview spacing. Screenshots are in the chat visualization directory under `goal-3`.
+- NOT TESTED: live camera-driven gameplay layout, physical tracking and cleanup across actual devices, and audio audibility. These are deferred to the combined Goal 7 session. No public deployment or ranking. Productive wall clock remains operator tracked. Goal 4 has not started.

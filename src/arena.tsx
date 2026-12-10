@@ -1,0 +1,125 @@
+import {useEffect, useRef, useState} from 'react';
+import type {ReactNode} from 'react';
+
+type ArtKind = 'controller' | 'bolt' | 'watch' | 'weight';
+function Sticker({kind, className = ''}: {kind: ArtKind; className?: string}) {
+  return <svg className={'sticker ' + className} viewBox="0 0 140 112" aria-hidden="true" fill="none" stroke="#18151b" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round">
+    {kind === 'controller' && <>
+      <path d="M69 36c0-17 6-22 21-22h8" />
+      <path fill="#6900c8" d="M39 40h61q22 0 26 23l4 21q2 16-13 17-8 0-23-16H49Q33 105 24 101 9 99 13 82l6-22q5-20 20-20Z"/>
+      <path fill="#f50092" d="M39 34h61q22 0 26 23l4 21q2 16-13 17-8 0-23-16H49Q33 99 24 95 9 93 13 76l6-22q5-20 20-20Z"/>
+      <path fill="#ffd900" d="M37 49h9v8h8v9h-8v8h-9v-8h-8v-9h8Z"/>
+      <circle cx="103" cy="53" r="5" fill="#00d4e8"/><circle cx="113" cy="64" r="5" fill="#ffd900"/>
+      <path d="M64 62h12M64 69h8"/>
+    </>}
+    {kind === 'bolt' && <><path fill="#6900c8" d="M83 8 31 63h35l-10 44 56-60H76Z"/><path fill="#00d4e8" d="M76 4 23 57h36l-11 43 56-59H70Z"/><path d="m14 26 9 5m90 47 13 4m-11-66 7-7"/></>}
+    {kind === 'watch' && <><circle cx="70" cy="63" r="39" fill="#6900c8"/><circle cx="67" cy="57" r="38" fill="#fff9ed"/><path fill="#f50092" d="M58 9h19v11H58Z"/><path d="m92 27 7-8"/><circle cx="67" cy="57" r="27" fill="#00d4e8"/><path d="M67 37v20l13 8m-35-8h5m34 0h5m-22 18v5"/></>}
+    {kind === 'weight' && <><path fill="#fff9ed" d="M24 47h92v20H24Z"/><rect x="12" y="35" width="22" height="44" rx="6" fill="#00d4e8"/><rect x="31" y="24" width="23" height="66" rx="7" fill="#6900c8"/><rect x="86" y="24" width="23" height="66" rx="7" fill="#6900c8"/><rect x="108" y="35" width="20" height="44" rx="6" fill="#00d4e8"/><path d="M41 38v32m55-32v32"/></>}
+  </svg>;
+}
+
+export function SquatArt() {
+  return <svg className="squat-art" viewBox="0 0 320 240" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
+    <rect width="320" height="240" fill="#a7d82e"/>
+    <path d="M0 35h320M0 70h320M0 105h320M0 140h320M0 175h320M0 210h320M35 0v240M70 0v240M105 0v240M140 0v240M175 0v240M210 0v240M245 0v240M280 0v240" stroke="#18151b" opacity=".16"/>
+    <circle cx="222" cy="121" r="79" fill="#ffd900" stroke="#18151b" strokeWidth="3"/>
+    <path d="M14 200h291" stroke="#18151b" strokeWidth="4"/>
+    <g fill="none" stroke="#18151b" strokeWidth="20">
+      <path d="m85 120 3 40-2 29M83 119l-8 40-5 29m22-112 14 23 13-10"/>
+      <path d="m212 135 43 11-20 44m-27-54 33 24-19 29m-4-86 25 13 34-19"/>
+    </g>
+    <g fill="none" strokeWidth="12">
+      <path d="m85 120 3 40-2 29M83 119l-8 40-5 29" stroke="#6900c8"/>
+      <path d="m212 135 43 11-20 44m-27-54 33 24-19 29" stroke="#6900c8"/>
+      <path d="m92 76 14 23 13-10m99 14 25 13 34-19" stroke="#fff9ed"/>
+    </g>
+    <g stroke="#18151b" strokeWidth="4">
+      <path fill="#f50092" d="M77 70q12-7 23 5l-5 49H72Z"/>
+      <path fill="#f50092" d="M210 95q12-6 23 5l-12 44-26-8Z"/>
+      <circle cx="88" cy="49" r="15" fill="#fff9ed"/><circle cx="231" cy="78" r="15" fill="#fff9ed"/>
+      <path fill="#18151b" d="M73 48q1-20 22-15l7 9-13-2-5 8Zm143 27q3-18 22-14l8 10-12-2-6 6Z"/>
+      <path fill="#00d4e8" d="M62 185h14l11 7v7H62Zm17 0h14l11 7v7H79Zm134 0h14l11 7v7h-25Zm16 0h14l11 7v7h-25Z"/>
+      <path fill="none" d="M135 105q19-15 38-5m-9-11 10 11-13 4m99-52 13-8m-5 20 16-3"/>
+    </g>
+  </svg>;
+}
+
+export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings';
+function currentPage(): Page {
+  const hash = location.hash.slice(1);
+  return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' ? hash : 'home';
+}
+
+export function Shell({challenge}: {challenge: (chrome: ReactNode) => ReactNode}) {
+  const [page, setPage] = useState(currentPage);
+  const previous = useRef(page);
+  useEffect(() => {
+    const navigate = () => setPage(currentPage());
+    window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
+  }, []);
+  useEffect(() => {
+    if (previous.current !== page) {
+      previous.current = page;
+      window.scrollTo(0, 0);
+      document.querySelector<HTMLElement>('main')?.focus({preventScroll: true});
+    }
+  }, [page]);
+
+  const header = <header className="site-header wrap">
+    <a className="brand" href="#home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="m6 28 7-16 5 10 8-10-2 15h10" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"/></svg>MotionLeague</a>
+    <nav aria-label="Main navigation">
+      {([['home','Home'],['fitness','Fitness'],['arcade','Arcade'],['rankings','Rankings']] as const).map(([id, label]) =>
+        <a key={id} href={'#' + id} aria-current={page === id || (page === 'squats' && id === 'fitness') ? 'page' : undefined}>{label}</a>)}
+    </nav>
+  </header>;
+  const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
+
+  if (page === 'squats') return <>{challenge(header)}</>;
+  return <>{header}<main className="wrap" tabIndex={-1}>
+    {page === 'home' && <>
+      <section className="poster">
+        <Sticker kind="controller" className="poster-pad"/><Sticker kind="bolt" className="poster-bolt"/>
+        <Sticker kind="watch" className="poster-watch"/><Sticker kind="weight" className="poster-weight"/>
+        <span className="poster-badge" aria-hidden="true">MOVE<br/>TO PLAY</span>
+        <h1 className="hero-type" aria-label="Feeling lazy today?">
+          <span aria-hidden="true" className="hero-top">Feeling</span>
+          <span aria-hidden="true" className="speech">Lazy</span>
+          <span aria-hidden="true" className="hero-bottom">Today?</span>
+        </h1>
+        <p>Either way, you’re going to move.</p>
+      </section>
+      <section className="choices" aria-label="Choose your arena">
+        <a className="choice choice-arcade" href="#arcade">
+          <div><span className="chip">Coming later</span><h2>Yes, I’m lazy!</h2><p>Motion Arcade</p><small>Play. Dodge. Have fun.</small></div><Sticker kind="controller"/>
+        </a>
+        <a className="choice choice-fitness" href="#fitness">
+          <div><span className="chip">Solo practice</span><h2>No, let’s move!</h2><p>Fitness Arena</p><small>Make every rep count.</small></div><Sticker kind="weight"/>
+        </a>
+      </section>
+      <Catalogue title="Pick your challenge"/>
+    </>}
+    {page === 'fitness' && <>
+      <section className="branch-hero">
+        <div><span className="chip">Fitness Arena</span><h1>Make every<br/>rep count.</h1><p>Move at your pace in a solo squat challenge.</p></div>
+        <SquatArt/>
+      </section>
+      <Catalogue title="Fitness challenges"/>
+    </>}
+    {(page === 'arcade' || page === 'rankings') && <section className="notice-panel">
+      <h1>{page === 'arcade' ? 'Motion Arcade' : 'Rankings'}</h1>
+      <p>{page === 'arcade' ? 'Arcade gameplay is coming later. Fitness Arena is open for solo practice.' : 'Online rankings are unavailable. Squat sessions are unranked.'}</p>
+      <a className="button primary" href="#fitness">Go to Fitness Arena</a>
+    </section>}
+  </main>{footer}</>;
+}
+
+function Catalogue({title}: {title: string}) {
+  return <section className="catalogue">
+    <h2>{title}</h2>
+    <article className="activity-card">
+      <SquatArt/>
+      <div><h3>Squat Challenge</h3><p>45 sec · Bodyweight · Solo</p><a className="button primary" href="#squats">Play unranked <span aria-hidden="true">↗</span></a></div>
+    </article>
+  </section>;
+}

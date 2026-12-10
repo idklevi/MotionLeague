@@ -1,21 +1,31 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Camera} from './camera';
 import {SquatProbe} from './squat';
 import {SquatRound} from './round';
 import {SkeletonPreview} from './skeleton';
+import {Shell, SquatArt} from './arena';
+import {ArenaAudio} from './arena-audio';
 import './style.css';
+import './arena.css';
 
-function App() {
+function Challenge({chrome}: {chrome: ReactNode}) {
   const video = useRef<HTMLVideoElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
   const skeleton = useRef<SkeletonPreview | null>(null);
   const [poseSeen, setPoseSeen] = useState(false);
+  const [tracking, setTracking] = useState(false);
+  const [aspect, setAspect] = useState(4 / 3);
   const camera = useRef<Camera | null>(null);
   const [status, setStatus] = useState('Camera off');
   const [metrics, setMetrics] = useState('');
   const [cue, setCue] = useState('');
   const [cpu, setCpu] = useState(false);
+  const audio = useRef(new ArenaAudio());
+  const sound = useRef(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+  const lastTick = useRef(0);
   const [count, setCount] = useState(0);
 
   const probe = useRef(new SquatProbe());
@@ -29,6 +39,7 @@ function App() {
   function clearPreview() {
     skeleton.current?.clear();
     setPoseSeen(false);
+    setTracking(false);
   }
 
   function stop() {
@@ -46,11 +57,23 @@ function App() {
     setCue('');
   }
 
+  async function toggleSound() {
+    if (sound.current) {
+      sound.current = false;
+    } else {
+      sound.current = await audio.current.enable();
+      setAudioError(!sound.current);
+    }
+    setSoundEnabled(sound.current);
+  }
+
   function beginRound() {
     const now = performance.now();
     if (round.current || !probe.current.ready || now - lastFrame.current > 150) return;
     round.current = new SquatRound(now);
     setScore(0);
+    lastTick.current = 3;
+    if (sound.current) audio.current.play(440);
     setSeconds(3);
     setPhase('countdown');
   }
@@ -68,9 +91,13 @@ function App() {
       const current = round.current;
       if (!current) return;
       const next = current.phase(now);
-      setSeconds(current.seconds(now));
+      const remaining = current.seconds(now);
+      if (next === 'countdown' && remaining !== lastTick.current && sound.current) audio.current.play(440);
+      lastTick.current = remaining;
+      setSeconds(remaining);
       setPhase(next);
       if (next === 'finished') {
+        if (sound.current) audio.current.play(330);
         setScore(current.score);
         round.current = null;
         camera.current?.stop();
@@ -87,6 +114,7 @@ function App() {
     window.addEventListener('orientationchange', stop);
     window.addEventListener('pagehide', stop);
     return () => {
+      audio.current.close();
       window.clearInterval(clock);
       camera.current?.stop();
       document.removeEventListener('visibilitychange', hide);
@@ -116,6 +144,7 @@ function App() {
       if (dimensions !== size) {
         if (dimensions && round.current) { stop(); return; }
         dimensions = size;
+        setAspect(frame.width / frame.height);
         probe.current = new SquatProbe();
         samples = [];
         setCount(0);
@@ -133,10 +162,12 @@ function App() {
         if (current && activeFrame) {
           current.award(frame.time, now);
           setScore(current.score);
+          if (sound.current) audio.current.play(660);
         } else if (!current) setCount(n => n + 1);
         setCue(detector.cue);
       }
       setReady(detector.ready);
+      setTracking(detector.valid);
       samples.push({time: frame.time, valid: detector.valid, pose: frame.joints.length > 0, age: now - frame.time, inference});
       while (samples[0].time < frame.time - 5000) samples.shift();
       if (frame.time - lastReport < 200) return;
@@ -162,31 +193,85 @@ function App() {
     });
   }
 
-  return <main>
-    <h1>Squat Challenge</h1>
-    <p>Start side-on or at a slight diagonal. Step back until your head and both feet fit in the preview with room around them. Keep the near shoulder, hip, knee and ankle visible. Set the device on a stable surface with clear space to move.</p>
-    <p>Camera images are processed in this tab. No microphone is requested.</p>
-    <div className="controls"><button onClick={start} disabled={phase === 'countdown' || phase === 'active'}>{phase === 'finished' || phase === 'cancelled' ? 'Play again' : 'Enable / reset camera'}</button><button onClick={stop}>Stop camera</button>
-      <label><input type="checkbox" checked={cpu} onChange={event => setCpu(event.target.checked)} /> Force CPU on next start</label></div>
-    <p role="status">{status}</p>
-    <div className="squat-preview"><video ref={video} muted playsInline /><canvas ref={overlay} aria-hidden="true" /></div>
-    {(status === 'GPU' || status === 'CPU') && <p>{poseSeen ? 'Body detected' : 'No body detected'} · {
-      phase === 'practice' ? ready ? 'Ready to start' : 'Waiting for stable standing pose' : 'Squat tracking'
-    }</p>}
-    <p role="status">{phase !== 'countdown' && cue}</p>
-    {phase === 'practice' && <>
-      <p>Unranked practice · Reps <strong>{count}</strong></p>
-      <button disabled={!ready} onClick={beginRound}>Start 45-second challenge</button>
-    </>}
-    {phase === 'countdown' && <p className="hud" role="status">Starting in {seconds}. Stand tall.</p>}
-    {phase === 'active' && <p className="hud">Reps <strong>{score}</strong> · <strong>{seconds}</strong> seconds left</p>}
-    {(phase === 'finished' || phase === 'cancelled') && <section aria-label="Results">
-      <h2>{phase === 'finished' ? 'Round complete' : 'Round stopped'}</h2>
-      <p className="hud">{score} {score === 1 ? 'rep' : 'reps'}</p>
-      <p>Bodyweight squats · 45-second challenge · Unranked</p>
+  const playing = phase === 'active' || phase === 'countdown';
+  const finished = phase === 'finished' || phase === 'cancelled';
+  const loaded = status === 'GPU' || status === 'CPU';
+  const busy = status.startsWith('Loading') || status.startsWith('Waiting') || status.startsWith('GPU failed');
+  const trouble = !loaded && !busy && status !== 'Camera off';
+
+  useEffect(() => {
+    if (playing || finished) {
+      window.scrollTo(0, 0);
+      document.querySelector<HTMLElement>('main')?.focus({preventScroll: true});
+    }
+  }, [playing, finished]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') stop(); };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [playing]);
+
+  return <>{!playing && chrome}<main className={playing ? 'game-screen' : 'wrap challenge'} tabIndex={-1}>
+    {!playing && !finished && <section className="challenge-intro">
+      <div><a href="#fitness">← Fitness Arena</a><h1>Squat Challenge</h1><p>Stand tall, lower into a squat, then return to standing. Complete as many qualifying reps as you comfortably can in 45 seconds.</p></div>
+      <SquatArt/>
     </section>}
-    <output>{metrics}</output>
-  </main>;
+    {playing && <div className="game-hud">
+      <div><span>REPS</span><strong key={score}>{score}</strong></div>
+      <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
+      <div><span>SECONDS</span><strong>{phase === 'countdown' ? 45 : seconds}</strong></div>
+    </div>}
+    <div className={finished ? 'preview-set hidden' : 'preview-set'}>
+      <div className="squat-preview" style={playing ? {width: 'min(calc(100vw - 38px), calc(min(50dvh, 540px) * ' + aspect + '))'} : undefined}>
+        <video ref={video} muted playsInline />
+        <canvas ref={overlay} aria-hidden="true" />
+        {!loaded && !playing && <p className="preview-placeholder">{busy ? status : 'Camera preview'}</p>}
+        {loaded && !playing && <div className="framing-guide" aria-hidden="true"/>}
+        {phase === 'countdown' && <div className="countdown" role="status" aria-label={'Starting in ' + seconds}>{seconds}</div>}
+      </div>
+      {!playing && <section className="setup-panel">
+        <h2>Camera setup</h2>
+        <p>Start side-on or slightly diagonal. Keep your head and both feet in view, with the near shoulder, hip, knee and ankle visible. Set your device on a stable surface and clear the area.</p>
+        <p>Video is processed here. No microphone is requested.</p>
+        <p className={trouble ? 'setup-status warning' : 'setup-status'} role="status">{trouble
+          ? /denied|notallowed/i.test(status) ? 'Camera permission denied. Allow camera access in Chrome’s site settings, then retry.'
+          : /notfound|not found/i.test(status) ? 'Camera not found. Connect a camera and retry.'
+          : /notreadable|could not start/i.test(status) ? 'Camera unavailable. Close other apps using the camera, then retry.'
+          : status + ' Check your connection or try Chrome on localhost or HTTPS, then retry.'
+          : loaded ? (poseSeen ? 'Body detected' : 'Looking for your body') + ' · ' + status
+          : status}</p>
+        <div className="controls">
+          <button className="primary" onClick={start} disabled={busy}>{trouble ? 'Retry camera' : loaded ? 'Reset camera' : 'Enable camera'}</button>
+          <button onClick={stop}>Stop camera</button>
+          <button type="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()}>Sound {soundEnabled ? 'on' : 'off'}</button>
+        </div>
+        {audioError && <p role="status">Sound unavailable. Visual cues are still on.</p>}
+        <details className="diagnostics">
+          <summary>Camera diagnostics</summary>
+          <label><input type="checkbox" checked={cpu} onChange={event => setCpu(event.target.checked)} /> Force CPU on next start</label>
+          <output>{metrics}</output>
+        </details>
+      </section>}
+    </div>
+    {!playing && !finished && <section className="practice-panel">
+      <div><h2>Unranked practice · {count} {count === 1 ? 'rep' : 'reps'}</h2>
+        <p role="status">{ready ? 'Ready to start' : cue || 'Enable the camera to begin setup.'}</p></div>
+      <button className="primary" disabled={!ready} onClick={beginRound}>Start 45-second challenge</button>
+    </section>}
+    {playing && <div className="game-controls">
+      <p role="status" className={cue === 'Rep counted' ? 'rep-cue' : ''}>{phase === 'countdown' ? 'Stand tall' : cue === 'Rep counted' ? 'Rep counted +1' : cue}</p>
+      <button onClick={stop}>Stop camera</button>
+    </div>}
+    {finished && <section className="results-frame" aria-label="Results">
+      <div className="score-ticket"><span className="chip">{phase === 'finished' ? 'Unranked' : 'Cancelled'}</span>
+        <h1>{phase === 'finished' ? 'Round complete' : 'Round stopped'}</h1>
+        <p className="result-count">{score}</p><p>{score === 1 ? 'rep' : 'reps'} · Bodyweight squats · 45 sec challenge</p>
+        <div className="controls"><button className="primary" onClick={start}>Play again</button><a className="button" href="#fitness">Change activity</a></div>
+      </div>
+    </section>}
+  </main></>;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<Shell challenge={chrome => <Challenge chrome={chrome}/>}/>);

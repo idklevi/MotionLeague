@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp, rm} from 'node:fs/promises';
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -28,6 +28,8 @@ try {
     socket.addEventListener('open', resolve, {once: true});
     socket.addEventListener('error', reject, {once: true});
   });
+  const screenshots = process.env.MOTIONLEAGUE_SCREENSHOTS;
+  if (screenshots) await mkdir(screenshots, {recursive: true});
   const pending = new Map();
   const errors = [];
   let id = 0;
@@ -65,18 +67,54 @@ try {
   await call('Runtime.enable');
   await call('Browser.setPermission', {permission: {name: 'camera'}, setting: 'denied', origin});
   await call('Page.navigate', {url: origin + '/'});
+  await until("document.querySelector('h1')?.getAttribute('aria-label') === 'Feeling lazy today?'");
+  assert.equal(await evaluate("document.querySelector('video') === null"), true);
+  await evaluate("document.querySelector('.choice-fitness').focus()");
+  await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
+  await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
+  await until("document.querySelector('.branch-hero h1') !== null");
+  assert.equal(await evaluate("document.activeElement?.tagName === 'MAIN'"), true);
+  await evaluate("document.querySelector('.activity-card a').click()");
   await until("document.querySelector('h1')?.textContent === 'Squat Challenge'");
   assert.equal(await evaluate("document.querySelector('video').srcObject === null"), true);
   assert.equal(await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Start 45')).disabled"), true);
-  await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Enable')).click()");
+  await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Enable camera').click()");
   await until("/denied|notallowed/i.test(document.querySelector('[role=status]')?.textContent ?? '')");
   assert.equal(await evaluate("document.querySelector('video').srcObject === null"), true);
   assert.equal(await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Start 45')).disabled"), true);
+  assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b => b.textContent === 'Retry camera')"), true);
+  if (screenshots) {
+    await call('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: false});
+    await evaluate("document.querySelector('.setup-panel').scrollIntoView({block:'center'})");
+    const capture = await call('Page.captureScreenshot', {format: 'png'});
+    await writeFile(join(screenshots, 'permission-denied-390.png'), Buffer.from(capture.data, 'base64'));
+  }
   await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Stop camera').click()");
   await until("document.querySelector('[role=status]')?.textContent === 'Camera off'");
+  await evaluate("document.querySelector('nav a[href=\"#arcade\"]').click()");
+  await until("document.querySelector('h1')?.textContent === 'Motion Arcade'");
+  assert.equal(await evaluate("document.querySelector('video') === null"), true);
+  await evaluate("document.querySelector('nav a[href=\"#rankings\"]').click()");
+  await until("document.querySelector('h1')?.textContent === 'Rankings'");
+  assert.equal(await evaluate("document.querySelector('main').textContent.includes('Online rankings are unavailable')"), true);
   await call('Page.navigate', {url: origin + '/pose-diagnostic.html'});
   await until("document.querySelector('h1')?.textContent === 'Raw pose diagnostic'");
   assert.equal(await evaluate("document.querySelector('video').srcObject === null"), true);
+  if (screenshots) {
+    await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
+    for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 760]]) {
+      await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+      for (const [route, selector] of [['home', '.poster'], ['fitness', '.branch-hero'], ['squats', '.challenge-intro']]) {
+        await call('Page.navigate', {url: origin + '/#' + route});
+        await until("document.querySelector(" + JSON.stringify(selector) + ") !== null");
+        assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, route + ' at ' + width);
+        assert.equal(await evaluate("[...document.querySelectorAll('button, .button, nav a')].every(el => el.getBoundingClientRect().height >= 44)"), true, 'touch targets: ' + route + ' at ' + width);
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('button, .button')).transitionDuration === '0s'"), true);
+        const capture = await call('Page.captureScreenshot', {format: 'png'});
+        await writeFile(join(screenshots, route + '-' + width + '.png'), Buffer.from(capture.data, 'base64'));
+      }
+    }
+  }
   assert.deepEqual(errors, []);
   console.log('Headless Chrome PASS: challenge and diagnostic load, opt-in camera, denial and stop, start gate, no uncaught exceptions.');
 } finally {
