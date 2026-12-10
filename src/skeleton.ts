@@ -7,7 +7,7 @@ export class SkeletonPreview {
   private points: (PoseFrame['joints'][number] & {z: number})[] = [];
   private time = -Infinity;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, private minVisibility=0) {
     const context = canvas.getContext('2d');
     if (!context) throw Error('Could not open skeleton canvas');
     this.context = context;
@@ -39,7 +39,11 @@ export class SkeletonPreview {
     this.time = frame.time;
     const points = this.points;
     context.clearRect(0, 0, canvas.width, canvas.height);
-    this.drawing.drawConnectors(points, PoseLandmarker.POSE_CONNECTIONS, {color: '#00ffdc', lineWidth: 3});
-    this.drawing.drawLandmarks(points, {color: '#18151b', fillColor: '#ffff00', lineWidth: 1, radius: 3});
+    const visible=(index:number)=>points[index].visibility>=this.minVisibility;
+    const connections=this.minVisibility
+      ? PoseLandmarker.POSE_CONNECTIONS.filter(({start,end})=>visible(start)&&visible(end))
+      : PoseLandmarker.POSE_CONNECTIONS;
+    this.drawing.drawConnectors(points, connections, {color: '#00ffdc', lineWidth: 3});
+    this.drawing.drawLandmarks(this.minVisibility?points.filter((_,index)=>visible(index)):points, {color: '#18151b', fillColor: '#ffff00', lineWidth: 1, radius: 3});
   }
 }

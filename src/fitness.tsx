@@ -279,7 +279,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
     if (opening.current) return;
     const element = video.current;
     if (!element || !overlay.current) return;
-    skeleton.current ??= new SkeletonPreview(overlay.current);
+    skeleton.current ??= new SkeletonPreview(overlay.current,pushups ? .35 : 0);
     camera.current ??= new Camera(element,pushups?PUSHUPS_CAMERA:undefined);
     stop();
     opening.current=true;

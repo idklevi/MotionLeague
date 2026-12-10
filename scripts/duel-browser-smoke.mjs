@@ -38,15 +38,17 @@ let camera = Buffer.from(fixture).toString('base64');
 if (hosted) {
   const shell = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
   assert.ok(shell, 'Hosted release entrypoint missing');
-  const assets = await readdir(new URL('../dist-private-validation/assets/', import.meta.url));
-  cameraAsset = assets.find(file => file.startsWith('arena-audio-') && file.endsWith('.js'));
+  const assetsPath=process.env.MOTIONLEAGUE_DUEL_ARTIFACTS??new URL('../dist-private-validation/assets/', import.meta.url).pathname;
+  const assets = await readdir(assetsPath);
+  cameraAsset = assets.find(file => /^camera-.*\.js$/.test(file)) ??
+    assets.find(file => /^arena-audio-.*\.js$/.test(file));
   assert.ok(cameraAsset, 'Build the deployed validation artifact before testing');
   const response = await fetch(origin + '/assets/' + cameraAsset);
   assert.ok(response.ok);
   const deployed = await response.text();
-  const local = await readFile(new URL('../dist-private-validation/assets/' + cameraAsset, import.meta.url), 'utf8');
+  const local = await readFile(join(assetsPath,cameraAsset), 'utf8');
   assert.equal(deployed, local);
-  const cameraClass = deployed.match(/class ([\w$]+)\{constructor\([^)]*\)\{this\.video=/)?.[1];
+  const cameraClass = deployed.match(/(?:class ([\w$]+)|([\w$]+)=class)\{constructor\([^)]*\)\{this\.video=/)?.slice(1).find(Boolean);
   assert.ok(cameraClass, 'Could not identify the deployed Camera class');
   camera = Buffer.from(deployed + '\n' + fixture + '\n' +
     cameraClass + '.prototype.start=Camera.prototype.start;' + cameraClass + '.prototype.stop=Camera.prototype.stop;').toString('base64');
@@ -139,7 +141,8 @@ try {
       const seenFeedback = new WeakSet();
       const originalFetch = window.fetch;
       window.fetch = function(input, init) {
-        if (String(input?.url ?? input).endsWith('/rpc/duel_command') && init?.body) {
+        const url=String(input?.url ?? input);
+        if ((url.endsWith('/rpc/duel_command')||url.endsWith('/rpc/live_rival_duel')) && init?.body) {
           const {p_action,p_data} = JSON.parse(init.body);
           const permitted = ['rules','token','code','ready','round','event','objective','start','end','claims','complete','attack','observed'];
           if (Object.entries(p_data ?? {}).some(([k,v]) => !permitted.includes(k) ||
