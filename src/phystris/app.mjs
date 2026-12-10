@@ -10,11 +10,65 @@ const $=id=>root.querySelector('#phystris-'+id);
 const binding=new AbortController();
 const options={signal:binding.signal};
 const {unlock,effect,music,close}=audioSession();
-let animation=0, gestureShownUntil=0;
+let animation=0, gestureShownUntil=0, stopMatch;
+let match, matchRound, attackRows=0;
+function syncMatch(next, deadline) {
+  const previous=match;
+  match=next;
+  for (const name of ['pause','restart']) $(name).disabled=Boolean(next);
+  root.querySelectorAll('[data-dialog="modes"],[data-dialog="settings"]').forEach(el=>el.disabled=Boolean(next));
+  if (!next) {
+    if (previous) { matchRound=undefined;ready(); }
+    return;
+  }
+  if (!next.start && (!previous || previous.round!==next.round)) {
+    unlock();
+    mode='classic';
+    phase='room';held.clear();music(false);
+    overlay('Private match','Both players must be ready. Use the room controls to start.','','');
+    return;
+  }
+  if (next.done) {
+    if (!previous?.done) {
+      phase='room';held.clear();music(false);stopCamera();
+      overlay(next.cancelled?'Match cancelled':next.outcome,next.myScore+'–'+next.otherScore,'','');
+      if (!next.cancelled) {
+        effect(next.outcome==='Victory'?'won':'lost');
+        if (!matches.some(result=>result.id===next.id && result.round===next.round)) {
+          matches=[{id:next.id,round:next.round,outcome:next.outcome,score:next.myScore,opponent:next.otherScore},...matches].slice(0,100);
+          write('matches',matches);
+        }
+      }
+    }
+    return;
+  }
+  if (!next.start) return;
+  if (matchRound!==next.round) {
+    if (!previous || deadline<performance.now()-1000) {
+      phase='room';overlay('Match already started','Leave and join a new round to play.','','');return;
+    }
+    matchRound=next.round;
+    attackRows=0;
+    game=new Game({seed:next.seed});status();dirty=true;
+    countdown();countEnd=deadline;
+  }
+  if (phase==='playing') {
+    const owed=Math.floor(next.otherLines/2);
+    while (attackRows<owed && game.state==='playing') {
+      const pieceSeed=game.seed;
+      game.seed=hash(next.seed+':attack:'+attackRows++);
+      game.garbage(1);
+      game.seed=pieceSeed;
+      if (!game.fits(game.piece)) game.state='lost';
+    }
+    if (game.state==='lost') finish();
+  }
+}
 const gestureNames={left:'Move left',right:'Move right',cw:'Rotate clockwise',ccw:'Rotate left',down:'Soft drop',drop:'Hard drop',hold:'Hold'};
 const view=renderer($('board'));
 const prefs={...defaults,...read('settings',{})};
 let records=read('scores',[]);
+let matches=read('matches',[]);
 let mode='classic', game, phase='ready', input='keyboard', selected='keyboard';
 let camera, gestures, calibrationAt, lastValid, recoverAt, flashAt=-Infinity, cameraMessage='';
 let usedSources=new Set(), countEnd=0, lastCount=0, clock=performance.now(), debt=0, dirty=true;
@@ -70,13 +124,17 @@ function countdown() {
   overlay('Get ready','','');
 }
 function pause(auto=false) {
-  if (!['count','playing'].includes(phase)) return;
+  if (match || !['count','playing'].includes(phase)) return;
   held.clear();music(false);phase=auto?'tracking':'paused';recoverAt=0;
   overlay(auto?'Tracking paused':'Paused',auto?'Return to your neutral pose to resume.':'Take your time.','',auto?'Play without camera':'');
   if (!auto) { $('play').hidden=false;$('play').textContent='Resume'; }
 }
 function finish() {
   phase='ended';held.clear();music(false);
+  if (match) {
+    overlay('Waiting for results','Sending your final board.','','');
+    return;
+  }
   const won=game.state==='won';
   records=[{score:game.score,lines:game.lines,ms:Math.floor(game.elapsed),mode,input,won,day:dayKey()},...records].slice(0,240);
   write('scores',records);status();stopCamera();
@@ -91,7 +149,7 @@ function changed(event,now) {
   if (game.state!=='playing') finish();
 }
 function act(action,source='keyboard') {
-  if (phase!=='playing' || $('dialog').open) return;
+  if (phase!=='playing' || $('dialog').open || (match && source==='motion' && performance.now()-lastValid>900)) return;
   usedSources.add(source);
   input=usedSources.size>1?'mixed':source;
   changed(game.action(action,source==='motion'),performance.now());
@@ -106,18 +164,19 @@ function stopCamera() {
 function startCamera(recalibrate=false) {
   unlock();
   if (!recalibrate) stopCamera();
-  selected='motion';phase='calibrate';held.clear();music(false);
+  selected='motion';if(!match){phase='calibrate';music(false);}held.clear();
   gestures=new Gestures({...prefs,upper: prefs.upper || mode==='chill'});
   calibrationAt=performance.now();lastValid=0; recoverAt=0;
   $('video').style.transform=prefs.mirrored?'scaleX(-1)':'none';
   $('video').hidden=false;$('camera-placeholder').hidden=true;
   $('camera-toggle').textContent='Camera off';
-  overlay('Find your neutral pose','Face the camera, keep your shoulders visible and rest your hands.','Play without camera','');
+  if(!match) overlay('Find your neutral pose','Face the camera, keep your shoulders visible and rest your hands.','Play without camera','');
   feedback('Waiting for camera…');
   if (recalibrate) return;
   camera=new Camera($('video'),onPose,error=>{
     stopCamera();
     feedback(/denied|notallowed|permission/i.test(error.message)?'Camera permission denied.':error.message);
+    if(match)return;
     phase='ready';
     overlay('Camera unavailable','Check your browser permissions or use the keyboard and touch controls.','▶  Play now','Try camera again');
   });
@@ -126,6 +185,10 @@ function startCamera(recalibrate=false) {
 function onPose(points,now,aspect) {
   const frame=measure(points ?? [],aspect);
   if (frame) lastValid=now;
+  if (match && !gestures.base) {
+    feedback(gestures.calibrate(frame) ? 'Motion controls ready' : 'Show both shoulders and lower your hands.');
+    return;
+  }
   if (phase==='calibrate') {
     $('camera-play').hidden=now-calibrationAt<8500 || !frame;
     $('camera-play').textContent='Use current posture';
@@ -246,13 +309,33 @@ function dialog(kind) {
       }
     }
     chooser.onchange=filter.onchange=update;update();target.append(chooser,filter,list);
+    const achievements=document.createElement('p');
+    const badges=[
+      [records.some(r=>r.lines>0),'First line clear'],
+      [records.some(r=>r.mode==='sprint' && r.won),'Sprint finisher'],
+      [records.some(r=>r.mode==='daily' && r.score>=100),'Daily century']
+    ].filter(([earned])=>earned).map(([,name])=>name);
+    achievements.textContent=badges.length?'Achievements · '+badges.join(' · '):'Clear a line to earn your first achievement.';
+    target.append(achievements);
+    if (matches.length) {
+      const totals=document.createElement('p');
+      totals.textContent=['Victory','Defeat','Draw'].map(outcome=>
+        outcome+' '+matches.filter(r=>r.outcome===outcome).length).join(' · ');
+      const history=document.createElement('ol');
+      for (const result of matches.slice(0,10)) {
+        const item=document.createElement('li');
+        item.textContent=result.outcome+' · '+result.score+'–'+result.opponent;
+        history.append(item);
+      }
+      target.append(totals,history);
+    }
   }
   if(kind==='settings'){
     const audioLink=document.createElement('a');
     audioLink.href='#settings';audioLink.textContent='MotionLeague audio settings';target.append(audioLink);
     for(const [key,label,range] of [
       ['sensitivity','Motion sensitivity',[.65,1.6,.05]],['repeat','Movement repeat (milliseconds)',[65,260,5]],
-      
+
       ['upper','Upper body only'],['mirrored','Mirror camera'],['reduced','Reduce motion']
     ]){
       const row=document.createElement('label'), field=document.createElement('input');
@@ -290,7 +373,7 @@ function frame(now) {
     const left=Math.max(0,Math.ceil((countEnd-now)/800));
     if(left!==lastCount){lastCount=left;if(left)effect('count');}
     if(left){$('overlay-title').textContent=String(left);}
-    else{phase='playing';$('overlay').hidden=true;$('play').blur();debt=0;music(true);effect('start');}
+    else{phase='playing';$('overlay').hidden=true;if(root.contains(document.activeElement)) document.activeElement.blur();debt=0;music(true);effect('start');}
   } else if(phase==='playing'){
     for(const command of held.values()){
       const other=[...held.values()].some(h=>h.action===(command.action==='left'?'right':'left'));
@@ -306,8 +389,24 @@ function frame(now) {
   animation=requestAnimationFrame(frame);
 }
 ready();animation=requestAnimationFrame(frame);
+if (import.meta.env.VITE_PRIVATE_DUEL_VALIDATION === 'true') {
+  import('./match.mjs').then(({privateMatch})=>{
+    if (binding.signal.aborted) return;
+    stopMatch=privateMatch(root,options,syncMatch,()=>{
+      if (matchRound!==match?.round || !['playing','ended'].includes(phase)) return null;
+      const board=game.board.map(row=>row.slice());
+      if (game.state==='playing') for (const [x,y] of game.piece.cells) {
+        const row=board[game.piece.y+y];
+        if (row) row[game.piece.x+x]=game.piece.id+1;
+      }
+      return {board:board.flat().join(''),score:game.score,lines:game.lines,lost:game.state==='lost'};
+    });
+  });
+}
+
 return ()=>{
   binding.abort();
+  stopMatch?.();
   resize.disconnect();
   cancelAnimationFrame(animation);
   held.clear();

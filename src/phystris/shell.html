@@ -15,6 +15,9 @@
 <aside class="right">
 <section class="card"><h2>Next pieces</h2><div class="previews"><canvas width="90" height="43" aria-label="Next piece"></canvas><canvas width="90" height="43" aria-label="Second upcoming piece"></canvas><canvas width="90" height="43" aria-label="Third upcoming piece"></canvas></div></section>
 <section class="card camera-card"><h2>Motion camera</h2><div class="camera-feed"><video id="phystris-video" autoplay muted playsinline hidden></video><div id="phystris-camera-placeholder" aria-hidden="true"><span>◎</span></div></div><p id="phystris-tracking" role="status">Camera off</p><p id="phystris-gesture" class="gesture-label" aria-label="Latest recognized gesture"></p><button id="phystris-camera-toggle" class="secondary">Enable camera</button></section>
+<details class="card" id="phystris-room-panel" hidden><summary>Private match · Unranked</summary>
+<p id="phystris-room-status" role="status"></p><canvas id="phystris-room-board" width="80" height="160" aria-label="Opponent board"></canvas>
+<div class="room-actions"><button id="phystris-room-create" class="secondary">Create room</button><label>Room code <input id="phystris-room-code" maxlength="8"></label><button id="phystris-room-join" class="secondary">Join</button><button id="phystris-room-ready" class="secondary">Ready</button><button id="phystris-room-start" class="secondary">Start match</button><button id="phystris-room-copy" class="secondary">Copy invitation</button><button id="phystris-room-rematch" class="secondary">Rematch</button><button id="phystris-room-leave" class="secondary">Leave</button></div></details>
 <section class="card hints"><h2>Quick controls</h2><dl><div><dt>Move</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Rotate</dt><dd><kbd>Z</kbd> <kbd>↑</kbd></dd></div><div><dt>Soft drop</dt><dd><kbd>↓</kbd></dd></div><div><dt>Hard drop</dt><dd><kbd>Space</kbd></dd></div></dl></section>
 </aside></section>
 </main>

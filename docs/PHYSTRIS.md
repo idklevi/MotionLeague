@@ -18,7 +18,7 @@ The browser implementation is more permissive in the joints it needs because lat
 
 ## Reuse and adaptations
 
-- `src/phystris/{engine,gestures,render,storage}.mjs` are byte-for-byte copies of authorized served modules. All seven solo mode configurations, seeded bag, scoring, hold, collision, rotation, drop, line clear, ghost and rendering remain intact.
+- `src/phystris/{engine,gestures,render,storage}.mjs` reuse the authorized served modules with line endings normalized. All seven solo mode configurations, seeded bag, scoring, hold, collision, rotation, drop, line clear, ghost and rendering remain intact.
 - The authorized app, synthesized audio and stylesheet were adapted for route-local mounting, shared MotionLeague audio preferences, scoped styling and cleanup. The standalone service worker is not registered by the SPA. No third-party graphics, recordings or fonts were added.
 - The camera adapter preserves the standalone MediaPipe Lite model choice, confidence settings and cost-sensitive pacing with MotionLeague's existing camera ownership, option profile and presented-frame scheduler. It uses the repo's pinned .17 runtime. The .21 original remains independently runnable at the reference site. Original MotionLeague modes retain their default camera profile and qualification rules.
 - Local scores preserve mode, input type and Daily Challenge date. Offline play is verified separately from cold offline installation.
@@ -29,3 +29,15 @@ The browser implementation is more permissive in the joints it needs because lat
 The published reference entered keyboard gameplay in Chrome. On the extracted local standalone, all seven modes entered play, accepted keyboard input and paused. Entry time including fixed countdown and harness interactions was 1,847–1,857 ms. A 12-second experiment with a public MediaPipe static image under SwiftShader returned one valid inference (first callback 885 ms, inference 4,946 ms), no calibration and no unexpected actions. That run is too small and too artificial to compare native GPU performance or live movement.
 
 The public Python checkout was inspected but not launched with OS macros or a physical camera. No physical operator evidence has been added.
+
+### CPU baseline comparison
+
+Chrome received the same public still-image stream at 480 × 360, 24 fps with a small oscillation. All returned inferences in this experiment produced 33 landmarks. The standalone .21 runtime was forced to use CPU for this comparison. First callback timing includes camera/model startup and differs in cache and hosting path.
+
+| Configuration | First callback | Observations / rate | p95 steady inference |
+|---|---:|---:|---:|
+| Standalone .21 | 2,775 ms | 83 / 18.8 Hz | 18.5 ms |
+| Existing MotionLeague .17 defaults | 229 ms | 162 / 23.5 Hz | 18.0 ms |
+| Integrated PhysTris .17 with initial 45 ms pacing | 229 ms | 85 / 12.2 Hz | 21.4 ms |
+
+Presented-frame scheduling at about 42 ms between camera frames made the original 45 ms pause skip alternate frames. The integrated PhysTris profile therefore uses 40 ms minimum pacing with the same cost backoff, which leaves the existing games' camera settings unchanged. This benchmark does not establish motion accuracy, native GPU response or exercise recognition.

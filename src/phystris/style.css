@@ -14,3 +14,14 @@
 @media(max-width:580px){.phystris .nav{gap:12px; height:auto; flex-wrap:wrap; padding-block:8px;}}
 .phystris .intro h1 { color: var(--fg); }
 .phystris .gesture-label { color: var(--mint); font-weight: 700; min-height: 1.3em; }
+
+.phystris .room-actions { display: grid; gap: .5rem; }
+.phystris .room-actions input { width: 100%; }
+.phystris .room-actions button:disabled { opacity: .55; cursor: default; }
+.phystris #phystris-room-panel { min-width: 0; overflow-wrap: anywhere; }
+.phystris #phystris-room-panel summary { cursor: pointer; font-size: .83rem; }
+.phystris #phystris-room-board { max-width: 100%; }
+@media (max-width: 650px) {
+  .phystris .station { grid-template-columns: minmax(0, 1fr) minmax(0, 28%); }
+  .phystris .right > * { min-width: 0; }
+}
