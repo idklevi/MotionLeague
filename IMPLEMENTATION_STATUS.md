@@ -1,6 +1,6 @@
 # Implementation status
 
-Current goal: 7 | QA release verified publicly | Consolidated physical acceptance pending | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: none | Goal 7 stopped as PARTIAL | Goal 8 conditionally authorized, not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Current goal: 7 | QA release verified publicly | Consolidated physical acceptanc
 | 4 | PASS on isolated local Supabase | Auth, database/RLS, persistence, duplicate submission, cross-client Realtime and browser checks passed | Goal 4 competition commit |
 | 5 | PASS automated; physical acceptance NOT TESTED | Build, 37 tests, headless Chrome and localhost Supabase slot integration passed | Goal 5 arcade implementation commit |
 | 6 | PASS — public HTTPS and hosted integration | Worker HTTPS, production browser smoke, hosted Auth/RLS/scoring/Realtime and fixture cleanup passed | Goal 6 hosted deployment evidence commit |
-| 7 | PARTIAL — physical acceptance pending | Automated regression, visual QA, production browser and database integration | Goal 7 QA checkpoint |
+| 7 | PARTIAL — automated acceptance PASS; physical acceptance pending | Automated regression, visual QA, production browser and database integration | 3978234 |
 | E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
 
 ## Goal 1 acceptance
@@ -128,3 +128,9 @@ Build and 15 automated tests passed, including frame ID deduplication, diagnosti
 
 - PASS public rollout: Cloudflare Worker version `1fcb09b7-4aa5-4045-860b-847ad86e9660` at https://motionleague.motionleague.workers.dev. Rollback remains the Goal 6 version `936da193-3ba7-4455-bba6-11ed1531ac12` and checkpoint `63a06b8`. Public HTML and SPA fallback matched the inspected artifact; public model hash matched. Production smoke passed route/viewport checks, opt-in and permission denial, secure CPU model/WASM boot with zero camera tracks and the limited read-only request audit. Public screenshots are under `goal-7-public`.
 - Observed public curl TTFB varied on this connection. Individual GETs measured 12.00 s for HTML, 24.33 s for SIMD WASM and 1.68 s for non-SIMD WASM; bounded HEAD rechecks measured 0.89 s, 1.21 s and 1.05 s respectively. All returned HTTP 200. These are point samples, not device cold-load benchmarks. Prewarm the selected browser for the demo. Implementation checkpoint `31e9101`.
+
+### Conditional Goal 8 handoff
+
+Operator stopped Goal 7 as PARTIAL and authorized conditional progression to Goal 8. Preserve the deployed QA release at https://motionleague.motionleague.workers.dev, Worker version `1fcb09b7-4aa5-4045-860b-847ad86e9660`, and stable release checkpoint `3978234`. No new physical evidence was supplied. Keep both unvalidated ranking categories disabled.
+
+Defer all outstanding solo, device performance, camera lifecycle, and live-network checks and any future Goal 8 two-device multiplayer acceptance to one final consolidated MacBook and OnePlus session. Use the solo protocol in docs/VALIDATION.md and the multiplayer additions in GOALS.md. Mark deferred checks NOT TESTED until evidence exists. Goal 8 has not started.
