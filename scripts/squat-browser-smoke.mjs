@@ -247,6 +247,10 @@ try {
       for (const [width, height] of [[1440,900],[390,844]]) {
         await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
         assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+        await until(`(() => {
+          const canvas = document.querySelector('.arcade-stage canvas');
+          return !!canvas && Math.abs(canvas.width - canvas.getBoundingClientRect().width) <= 1;
+        })()`);
         const capture = await call('Page.captureScreenshot', {format: 'png'});
         await writeFile(join(screenshots, 'game-fixture-' + width + '.png'), Buffer.from(capture.data, 'base64'));
       }

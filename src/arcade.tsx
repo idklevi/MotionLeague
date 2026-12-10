@@ -211,6 +211,22 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   }
 
   useEffect(() => {
+    const canvas = playing ? stage.current : null;
+    if (!canvas) return;
+    const resize = ({width,height}: Pick<DOMRectReadOnly,'width'|'height'>) => {
+      const ratio = Math.min(devicePixelRatio || 1, quality === 'lite' ? 1 : 1.5);
+      const nextWidth = Math.max(1,Math.floor(width*ratio));
+      const nextHeight = Math.max(1,Math.floor(height*ratio));
+      if (canvas.width !== nextWidth) canvas.width = nextWidth;
+      if (canvas.height !== nextHeight) canvas.height = nextHeight;
+    };
+    resize(canvas.getBoundingClientRect());
+    const observer = new ResizeObserver(([entry]) => resize(entry.contentRect));
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  },[playing,quality]);
+
+  useEffect(() => {
     let handle = 0;
     let lastUi = -Infinity;
     let cueId = -1;
@@ -283,11 +299,6 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       } else { cueId = -1; countdown = -1; }
       if (stage.current && active) {
         const canvas = stage.current;
-        const bounds = canvas.getBoundingClientRect();
-        const ratio = Math.min(devicePixelRatio || 1, qualityRef.current === 'lite' ? 1 : 1.5);
-        const width = Math.max(1, Math.floor(bounds.width * ratio));
-        const height = Math.max(1, Math.floor(bounds.height * ratio));
-        if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
         const current = detector.latest, base = detector.calibration;
         const pose: StagePose = {lane: detector.visualLane,
           lateral: current && base ? Math.max(-1,Math.min(1,(current.hip.x-base.hip.x)/(.35*base.length))) : undefined,
