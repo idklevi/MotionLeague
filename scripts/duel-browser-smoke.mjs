@@ -268,6 +268,15 @@ try {
     await Promise.all([host,guest].map(page=>page.evaluate("window.arcadeFixture.roundStart=performance.now()+3050")));
     await host.click('Start duel');
     await Promise.all([host,guest].map(page=>page.until("document.querySelector('.countdown')!==null")));
+    if (process.env.MOTIONLEAGUE_DUEL_TRACKING_RECOVERY === '1') {
+      await guest.evaluate('window.arcadeFixture.occluded = true');
+      await guest.until("document.querySelector('.setup-status')?.textContent.includes('feet visible')");
+      assert.equal(await guest.evaluate("document.querySelector('.countdown') !== null"),true);
+      await guest.evaluate('window.arcadeFixture.occluded = false');
+      await Promise.all([host,guest].map(page=>page.until("document.querySelector('.game-hud strong')?.textContent === '0'")));
+      console.log('Synthetic duel PASS: brief countdown occlusion recovers without cancelling the synchronized start.');
+    }
+
     await Promise.all([host.capture('duel-game-1440',1440,900),guest.capture('duel-game-390',390,844)]);
     const confirmed = JSON.stringify(arcade ? "100,100" : "1,1");
     await Promise.all([host,guest].map(page=>page.until("[...document.querySelectorAll('.duel-board strong')].map(e=>e.textContent).join(',')==="+confirmed,120)));
