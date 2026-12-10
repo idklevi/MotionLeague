@@ -64,3 +64,7 @@ npx wrangler@4.173.0 deploy --name motionleague-duel-validation --assets ./dist-
 Always specify both the preview Worker name and the private build directory. The default Wrangler target is the public solo site. To roll back a later private release, use `npx wrangler@4.173.0 rollback <verified-preview-version> --name motionleague-duel-validation`. To revoke play immediately, remove only the intended pilot rows from `public.duel_access` in the isolated project. That also revokes those users' match RPC access and Realtime reads. Database migrations remain in place on Worker rollback.
 
 See [pilot enrollment](DUELS.md#establish-the-two-pilot-identities) for the operator workflow.
+
+### Four-activity validation update
+
+The same allowlisted preview now serves Worker version `2f928ee5-dedd-46f3-8e43-4ba6d7e0ebd2`. Migration `202612100004` was applied only to its isolated Supabase project. It seeds disabled `jumping-jacks-v1` and `rapid-dodge-v1` categories, fixes the nine Rapid Dodge cue/impact rows, and permits those rules in private rooms. Existing pilot allowlist access carries over on the same origin. Roll back the preview Worker to `891e0455-4916-4bde-a99a-2289bfd58646` if needed. The additive database migration can remain on rollback. The production Worker and database were excluded.

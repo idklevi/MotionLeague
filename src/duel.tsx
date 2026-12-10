@@ -1,7 +1,6 @@
 import {Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {competition, readPlayer, saveDisplayName} from './competition';
-import {command, duelAccess, newestSnapshot, type ClockSample, type DuelGame, type DuelRules, type DuelSnapshot} from './duel-client';
-import {ROUND_MS} from './round';
+import {command, DUEL_ACTIVITIES, duelAccess, newestSnapshot, type ClockSample, type DuelGame, type DuelRules, type DuelSnapshot} from './duel-client';
 import {Trophy} from './trophy';
 import {DuelBoard} from './duel-board';
 import './duel.css';
@@ -144,6 +143,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
     void send(action, data, room).catch(e => setError(e.message));
   }
 
+  const activity = DUEL_ACTIVITIES[snapshot?.rules ?? rules];
   const game: DuelGame | undefined = snapshot ? {
     snapshot, localStart, network,
     cameraReady(value) {
@@ -154,7 +154,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
       if (!value && latest.current?.state === 'scheduled' && localStart !== null && performance.now() < localStart) perform('cancel');
     },
     observe(time, valid) {
-      if (localStart === null || time < localStart || time >= localStart + ROUND_MS) return;
+      if (localStart === null || time < localStart || time >= localStart + activity.duration) return;
       const previous = tracking.current;
       const interval = time - previous.time;
       if (interval <= 0) return;
@@ -183,7 +183,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
       if (finished.current) return;
       finished.current = true;
       const round = snapshot.round;
-      const qualified = complete && tracking.current.covered >= ROUND_MS * .95 && tracking.current.gap <= 500;
+      const qualified = complete && tracking.current.covered >= activity.duration * .95 && tracking.current.gap <= 500;
       void queue.current.then(async () => {
         await new Promise(resolve => setTimeout(resolve, 160));
         if (latest.current?.round === round) await send('finish', {round, complete: qualified && !rejected.current, claims: claims.current});
@@ -194,7 +194,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
 
   const lobby = <>{chrome}<section className="duel-lobby wrap" aria-labelledby="duel-title">
     <span className="chip">Private validation · Unranked</span>
-    <h1 id="duel-title">{snapshot?.rules === 'obstacle-run-v1' ? 'Obstacle Duel' : 'Squat Duel'}</h1>
+    <h1 id="duel-title">{activity.title}</h1>
     {game ? <>
       <div className="duel-players"><div><b>{snapshot!.me}</b><p>{snapshot!.meReady ? 'Ready' : 'Calibrating'}</p></div>
         <strong>VS</strong><div><b>{snapshot!.other ?? 'Open seat'}</b><p>{snapshot!.other ? snapshot!.connected ? snapshot!.otherReady ? 'Connected · Ready' : 'Connected' : 'Disconnected' : 'Invite a player'}</p></div></div>
@@ -225,7 +225,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
     </> : allowed === null ? <p role="status">Checking validation access…</p> : allowed ? <>
       <label>Display name <input value={name} maxLength={24} onChange={e => setName(e.target.value)}/></label>
       <button onClick={() => void saveDisplayName(name.trim()).then(() => setError('Display name saved.')).catch(e => setError(e.message))}>Save name</button>
-      <label>Game <select value={rules} onChange={e => setRules(e.target.value as DuelRules)}><option value="fitness-squat-standard-45s-solo-v1">Squat Duel</option><option value="obstacle-run-v1">Obstacle Duel</option></select></label>
+      <label>Game <select value={rules} onChange={e => setRules(e.target.value as DuelRules)}>{Object.entries(DUEL_ACTIVITIES).map(([id, mode]) => <option key={id} value={id}>{mode.title}</option>)}</select></label>
       <button className="primary" onClick={() => perform('create', {rules}, null)}>Create private room</button>
       <form onSubmit={e => {e.preventDefault(); perform('join', {code}, null);}}>
         <label>Room code <input required minLength={8} maxLength={8} value={code} onChange={e => setCode(e.target.value.toUpperCase())}/></label>
@@ -234,6 +234,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
     {(error || network) && <p role="status">{error || network}</p>}
   </section></>;
   if (!game || snapshot?.state === 'complete' || snapshot?.state === 'cancelled') return lobby;
-  return <Suspense fallback={lobby}>{snapshot?.rules === 'obstacle-run-v1'
-    ? <Arcade key={snapshot.round} chrome={lobby} duel={game}/> : <Fitness key={snapshot?.round} chrome={lobby} duel={game}/>}</Suspense>;
+  return <Suspense fallback={lobby}>{activity.slots > 0
+    ? <Arcade key={snapshot?.round} chrome={lobby} duel={game} rapid={snapshot?.rules === 'rapid-dodge-v1'}/>
+    : <Fitness key={snapshot?.round} chrome={lobby} duel={game} jacks={snapshot?.rules === 'jumping-jacks-v1'}/>}</Suspense>;
 }

@@ -50,11 +50,24 @@ export function SquatArt() {
   </svg>;
 }
 
-export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'duel';
+export function JackArt() {
+  return <svg className="squat-art" viewBox="0 0 320 240" aria-hidden="true" stroke="#18151b" strokeWidth="6" strokeLinecap="round">
+    <rect width="320" height="240" fill="#ffd900" stroke="none"/>
+    <circle cx="172" cy="121" r="82" fill="#f50092"/>
+    <path d="M34 204h252" fill="none"/>
+    <path d="m141 114-48-50m81 50 49-51m-82 94-37 44m71-44 38 44" fill="none" strokeWidth="20"/>
+    <path d="m141 114-48-50m81 50 49-51m-82 94-37 44m71-44 38 44" fill="none" stroke="#6900c8" strokeWidth="11"/>
+    <rect x="133" y="103" width="49" height="58" rx="14" fill="#a7d82e"/>
+    <circle cx="157" cy="81" r="19" fill="#fff9ed"/>
+    <path d="m62 105-21-11m208 15 20-13M76 36l-13-12m190 14 13-11" fill="none"/>
+  </svg>;
+}
+
+export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'jacks' | 'rapid-dodge' | 'duel';
 function currentPage(): Page {
   const hash = location.hash.slice(1).split('?')[0];
   if (PRIVATE_DUEL && hash === 'duel') return 'duel';
-  return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' ? hash : 'home';
+  return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' || hash === 'jacks' || hash === 'rapid-dodge' ? hash : 'home';
 }
 
 export function Shell() {
@@ -77,15 +90,16 @@ export function Shell() {
     <a className="brand" href="#home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="m6 28 7-16 5 10 8-10-2 15h10" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"/></svg>MotionLeague</a>
     <nav aria-label="Main navigation">
       {([['home','Home'],['fitness','Fitness'],['arcade','Arcade'],['rankings','Rankings']] as const).map(([id, label]) =>
-        <a key={id} href={'#' + id} aria-current={page === id || (page === 'squats' && id === 'fitness') || (page === 'obstacles' && id === 'arcade') ? 'page' : undefined}>{label}</a>)}
+        <a key={id} href={'#' + id} aria-current={page === id || ((page === 'squats' || page === 'jacks') && id === 'fitness') || ((page === 'obstacles' || page === 'rapid-dodge') && id === 'arcade') ? 'page' : undefined}>{label}</a>)}
     </nav>
   </header>;
   const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
 
   const loader = <main className="wrap"><p className="notice-panel" role="status">Loading arena…</p></main>;
   if (PRIVATE_DUEL && page === 'duel') return <Suspense fallback={loader}><Duel chrome={header}/></Suspense>;
-  if (page === 'obstacles' || page === 'squats') return <Suspense fallback={<>{header}{loader}</>}>
-    {page === 'obstacles' ? <Arcade chrome={header}/> : <Fitness chrome={header}/>}
+  if (page === 'obstacles' || page === 'rapid-dodge' || page === 'squats' || page === 'jacks') return <Suspense fallback={<>{header}{loader}</>}>
+    {page === 'obstacles' || page === 'rapid-dodge' ? <Arcade key={page} chrome={header} rapid={page === 'rapid-dodge'}/> :
+      <Fitness key={page} chrome={header} jacks={page === 'jacks'}/>}
   </Suspense>;
   return <>{header}<main className="wrap" tabIndex={-1}>
     {page === 'home' && <>
@@ -112,7 +126,7 @@ export function Shell() {
     </>}
     {page === 'fitness' && <>
       <section className="branch-hero">
-        <div><span className="chip">Fitness Arena</span><h1>Make every<br/>rep count.</h1><p>Move at your pace in a solo squat challenge.</p></div>
+        <div><span className="chip">Fitness Arena</span><h1>Make every<br/>rep count.</h1><p>Choose squats or jumping jacks and move at your own pace.</p></div>
         <SquatArt/>
       </section>
       <Catalogue title="Fitness challenges"/>
@@ -132,12 +146,16 @@ export function Shell() {
 function Catalogue({title, arcade = false, fitness = true}: {title: string; arcade?: boolean; fitness?: boolean}) {
   return <section className="catalogue">
     <h2>{title}</h2>
-    <div className="catalogue-cards">{fitness && <article className="activity-card">
+    <div className="catalogue-cards">{fitness && <><article className="activity-card">
       <SquatArt/>
       <div><h3>Squat Challenge</h3><p>45 sec · Bodyweight · Solo</p><a className="button primary" href="#squats">Play unranked <span aria-hidden="true">↗</span></a></div>
-    </article>}
-    {arcade && <article className="activity-card"><ArcadeCover/>
+    </article><article className="activity-card"><JackArt/>
+      <div><h3>Jumping Jacks</h3><p>30 sec · Open and close · Solo</p><a className="button primary" href="#jacks">Play unranked <span aria-hidden="true">↗</span></a></div>
+    </article></>}
+    {arcade && <><article className="activity-card"><ArcadeCover/>
       <div><h3>Obstacle Run</h3><p>45 sec · Step and duck · Solo</p><a className="button primary" href="#obstacles">Play unranked <span aria-hidden="true">↗</span></a></div>
-    </article>}</div>
+    </article><article className="activity-card"><ArcadeCover rapid/>
+      <div><h3>Rapid Dodge</h3><p>30 sec · Nine timed dodges · Solo</p><a className="button primary" href="#rapid-dodge">Play unranked <span aria-hidden="true">↗</span></a></div>
+    </article></>}</div>
   </section>;
 }

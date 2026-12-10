@@ -14,10 +14,10 @@ if (!hosted) assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname
 
 export function admin(sql) {
   if (hosted) {
-    execFileSync('npx', ['--offline', 'supabase@3.6.0', 'db', 'query', '--remote=' + validationRef, '--yes', sql],
+    return execFileSync('npx', ['--offline', 'supabase@3.6.0', 'db', 'query', '--remote=' + validationRef, '--yes', sql],
       {stdio: ['ignore', 'pipe', 'pipe']});
   } else {
-    execFileSync('docker', ['exec','-i','supabase_db_motionleague-local','psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],
+    return execFileSync('docker', ['exec','-i','supabase_db_motionleague-local','psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],
       {input: sql, stdio: ['pipe', 'pipe', 'pipe']});
   }
 }

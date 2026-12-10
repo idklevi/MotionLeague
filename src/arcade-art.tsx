@@ -1,4 +1,11 @@
-export function ArcadeCover() {
+export function ArcadeCover({rapid = false}: {rapid?: boolean}) {
+  if (rapid) return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" aria-hidden="true" stroke="#18151b" strokeWidth="5" strokeLinejoin="round">
+    <rect width="320" height="240" fill="#00d4e8"/>
+    <path fill="#6900c8" d="M0 198 83 72h151l86 126v42H0Z"/>
+    <path stroke="#fff9ed" d="M130 75 103 240m84-165 27 165"/>
+    <path fill="#ffd900" d="m167 9-57 108h46l-9 76 66-104h-48l24-80Z"/>
+    <path fill="#f50092" d="M19 151l38-29v19h40v22H57v19Zm283 15-37-29v19h-37v22h37v19Z"/>
+  </svg>;
   return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" aria-hidden="true" stroke="#18151b" strokeWidth="4" strokeLinejoin="round">
     <rect width="320" height="240" fill="#6900c8"/>
     <circle cx="234" cy="63" r="40" fill="#ffd900"/>

@@ -55,3 +55,16 @@ it('releases a permission response that arrives after stop', async () => {
   expect(video.srcObject).toBe(null);
   expect(initialize).not.toHaveBeenCalled();
 });
+
+it('tries CPU after GPU model initialization fails and releases the stream if both fail', async () => {
+  const {camera, video, stop} = harness();
+  initialize.mockRejectedValueOnce(Error('GPU init failed')).mockRejectedValueOnce(Error('CPU init failed'));
+  const frame = vi.fn();
+  const status = vi.fn();
+  await camera.start(false, frame, status);
+  expect(initialize.mock.calls.map(([, config]) => config.baseOptions.delegate)).toEqual(['GPU','CPU']);
+  expect(status).toHaveBeenLastCalledWith('CPU init failed');
+  expect(stop).toHaveBeenCalledOnce();
+  expect(video.srcObject).toBeNull();
+  expect(frame).not.toHaveBeenCalled();
+});

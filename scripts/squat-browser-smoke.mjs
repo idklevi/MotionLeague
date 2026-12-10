@@ -156,11 +156,24 @@ try {
       console.log('HTTPS release PASS: CPU model and WASM initialized with zero camera tracks.');
     }
   }
+  if (process.env.MOTIONLEAGUE_FOUR_ACTIVITIES) {
+    if (process.env.MOTIONLEAGUE_MODEL_BOOT) await call('Page.navigate', {url: origin + '/?verify-permissions#home'});
+    for (const [route,title] of [['jacks','Jumping Jacks'],['rapid-dodge','Rapid Dodge'],['squats','Squat Challenge'],['obstacles','Obstacle Run']]) {
+      await call('Page.navigate', {url: origin + '/#' + route});
+      await until("document.querySelector('h1')?.textContent === "+JSON.stringify(title));
+      assert.equal(await evaluate("document.querySelector('video')?.srcObject === null"),true);
+      await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Enable camera').click()");
+      await until("/permission denied/i.test(document.querySelector('.setup-status')?.textContent ?? '')");
+      assert.equal(await evaluate("document.querySelector('video')?.srcObject === null"),true);
+    }
+    console.log('PASS all four activity routes and camera denial without leaked streams.');
+  }
   if (screenshots) {
     await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
     for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 760]]) {
       await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
-      for (const [route, selector] of [['home', '.poster'], ['fitness', '.branch-hero'], ['squats', '.challenge-intro'], ['rankings', '.board'], ['arcade', '.arcade-hero'], ['obstacles', '.arcade-intro']]) {
+      for (const [route, selector] of [['home', '.poster'], ['fitness', '.branch-hero'], ['squats', '.challenge-intro'], ['rankings', '.board'], ['arcade', '.arcade-hero'], ['obstacles', '.arcade-intro'], ...(process.env.MOTIONLEAGUE_FOUR_ACTIVITIES
+        ? [['jacks','.challenge-intro'],['rapid-dodge','.arcade-intro']] : [])]) {
         await call('Page.navigate', {url: origin + '/#' + route});
         await until("document.querySelector(" + JSON.stringify(selector) + ") !== null");
         assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, route + ' at ' + width);

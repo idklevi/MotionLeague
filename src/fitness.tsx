@@ -4,14 +4,25 @@ import type {DuelGame} from './duel-client';
 import {DuelBoard} from './duel-board';
 import {ValidationCapture, ValidationControls} from './validation';
 import {SquatProbe} from './squat';
+import {JackProbe, JACKS_RULES} from './jumping-jacks';
 import {COUNTDOWN_MS, ROUND_MS, SquatRound} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, SQUAT_CATEGORY, type Category, type OnlineResult} from './competition';
 import {SkeletonPreview} from './skeleton';
-import {SquatArt} from './arena';
+import {JackArt, SquatArt} from './arena';
 import {Trophy} from './trophy';
 import {ArenaAudio} from './arena-audio';
 
-export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: DuelGame}) {
+export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactNode; duel?: DuelGame; jacks?: boolean}) {
+  const duration = jacks ? 30000 : ROUND_MS;
+  const categoryId = jacks ? JACKS_RULES : SQUAT_CATEGORY;
+  const key = 'motionleague.' + categoryId + '.best';
+  const [best, setBest] = useState(() => {
+    try {
+      const value = Number(localStorage.getItem(key));
+      return Number.isInteger(value) && value >= 0 && value <= (jacks ? 37 : 30) ? value : 0;
+    } catch { return 0; }
+  });
+  const createProbe = () => jacks ? new JackProbe() : new SquatProbe();
   const duelRef = useRef(duel);
   duelRef.current = duel;
   const duelStarted = useRef(false);
@@ -35,10 +46,11 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
   const lastTick = useRef(0);
   const [count, setCount] = useState(0);
 
-  const probe = useRef(new SquatProbe());
+  const [detector] = useState(createProbe);
+  const probe = useRef(detector);
   const round = useRef<SquatRound | null>(null);
   const [phase, setPhase] = useState<'practice' | 'countdown' | 'active' | 'finished' | 'cancelled'>('practice');
-  const [seconds, setSeconds] = useState(45);
+  const [seconds, setSeconds] = useState(duration / 1000);
   const [ready, setReady] = useState(false);
   const [score, setScore] = useState(0);
   const [enabledCategory, setEnabledCategory] = useState<Category | null>(null);
@@ -99,7 +111,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
     }
     setReady(false);
     lastFrame.current = -Infinity;
-    probe.current = new SquatProbe();
+    probe.current = createProbe();
     camera.current?.stop();
     setStatus('Camera off');
     setCue('');
@@ -124,7 +136,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
       setStarting(true);
       setConnection('');
       try {
-        const session = await OnlineSolo.open(enabledCategory, ROUND_MS);
+        const session = await OnlineSolo.open(enabledCategory, duration);
         if (generation !== startGeneration.current || !probe.current.ready || performance.now() - lastFrame.current > 150) {
           void session.finish(true, false).catch(() => {});
           return;
@@ -139,7 +151,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
         if (generation === startGeneration.current) setStarting(false);
       }
     }
-    round.current = new SquatRound(start);
+    round.current = new SquatRound(start, duration);
     setScore(0);
     lastTick.current = 3;
     if (sound.current) audio.current.play(440);
@@ -152,7 +164,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
     let alive = true;
     Promise.all([fetchCategories(), readPlayer()]).then(([categories, profile]) => {
       if (!alive) return;
-      setEnabledCategory(categories.find(category => category.id === SQUAT_CATEGORY && category.version === 1 && category.kind === 'rep') ?? null);
+      setEnabledCategory(categories.find(category => category.id === categoryId && category.version === 1 && category.kind === 'rep') ?? null);
       setProfileReady(!!profile);
     }).catch(() => { if (alive) setConnection('Online service unavailable. Local play is unranked.'); });
     return () => { alive = false; };
@@ -183,11 +195,17 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
         validation.current.finish(now, 'Round complete', current.score);
         if (sound.current) audio.current.play(330);
         setScore(current.score);
+        if (!duelRef.current) {
+          setBest(previous => Math.max(previous, current.score));
+          try {
+            if (current.score > Number(localStorage.getItem(key))) localStorage.setItem(key, String(current.score));
+          } catch { /* Current-tab best is still available. */ }
+        }
         round.current = null;
         camera.current?.stop();
         clearPreview();
         setReady(false);
-        probe.current = new SquatProbe();
+        probe.current = createProbe();
         lastFrame.current = -Infinity;
         setStatus('Camera off');
         setCue('');
@@ -229,7 +247,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
     setReceiptError(false);
     setSending(false);
     setPhase('practice');
-    probe.current = new SquatProbe();
+    probe.current = createProbe();
     lastFrame.current = -Infinity;
     let roundWasActive = false;
     let dimensions = '';
@@ -244,7 +262,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
         if (dimensions && round.current) { stop(); return; }
         dimensions = size;
         setAspect(frame.width / frame.height);
-        probe.current = new SquatProbe();
+        probe.current = createProbe();
         samples = [];
         setCount(0);
       }
@@ -292,7 +310,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
       const poses = samples.filter(sample => sample.pose).length;
       const poseIntervals = poses - Number(samples[0].pose);
       setMetrics(size + ' · ' + (poseIntervals * 1000 / elapsed).toFixed(1) + ' pose Hz · ' + ((samples.length - 1) * 1000 / elapsed).toFixed(1) + ' inference Hz · ' + poses + '/' + samples.length + ' pose returns · ' +
-        (100 * validTime / elapsed).toFixed(1) + '% squat joint coverage · ' + p95('age') + ' ms p95 callback-to-result proxy · ' +
+        (100 * validTime / elapsed).toFixed(1) + '% required-joint coverage · ' + p95('age') + ' ms p95 callback-to-result proxy · ' +
         p95('inference') + ' ms p95 inference');
     }, message => {
       const expected = ['GPU', 'CPU', 'Waiting for camera permission', 'Loading pose model', 'GPU failed. Loading CPU fallback'];
@@ -305,7 +323,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
   useEffect(() => {
     if (duel?.localStart == null || duelStarted.current) return;
     duelStarted.current = true;
-    round.current = new SquatRound(duel.localStart - COUNTDOWN_MS);
+    round.current = new SquatRound(duel.localStart - COUNTDOWN_MS, duration);
     setScore(0);
     setSeconds(3);
     setPhase('countdown');
@@ -333,15 +351,15 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
 
   return <>{!playing && chrome}<main className={playing ? 'game-screen' : 'wrap challenge'} tabIndex={-1}>
     {!playing && !finished && <section className="challenge-intro">
-      <div><a href="#fitness">← Fitness Arena</a><h1>Squat Challenge</h1><p>Stand tall, lower into a squat, then return to standing. Complete as many qualifying reps as you comfortably can in 45 seconds.</p></div>
-      <SquatArt/>
+      <div><a href="#fitness">← Fitness Arena</a><h1>{jacks ? 'Jumping Jacks' : 'Squat Challenge'}</h1><p>{jacks ? 'Raise both arms and widen your stance, then return to arms down and feet close. Controlled step-jacks can qualify. The game scores open–close movement, without detecting flight.' : 'Stand tall, lower into a squat, then return to standing. Complete as many qualifying reps as you comfortably can in 45 seconds.'}</p></div>
+      {jacks ? <JackArt/> : <SquatArt/>}
     </section>}
     {connection && !finished && <p className="connection-note" role="status">{connection}</p>}
     {playing && duel && <DuelBoard game={duel}/>}
     {playing && <div className="game-hud">
       <div><span>REPS</span><strong key={score}>{score}</strong></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
-      <div><span>SECONDS</span><strong>{phase === 'countdown' ? 45 : seconds}</strong></div>
+      <div><span>SECONDS</span><strong>{phase === 'countdown' ? duration / 1000 : seconds}</strong></div>
     </div>}
     <div className={finished ? 'preview-set hidden' : 'preview-set'}>
       <div className="squat-preview" style={playing ? {width: 'min(calc(100vw - 38px), calc(min(50dvh, 540px) * ' + aspect + '))', aspectRatio: aspect} : undefined}>
@@ -353,7 +371,8 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
       </div>
       {!playing && <section className="setup-panel">
         <h2>Camera setup</h2>
-        <p>Start side-on or slightly diagonal. Keep your head and both feet in view, with the near shoulder, hip, knee and ankle visible. Set your device on a stable surface and clear the area.</p>
+        <p>{jacks ? 'Face forward. Keep your head, hands overhead and both feet in view. Stand with arms down and feet close to calibrate.' :
+          'Start side-on or slightly diagonal. Keep your head and both feet in view, with the near shoulder, hip, knee and ankle visible. Set your device on a stable surface and clear the area.'}</p>
         <p>Video is processed here. No microphone is requested.</p>
         <p className={trouble ? 'setup-status warning' : 'setup-status'} role="status">{trouble
           ? /denied|notallowed/i.test(status) ? 'Camera permission denied. Allow camera access in Chrome’s site settings, then retry.'
@@ -372,7 +391,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
           <summary>Camera diagnostics</summary>
           <label><input type="checkbox" checked={cpu} onChange={event => setCpu(event.target.checked)} /> Force CPU on next start</label>
           <output>{metrics}</output>
-          <ValidationControls capture={validation.current} label="fitness-squat-standard-45s-solo-v1" available={loaded && tracking}/>
+          <ValidationControls capture={validation.current} label={categoryId} available={loaded && tracking}/>
         </details>
       </section>}
     </div>
@@ -381,7 +400,7 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
         <p role="status">{ready ? 'Ready to start' : cue || 'Enable the camera to begin setup.'}</p>
         {enabledCategory && !profileReady && <a href="#rankings">Set a display name for online scores</a>}</div>
       {!duel && <div className="controls">
-        <button className="primary" disabled={!ready || starting} onClick={() => void beginRound(false)}>Start 45-second challenge</button>
+        <button className="primary" disabled={!ready || starting} onClick={() => void beginRound(false)}>Start {duration / 1000}-second challenge</button>
         {enabledCategory && profileReady && <button disabled={!ready || starting} onClick={() => void beginRound(true)}>{starting ? 'Connecting…' : 'Start ranked challenge'}</button>}
       </div>}
     </section>}
@@ -396,8 +415,9 @@ export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: Due
         {receipt?.state === 'confirmed' && <Trophy/>}
         <h1>{phase === 'finished' ? 'Round complete' : 'Round stopped'}</h1>
         <p className="result-count">{receipt?.state === 'confirmed' ? receipt.score : score}</p>
-        <p>Bodyweight squats · 45 sec challenge</p>
-        <ValidationControls capture={validation.current} label="fitness-squat-standard-45s-solo-v1" available={false}/>
+        <p>{jacks ? 'Jumping Jacks · 30 sec challenge' : 'Bodyweight squats · 45 sec challenge'}</p>
+        <p>Local personal best: <strong>{best}</strong></p>
+        <ValidationControls capture={validation.current} label={categoryId} available={false}/>
         {sending && <p role="status">Confirming score…</p>}
         {receiptError && <p role="status">Score confirmation is unavailable. Your local count is shown.</p>}
         {receiptError && <button onClick={() => { if (pending.current) void submitResult(pending.current); }}>Retry confirmation</button>}

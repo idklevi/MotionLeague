@@ -6,9 +6,9 @@ export class SquatRound {
   readonly end: number;
   score = 0;
 
-  constructor(now: number) {
+  constructor(now: number, duration = ROUND_MS) {
     this.start = now + COUNTDOWN_MS;
-    this.end = this.start + ROUND_MS;
+    this.end = this.start + duration;
   }
 
   phase(now: number) {

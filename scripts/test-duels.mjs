@@ -142,6 +142,37 @@ try {
   await assert.rejects(call(b,'join',null,{code:expired.code}), /unavailable/);
   await call(a,'create',null,{rules:arcade});
   await assert.rejects(call(a,'snapshot',expired.room), /unavailable/);
+  for (const [rules, objective, start, end, points] of [
+    ['jumping-jacks-v1', 1, 0, 1000, 1], ['rapid-dodge-v1', 0, 1700, 3000, 100],
+  ]) {
+    assert.deepEqual(await value(anon.from('competition_rules').select('id').eq('id',rules)),[]);
+    const room = await call(a,'create',null,{rules});
+    await call(guest,'join',null,{token:room.token});
+    const updates = await realtimeRevisions(guest,room.room);
+    await Promise.all([a,guest].map(player=>call(player,'ready',room.room,{ready:true})));
+    const started = await call(a,'start',room.room);
+    assert.equal(Date.parse(started.end)-Date.parse(started.start),30000);
+    const payload = {round:started.round,event:randomUUID(),objective,start,end};
+    await wait(Math.max(0,Date.parse(started.start)+end+30-Date.now()));
+    const [hostScore, guestScore] = await Promise.all([
+      call(a,'claim',room.room,payload),
+      call(guest,'claim',room.room,{...payload,event:randomUUID()}),
+    ]);
+    assert.equal(hostScore.accepted,points);
+    assert.equal(guestScore.accepted,points);
+    await updates.waitFor(Math.max(hostScore.revision,guestScore.revision));
+    assert.equal((await call(a,'claim',room.room,payload)).myScore,points);
+    await assert.rejects(call(guest,'claim',room.room,payload), /changed/);
+    admin("update public.duel_rounds set end_at=clock_timestamp()-interval '1 millisecond' where id='"+started.round+"'");
+    await Promise.all([a,guest].map(player=>call(player,'finish',room.room,{round:started.round,claims:1,complete:true})));
+    for (const player of [a,guest]) {
+      const result = await call(player,'snapshot',room.room);
+      assert.equal(result.outcome,'draw');
+      assert.equal(result.myScore,points);
+    }
+    assert.deepEqual(await value(anon.rpc('get_leaderboard',{p_rules:rules})),[]);
+    console.log('PASS '+rules+': private 30-second timers, scores, Realtime, retry, ownership, draw and disabled solo ranking.');
+  }
   if (hosted) {
     rpcTimes.sort((a,b) => a-b);
     console.log('Hosted duel successful RPC p95: %d ms (%d samples)', Math.round(rpcTimes[Math.ceil(rpcTimes.length * .95) - 1]), rpcTimes.length);

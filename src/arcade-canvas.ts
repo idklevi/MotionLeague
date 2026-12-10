@@ -1,4 +1,4 @@
-import {COURSE, type Lane, type ObstacleRun} from './obstacle-run';
+import {RAPID_RULES, type Lane, type ObstacleRun} from './obstacle-run';
 
 export type StagePose = {lane: Lane | null; duck: boolean};
 const ink = '#18151b', pink = '#f50092', cyan = '#00d4e8', yellow = '#ffd900', lime = '#a7d82e';
@@ -24,7 +24,7 @@ export function drawCourse(canvas: HTMLCanvasElement, now: number, run: Obstacle
   for (let x = 0; x < 16; x++) {
     const width = w / 16;
     const top = h * (.11 + ((x * 37) % 15) / 100);
-    ctx.fillStyle = x % 3 ? '#261744' : '#443077';
+    ctx.fillStyle = x % 3 ? '#261744' : run?.profile.id === RAPID_RULES ? '#00675b' : '#443077';
     ctx.fillRect(x * width, top, width - 3, h * .29 - top);
     ctx.fillStyle = x % 2 ? pink : cyan;
     ctx.fillRect(x * width + width * .25, top + h * .02, width * .17, 2);
@@ -41,7 +41,7 @@ export function drawCourse(canvas: HTMLCanvasElement, now: number, run: Obstacle
   }
   const slot = run?.next;
   const cue = slot && elapsed >= slot.cue && elapsed < slot.impact;
-  const upcoming = run ? COURSE.slice(run.results.length).filter(x => x.impact - elapsed <= 1900 && x.impact > elapsed) : [];
+  const upcoming = run ? run.profile.course.slice(run.results.length).filter(x => x.impact - elapsed <= 1900 && x.impact > elapsed) : [];
   for (const item of upcoming.reverse()) {
     const depth = motion ? Math.max(0, 1 - (item.impact - elapsed) / 1900) ** 1.25 : .64;
     const y = floorY(depth);

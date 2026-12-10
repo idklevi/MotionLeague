@@ -10,6 +10,14 @@ export const COURSE: readonly Slot[] = route.map((lane, id) => ({
   id, lane, action: [3, 6, 10, 14].includes(id) ? 'duck' : 'step',
   cue: 1500 + id * 2500, impact: 3000 + id * 2500,
 }));
+export const RAPID_RULES = 'rapid-dodge-v1';
+const rapidRoute: readonly Lane[] = [-1, 0, 1, 1, 0, -1, -1, 0, 1];
+export const RAPID_COURSE: readonly Slot[] = rapidRoute.map((lane, id) => ({
+  id, lane, action: id === 3 || id === 6 ? 'duck' : 'step',
+  cue: 1500 + id * 3000, impact: 3000 + id * 3000,
+}));
+export const OBSTACLE_PROFILE = {id: ARCADE_RULES, duration: ROUND_MS, course: COURSE};
+export const RAPID_PROFILE = {id: RAPID_RULES, duration: 30000, course: RAPID_COURSE};
 export const SLOT_POINTS = 100;
 const FRESH_MS = 150;
 const JOINTS = [11, 12, 23, 24, 25, 26, 27, 28] as const;
@@ -155,12 +163,12 @@ export class ObstacleRun {
   private qualified = false;
   private opened = false;
 
-  constructor(now: number, private base: Pose) {
+  constructor(now: number, private base: Pose, readonly profile = OBSTACLE_PROFILE) {
     this.start = now + COUNTDOWN_MS;
-    this.end = this.start + ROUND_MS;
+    this.end = this.start + profile.duration;
   }
 
-  get next() { return COURSE[this.results.length] as Slot | undefined; }
+  get next() { return this.profile.course[this.results.length] as Slot | undefined; }
 
   observe(observation: Observation | null, time: number) {
     this.advance(time, false);

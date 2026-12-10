@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {ArcadeTracking, COURSE, ObstacleRun, entryLane} from './obstacle-run';
+import {ArcadeTracking, COURSE, OBSTACLE_PROFILE, RAPID_PROFILE, ObstacleRun, entryLane} from './obstacle-run';
 import type {Joint} from './squat';
 
 const leg = 180;
@@ -18,12 +18,12 @@ function fixture(time: number, id: number, hip = 0, feet = hip, duck = 0, lean =
   }
   return {id, time, width: 640, height: 480, joints};
 }
-function setup() {
+function setup(profile = OBSTACLE_PROFILE) {
   const tracker = new ArcadeTracking();
   let id = 0;
   for (let t = 0; t <= 2350; t += 50) tracker.observe(fixture(t, ++id), t);
   expect(tracker.ready).toBe(true);
-  const run = new ObstacleRun(2350, tracker.calibration!);
+  const run = new ObstacleRun(2350, tracker.calibration!, profile);
   const observe = (elapsed: number, hip = 0, feet = hip, duck = 0, failure?: 'lost'|'stale'|'lean'|'hand') => {
     const t = run.start + elapsed;
     const frame = fixture(t, ++id, hip, feet, duck, failure === 'lean', failure === 'hand');
@@ -119,4 +119,22 @@ it('does not award when tracking becomes invalid at impact', () => {
     observe(t, x, x, 0, t === 3000 ? 'lost' : undefined);
   }
   expect(run.results[0]?.success).toBe(false);
+});
+
+it('runs the distinct 30-second Rapid Dodge course with nine awards and a 900-point ceiling', () => {
+  const {run, observe} = setup(RAPID_PROFILE);
+  const course = RAPID_PROFILE.course;
+  expect(course.map(s => s.impact)).toEqual([3000,6000,9000,12000,15000,18000,21000,24000,27000]);
+  expect(course.filter(s => s.action === 'duck').map(s => s.id)).toEqual([3,6]);
+  expect(run.end-run.start).toBe(30000);
+  for (let t = -2900; t <= 30000; t += 50) {
+    const slot = course.find(item => t >= item.cue && t <= item.impact);
+    const lane = course.filter(item => item.impact <= t).at(-1)?.lane ?? 0;
+    const progress = slot ? Math.min(1, Math.max(0, (t-slot.cue-100)/400)) : 0;
+    const x = (slot?.action === 'step' ? lane + (slot.lane-lane)*progress : lane) * .35 * leg;
+    observe(t,x,x,slot?.action === 'duck' ? progress : 0);
+  }
+  run.tick(run.end+1000);
+  expect(run.results.map(result => result.success)).toEqual(Array(9).fill(true));
+  expect(run.score).toBe(900);
 });

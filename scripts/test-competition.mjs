@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {admin, hosted, key, url} from './duel-test-target.mjs';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {createClient} from '@supabase/supabase-js';
 
-const url = process.env.MOTIONLEAGUE_TEST_URL ?? 'http://127.0.0.1:54321';
-const key = process.env.MOTIONLEAGUE_TEST_PUBLISHABLE_KEY;
-assert.ok(['127.0.0.1', 'localhost'].includes(new URL(url).hostname), 'Use a local Supabase stack only');
-assert.ok(key, 'Set the local publishable or anon key');
 const category = 'test-squat-' + randomUUID();
 const locked = 'fitness-squat-standard-45s-solo-v1';
 const arcade = 'obstacle-run-v1';
 const slotFixture = 'test-arcade-' + randomUUID();
-const container = 'supabase_db_motionleague-local';
-const admin = sql => execFileSync('docker', ['exec', '-i', container, 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'],
-  {input: sql, stdio: ['pipe', 'pipe', 'pipe']});
 const clients = [];
 const createdUsers = [];
 
@@ -35,8 +28,9 @@ async function rejected(request, pattern) {
   if (pattern) assert.match(error.message, pattern);
 }
 async function identity(c, name) {
-  const {user} = await checked(c.auth.signInAnonymously());
+  const {user,session} = await checked(c.auth.signInAnonymously());
   createdUsers.push(user.id);
+  await c.realtime.setAuth(session.access_token);
   const publicId = await checked(c.rpc('set_player_name', {p_name: name}));
   assert.notEqual(publicId, user.id);
   return {id: user.id, publicId};
@@ -59,13 +53,16 @@ async function at(s, offset) {
 
 try {
   admin("insert into public.competition_rules (id,label,version,kind,duration_ms,max_claims,points,min_cycle_ms,max_cycle_ms,enabled) values ('" +
-    category + "','Local fixture only',1,'rep',6500,4,1,1500,6500,true);");
+    category + "','Synthetic rep test fixture',1,'rep',6500,4,1,1500,6500,true);");
   admin("insert into public.competition_rules (id,label,version,kind,duration_ms,max_claims,points,enabled) values ('" +
-    slotFixture + "','Local arcade fixture',1,'slot',3500,1,100,true); insert into public.challenge_slots values ('" +
+    slotFixture + "','Synthetic slot test fixture',1,'slot',3500,1,100,true); insert into public.challenge_slots values ('" +
     slotFixture + "',0,200,1700);");
   const slotSchedule = admin("select slot_id || ':' || cue_ms || ':' || impact_ms from public.challenge_slots where rules_id = 'obstacle-run-v1' order by slot_id;");
   assert.equal((slotSchedule.toString().match(/\d+:\d+:\d+/g) ?? []).join(','), Array.from({length: 17},
     (_, i) => i + ':' + (1500 + 2500*i) + ':' + (3000 + 2500*i)).join(','));
+  const rapidSchedule = admin("select slot_id || ':' || cue_ms || ':' || impact_ms from public.challenge_slots where rules_id = 'rapid-dodge-v1' order by slot_id;");
+  assert.equal((rapidSchedule.toString().match(/\d+:\d+:\d+/g) ?? []).join(','), Array.from({length: 9},
+    (_, i) => i + ':' + (1500 + 3000*i) + ':' + (3000 + 3000*i)).join(','));
   const storage = {
     values: new Map(),
     getItem(k) { return this.values.get(k) ?? null; },
@@ -84,6 +81,12 @@ try {
   assert.deepEqual(await checked(visitor.from('competition_rules').select('id').eq('id', locked)), []);
   await rejected(a.rpc('start_solo', {p_request: randomUUID(), p_rules: arcade}), /category unavailable/);
   assert.deepEqual(await checked(visitor.from('challenge_slots').select('slot_id').eq('rules_id', arcade)), []);
+  for (const rules of ['jumping-jacks-v1','rapid-dodge-v1']) {
+    if (hosted) {
+      await rejected(a.rpc('start_solo', {p_request: randomUUID(), p_rules: rules}), /category unavailable/);
+      assert.deepEqual(await checked(visitor.rpc('get_leaderboard',{p_rules:rules})), []);
+    }
+  }
   console.log('PASS anonymous identities, persistence, profile validation, public empty board, production category disabled');
 
   let received;
@@ -115,10 +118,10 @@ try {
   await rejected(a.rpc('finish_solo', {p_session: sa.session_id, p_claims: 0, p_coverage: 10000,
     p_max_gap: 0, p_cancel: false, p_complete: true}), /still running/);
   await at(sa, 1530);
-  assert.deepEqual(await Promise.all([checked(a.rpc('claim_solo', first)), checked(a.rpc('claim_solo', first))]), [1, 1]);
+  assert.deepEqual(await Promise.all([checked(a.rpc('claim_solo', first)), checked(a.rpc('claim_solo', first)),
+    checked(b.rpc('claim_solo', event(sb)))]), [1, 1, 1]);
   await rejected(a.rpc('claim_solo', {...first, p_end_ms: 1550}), /payload changed/);
   await rejected(a.rpc('claim_solo', event(sa)), /invalid repetition/);
-  assert.equal(await checked(b.rpc('claim_solo', event(sb))), 1);
   await at(sa, 2600);
   await rejected(a.rpc('claim_solo', event(sa, 2, 1500, 3000)), /receipt window/);
   await at(sa, 6520);

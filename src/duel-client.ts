@@ -1,7 +1,13 @@
 import {competition} from './competition';
 
 export const DUEL_VALIDATION = import.meta.env.VITE_PRIVATE_DUEL_VALIDATION === 'true';
-export type DuelRules = 'fitness-squat-standard-45s-solo-v1' | 'obstacle-run-v1';
+export const DUEL_ACTIVITIES = {
+  'fitness-squat-standard-45s-solo-v1': {title:'Squat Duel', duration:45000, slots:0},
+  'obstacle-run-v1': {title:'Obstacle Duel', duration:45000, slots:17},
+  'jumping-jacks-v1': {title:'Jumping Jacks Duel', duration:30000, slots:0},
+  'rapid-dodge-v1': {title:'Rapid Dodge Duel', duration:30000, slots:9},
+} as const;
+export type DuelRules = keyof typeof DUEL_ACTIVITIES;
 export interface DuelSnapshot {
   room: string; round: string; host: boolean; rules: DuelRules; code: string | null; token: string | null;
   state: 'lobby' | 'scheduled' | 'complete' | 'cancelled'; expiresAt: string; start: string | null; end: string | null;
