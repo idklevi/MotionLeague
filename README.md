@@ -4,11 +4,9 @@
 
 [Play the public release](https://motionleague.motionleague.workers.dev/) · [Open the isolated validation preview](https://motionleague-duel-validation.motionleague.workers.dev/)
 
+![MotionLeague homepage with the Motion Arcade and Fitness Arena choices](docs/images/motionleague-homepage.png)
+
 The preview includes experimental features and allowlisted private multiplayer. Screenshot input and automated testing do not establish real-world movement accuracy.
-
-![Obstacle Run in the validation preview with synthetic pose input](docs/media/obstacle-run.png)
-
-[Mobile countdown screenshot](docs/media/obstacle-run-mobile.png)
 
 ## Games
 
@@ -22,6 +20,10 @@ The preview includes experimental features and allowlisted private multiplayer. 
 | Fitness Arena | Push-up Battle | Head-on raised-plank calibration, hands-free countdown, untimed practice and a 45-second challenge. Standard Duel and Live Rival require pilot access. |
 
 Physical verification and feature availability are tracked in [Implementation status](IMPLEMENTATION_STATUS.md). Ranked categories remain disabled pending physical acceptance.
+
+![Obstacle Run in the validation preview with synthetic pose input](docs/media/obstacle-run.png)
+
+[Mobile countdown screenshot](docs/media/obstacle-run-mobile.png)
 
 ![PhysTris scoring feedback from a browser fixture](docs/media/phystris.png)
 
