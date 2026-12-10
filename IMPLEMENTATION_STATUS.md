@@ -44,3 +44,13 @@ The operator conditionally authorized Goal 2 with the existing camera pipeline a
 | Supported camera profile and ranked eligibility | NOT TESTED | Requires physical evidence; challenge is local and unranked |
 
 No physical result was inferred from synthetic cases. Productive elapsed time is awaiting the operator clock. Next human action: run the combined device protocol after opening the challenge. Goal 3 has not started.
+
+### Critical Goal 2 blocker — raw pose output unconfirmed
+
+Operator reports no body tracking with the full body in frame. The reported failure blocks exercise acceptance. Previous inference frequency does not establish that the model returned a pose.
+
+Added a separate `/pose-diagnostic.html` entry point. It imports MediaPipe directly, uses VIDEO mode with distinct video frames and monotonic timestamps as in the official web example, and tests GPU and CPU separately without automatic fallback. It draws normalized landmarks and MediaPipe connections on a source-sized canvas mirrored exactly like the video. Raw visibility is displayed without application thresholds. It counts calls, nonempty pose returns, and full 33-point returns separately and reports initialization/inference errors by stage in the page and console.
+
+Verified: npm run build includes both entry pages; npm test passed 12/12; git diff --check passed; headless Chrome rendered the diagnostic entry; HTTP 200 for diagnostic, model and both WASM variants; USB localhost forwarding restored. Live WASM/delegate initialization, positive raw output, skeleton alignment and physical tracking are NOT TESTED in the diagnostic. No acceptance was inferred from asset delivery.
+
+Next: run GPU and CPU with the same full-body framing and share the status, counters, visible alignment and any Console errors. If either returns a skeleton, isolate the difference from the app before using the exercise. If neither works after bounded debugging, compare the official demo on the same device before evaluating MoveNet Lightning as a separately validated profile.

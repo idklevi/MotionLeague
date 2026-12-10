@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Raw pose diagnostic</title></head>
+<body>
+<main>
+  <h1>Raw pose diagnostic</h1>
+  <p>Keep your head and feet in view. Run GPU and CPU separately with the same framing. Close the Squat Challenge first if its camera is on.</p>
+  <div class="controls">
+    <label>Delegate <select id="delegate"><option>GPU</option><option>CPU</option></select></label>
+    <button id="start">Start camera</button><button id="stop" disabled>Stop camera</button>
+  </div>
+  <p id="status" role="status">Camera off</p>
+  <div class="preview"><video muted playsinline></video><canvas aria-hidden="true"></canvas></div>
+  <pre id="stats"></pre>
+  <details><summary>Latest raw landmarks and visibility</summary><pre id="raw"></pre></details>
+</main>
+<script type="module" src="/src/pose-diagnostic.ts"></script>
+</body>
+</html>
