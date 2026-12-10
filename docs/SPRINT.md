@@ -1,0 +1,30 @@
+# Obstacle Run 3D source and validation
+
+## Provenance and licenses
+
+MotionLeague vendors the browser edition of [Saurabh's Sprint](https://github.com/Saurabh2005695/Saurabh-s-Sprint-) at `835b8404fd3bd96afea08e91d0f4fd03e627dd1e`. The upstream author is Saurabh Shriwastava. The MIT permission and copyright notice ship with the game and in the isolated release's third-party notice. The live comparison reference is the [upstream HTTPS game](https://lucent-lollipop-71a903.netlify.app/).
+
+| Imported or excluded | Inventory and rights |
+|---|---|
+| Browser game | `index.html`, `css/style.css`, `js/main.js`, `player.js`, `world.js`, `collectibles.js`, `chaser.js`, `input.js`, `audio.js`, `ui.js`, `missions.js` and `storage.js` from the MIT revision, adapted where required. |
+| Rendering dependency | Local Three.js r128 `lib/three.min.js`. Its MIT notice is preserved in the bundle and the complete license accompanies it. [Three.js r128 license](https://github.com/mrdoob/three.js/blob/r128/LICENSE) |
+| In-game art and sound | Procedural Three.js meshes, materials, lighting, shadows and effects for characters, hoverboards, trains, scenery, barriers, pursuers and collectibles. Coin and letter textures are drawn procedurally. Original music and effects are synthesized in `audio.js`. No external model, font, recording or texture download is required. |
+| Excluded | Unity prototype, standalone install build, source server scripts, PWA manifest/service worker, app icons, remote fonts and CDN fallback. None is required for the imported game loop or shipped to the isolated runner. |
+
+The [public hackathon listing](https://luma.com/8w3h53m6) requires a Codex-built prototype for sports or fitness and does not publish a detailed external-source or asset policy. Private organizer rules were unavailable. The upstream game and procedural art should be credited separately from MotionLeague's camera controls, UI, deployment and multiplayer.
+
+## What runs
+
+- The existing `#obstacles` route opens the imported endless game on the isolated preview. It keeps the original Three.js scene, generated environments, animation and world collision loop. Upstream menus provide characters, equipment, shop, mission, achievements, daily rewards and Word Hunt. The inherited game includes power-ups, hoverboards, chasers, collision animation, revive and results logic. The gameplay test verifies specific features below. Remaining progression paths are inherited code rather than independent end-to-end acceptance.
+- The lazy browser game runs in a same-origin document with its original global scripts and styles isolated from MotionLeague. The runner document cannot access camera or microphone and the host sends only discrete actions. No external network service or second camera/model is used. The game uses MotionLeague's shared audio preference values through the bridge.
+- Motion uses the shared camera and arcade tracker, qualified lateral steps, planted duck and a two-wrist shoulder-relative jump without leaving the ground. A hold/release latch prevents repeated jumps. The game still runs forward automatically. Motion mode reduces maximum speed and shows an advisory warning for the nearest obstacle in the current lane. Warning readability, timing and gesture acceptance require live testing.
+- The iframe owns the imported game and synthesizer, uses capped resolution with an adaptive option, can reduce shadows, reuses coin/particle meshes and disposes rendering/audio state on exit. The application neither loads it outside Obstacle Run nor registers an upstream service worker. Progression storage is namespaced under `motionleague.sprint.v1.`. Keyboard and touch are separate unranked inputs. Limited-motion hoverboard gesture was omitted. Casual hoverboard pickups, keyboard activation and touch double-tap are inherited.
+- Standard/Tactical Duel and Live Rival keep the MotionLeague competitive renderer, deterministic clocks and existing validated rules. The imported world has its own physics, obstacle patterns, power-up effects and progression. It is not used to adjudicate or render competitive runs. The original lightweight solo option remains accessible directly at `#obstacles?classic` and after a WebGL failure. No database migration or ranking change was made.
+
+## Performance and browser evidence
+
+On headless Mac Chrome at 1280×800 with the reduced 3D preset, a four-second animation sample measured 241 callbacks without MediaPipe and 236 alongside real CPU inference on a generated 24 fps canvas stream made from a public pose still. Both p95 callback spacings were 16.8 ms. MediaPipe returned 33 joints on 95/95 observed calls with p95 inference 20.2 ms. This short benchmark does not measure device thermals, real motion accuracy, or mobile GPU performance.
+
+Chromium exercises include input selection and launch, original and imported runners, character, equipment, missions, daily and upgrade menus, lane changes and sliding, collecting a coin and magnet, generated trains, collision/results, namespaced storage and desktop/mobile staging. Test fixtures insert predictable coins and obstacles to drive existing physics and callbacks. Generated landmark sequences also drive the actual 3D player to step, slide and jump, then verify pause, neutral recovery and camera cleanup. A separate browser run claimed a daily reward, used fixture coins for a magnet upgrade, activated the hoverboard and completed Word Hunt through the original letter handler. The upgrade persisted across re-entry. Extended progression, every unlock, every equipment combination and every power-up were not individually assessed. The inherited world update holds the Sunny Metro theme even though the source defines additional themes.
+
+For live testing, include side-step and neutral returns, duck and raised-wrist jump timing, train warning lead time, framing and PiP visibility, MacBook/OnePlus sustained performance and playback, audio audibility, collision/revive recovery and fallback. Keep physical acceptance pending and competition ranking disabled.

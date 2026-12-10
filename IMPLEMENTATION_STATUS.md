@@ -14,6 +14,16 @@ Current goal: autonomous homepage, gameplay, arcade, audio and isolated Live Riv
 | 8 | PARTIAL overall; hosted and automated acceptance PASS | Local and hosted Supabase, restricted HTTPS, and two Chrome contexts for both games; physical acceptance NOT TESTED | Goal 8 hosted validation commit |
 | E, 9 | OPTIONAL / NOT STARTED | — | — |
 
+## Obstacle Run 3D integration — isolated validation
+
+- Casual endless Obstacle Run now runs the actual MIT-licensed Saurabh's Sprint browser implementation on the isolated `#obstacles` route. Pinned source `835b8404fd3bd96afea08e91d0f4fd03e627dd1e`, local Three.js r128, procedural art and synthesized audio. See [source inventory and attribution](docs/SPRINT.md).
+- MotionLeague adds camera setup, pose-to-input bridge, recovery and diagnostics, a collapsible camera preview, local graphics settings and HUD feedback. Motion uses qualified side steps and ducks plus a two-hand jump cue. Keyboard and touch remain unranked. Original shop, rewards, equipment and progression stay local to the casual runner. No extra camera, service worker or remote game assets are loaded.
+- Competitive Standard and Tactical keep the old deterministic renderer, clock and confirmation path. Both two-context local browser tests passed, including a confirmed tactical counter and rematch. Live Rival remains on the existing renderer. Lightweight solo remains available after WebGL failure or directly at `#obstacles?classic`.
+- PASS: 98 unit tests, TypeScript/release build, four existing synthetic activity flows, original and integrated 3D browser runs, integrated desktop/mobile character screens, keyboard and swipe, slide, coin and magnet collection, train scene, collision/results, storage scope, a daily reward claim, coin-funded upgrade persistence, hoverboard activation, Word Hunt completion, generated-pose dispatch and tracking recovery, hosted denial/retry, audio teardown and WebGL fallback.
+- Four-second headless reduced-3D benchmark returned 241 animation callbacks without MediaPipe and 236 alongside actual MediaPipe CPU inference on generated camera input. Callback p95 was 16.8 ms in both samples. Pose results were 95/95 with p95 inference 20.2 ms. Native device performance and real gesture acceptance are pending.
+- Isolated Worker `3547cbc0-2085-462a-8d96-75474cd6ffbd`. Rollback `cf4e02fd-d466-45f7-a14b-39bb412d0e65`. Public artifact and database were preserved and ranking gates stay unchanged.
+
+
 ## PhysTris hand-gesture reliability — autonomous checks PASS, physical retest pending
 
 - MacBook Chrome hand-gesture gate **FAILED pending retest** on `8d32da4`: the operator saw “Tracking · Upper body” but no rotation or drop. No original trace was available to attribute the failure to a particular check.

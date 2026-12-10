@@ -3,6 +3,7 @@ import {AdvancedCameraSettings} from './game-entry';
 import {AudioSettings} from './audio-settings';
 import {ArcadeCover,PhysTrisCover} from './arcade-art';
 
+const Sprint=lazy(()=>import('./sprint'));
 const PhysTris=lazy(()=>import('./phystris'));
 const LIVE_RIVAL=import.meta.env.VITE_LIVE_RIVAL_VALIDATION === 'true';
 const PRIVATE_DUEL = import.meta.env.VITE_PRIVATE_DUEL_VALIDATION === 'true';
@@ -103,6 +104,7 @@ export function Shell() {
   const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
 
   const loader = <main className="wrap"><p className="notice-panel" role="status">Loading arena…</p></main>;
+  if (page==='obstacles' && import.meta.env.VITE_SPRINT_VALIDATION==='true') return <Suspense fallback={<>{header}{loader}</>}><Sprint chrome={header}/></Suspense>;
   if (page==='phystris') return <Suspense fallback={<>{header}{loader}</>}><PhysTris chrome={header}/></Suspense>;
   if (PRIVATE_DUEL && (page==='duel' || page==='rival')) return <Suspense fallback={loader}><Duel key={page} chrome={header} rival={page==='rival'}/></Suspense>;
   if (page === 'obstacles' || page === 'rapid-dodge' || page === 'squats' || page === 'jacks') return <Suspense fallback={<>{header}{loader}</>}>

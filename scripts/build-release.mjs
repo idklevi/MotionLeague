@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {existsSync, readFileSync, readdirSync, statSync, writeFileSync, cpSync, mkdirSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, cpSync, mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {loadEnv} from 'vite';
 
@@ -36,10 +36,13 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mod
   '--outDir', dist], {
   stdio: 'inherit',
   env: {...process.env, VITE_SUPABASE_URL: endpoint, VITE_SUPABASE_PUBLISHABLE_KEY: key,
-    VITE_PRIVATE_DUEL_VALIDATION: String(privateValidation),
+    VITE_PRIVATE_DUEL_VALIDATION: String(privateValidation), VITE_SPRINT_VALIDATION:String(privateValidation),
     VITE_LIVE_RIVAL_VALIDATION: String(privateValidation && process.env.MOTIONLEAGUE_LIVE_RIVAL_PREVIEW === '1')},
 });
 
+if (privateValidation) cpSync('public/sprint', join(dist,'sprint'), {recursive:true});
+else rmSync(join(dist,'sprint'), {recursive:true,force:true});
+const sprintFiles=/^sprint\/(?:index\.html|host\.js|LICENSE\.txt|THREE-LICENSE\.txt|css\/style\.css|lib\/three\.min\.js|js\/(?:audio|chaser|collectibles|input|main|missions|player|storage|ui|world)\.js)$/;
 const permit = [
   /^index\.html$/, /^assets\/[A-Za-z0-9_-]+\.(?:js|css)$/,
   /^assets\/kenney-oopi-[A-Za-z0-9_-]+\.webp$/,
@@ -64,7 +67,7 @@ for (const name of ['index.html', 'pose/lite-v1.task', ...['internal', 'nosimd_i
 }
 for (const file of files) {
   const path = join(dist, file);
-  if (!permit.some(rule => rule.test(file)) || statSync(path).size >= 25 * 1024 * 1024) {
+  if (!(permit.some(rule => rule.test(file)) || privateValidation && sprintFiles.test(file)) || statSync(path).size >= 25 * 1024 * 1024) {
     throw Error('Unexpected or oversized release file: ' + file);
   }
   if (/^assets\/.*\.(?:js|css)$/.test(file)) {
@@ -78,7 +81,7 @@ for (const file of files) {
 const connect = ["'self'", ...(origin ? [origin.origin, 'wss://' + origin.host] : [])].join(' ');
 const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; " +
   "media-src 'self' blob:; worker-src 'self' blob:; connect-src " + connect +
-  "; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+  "; font-src 'self'; " + (privateValidation?"frame-src 'self'; ":"") + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 writeFileSync(join(dist, '_headers'), `/*
   Content-Security-Policy: ${csp}
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
@@ -87,6 +90,14 @@ writeFileSync(join(dist, '_headers'), `/*
   X-Frame-Options: DENY
   Cache-Control: public, max-age=0, must-revalidate
 
+${privateValidation ? `/sprint/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
+  ! X-Frame-Options
+  X-Frame-Options: SAMEORIGIN
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+` : ''}
 /assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
@@ -116,6 +127,8 @@ for (const name of ['react', 'react-dom', 'scheduler', 'tslib', '@supabase/auth-
   if (!license) throw Error('Missing redistribution notice: ' + name);
   notices.push(name + '\n' + readFileSync(join(directory, license), 'utf8'));
 }
+if(privateValidation) for(const file of ['LICENSE.txt','THREE-LICENSE.txt'])
+  notices.push(readFileSync(join(dist,'sprint',file),'utf8'));
 if (privateValidation) for (const [name, file] of [['qrcode', 'license'], ['dijkstrajs', 'LICENSE.md']]) {
   notices.push(name + '\n' + readFileSync(join('node_modules', name, file), 'utf8'));
 }
