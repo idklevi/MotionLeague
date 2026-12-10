@@ -43,6 +43,8 @@ export function SprintPanel({panel,profile,notice,act,close,children}:{panel:Pan
         <strong className="sprint-capitalize">{item.id} · Level {item.level}</strong>
         <button disabled={item.level>=5||profile.coins<item.cost} onClick={()=>act(panel,item.id)}>
           {item.level>=5?'Max level':`Upgrade · ${item.cost} coins`}</button></li>)}</ul>}
+      {panel==='upgrade'&&<div className="controls"><span>3 revive keys</span>
+        <button disabled={profile.coins<150} onClick={()=>act(panel,'keys')}>Buy · 150 coins</button></div>}
       {panel==='mission'&&<ul className="sprint-list">{profile.missions.map(item=><li key={item.id}>
         <div><strong>{item.title}</strong><p>{item.desc} · {item.current}/{item.target}</p></div>
         <button disabled={!item.isCompleted||item.isClaimed} onClick={()=>act(panel,item.id)}>
