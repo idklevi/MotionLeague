@@ -87,3 +87,44 @@ it('requires a fresh standing dwell at the round boundary', () => {
   hold(800, 'top');
   expect(probe.count).toBe(1);
 });
+
+it('reports pose, framing and visibility failures separately', () => {
+  const probe = new SquatProbe();
+  const frame = {id: 1, time: 50, width: 640, height: 480, joints: [] as Joint[]};
+  const observe = () => {
+    probe.observe(frame, frame.time);
+    frame.id++;
+    frame.time += 50;
+  };
+  observe();
+  expect(probe.cue).toContain('No pose');
+  for (const [i, index] of [11, 23, 25, 27].entries()) {
+    frame.joints[index] = {x: .5, y: .2 * (i + 1), visibility: .99};
+  }
+  observe();
+  frame.joints[27].visibility = .69;
+  observe();
+  expect(probe.cue).toContain('Low visibility at your left ankle');
+  frame.joints[27].y = 1.1;
+  observe();
+  expect(probe.cue).toContain('left ankle in frame');
+});
+
+it('can move calibration to a reliable side while retaining the strict visibility gate', () => {
+  const probe = new SquatProbe();
+  const joints: Joint[] = [];
+  for (const [i, index] of [11, 23, 25, 27].entries()) {
+    joints[index] = {x: .5, y: .2 * (i + 1), visibility: .99};
+    joints[index + 1] = {x: .6, y: .2 * (i + 1), visibility: .94};
+  }
+  probe.observe({id: 1, time: 50, width: 640, height: 480, joints}, 50);
+  joints[27].visibility = .69;
+  for (let id = 2; id <= 50; id++) {
+    probe.observe({id, time: id * 50, width: 640, height: 480, joints}, id * 50);
+  }
+  expect(probe.ready).toBe(true);
+  joints[28].visibility = .64;
+  probe.observe({id: 51, time: 2550, width: 640, height: 480, joints}, 2550);
+  expect(probe.ready).toBe(false);
+  expect(probe.cue).toContain('right ankle');
+});

@@ -36,9 +36,9 @@ export class SquatProbe {
       Math.abs(this.filter[1].y - this.baseline.hip) <= .07 * this.baseline.length;
   }
 
-  lose() {
+  lose(reason = 'Tracking lost. Return to standing in frame.') {
     this.valid = false;
-    this.cue = 'Tracking lost. Return to standing in frame.';
+    this.cue = reason;
     this.filter = this.start = this.dwell = undefined;
     this.bottom = this.ascending = this.armed = false;
     this.fresh = 0;
@@ -53,13 +53,34 @@ export class SquatProbe {
     this.id = frame.id;
     this.time = frame.time;
     if (gap > 150) this.lose();
+    if (now - frame.time > 150) {
+      this.lose('Camera observations are delayed. Hold still while tracking recovers.');
+      return false;
+    }
+    if (!frame.joints.length) {
+      this.lose('No pose detected. Step back until your head and feet are visible.');
+      return false;
+    }
     const threshold = this.baseline ? .65 : .70;
+    const names = ['shoulder', 'hip', 'knee', 'ankle'];
     const sides = [0, 1].map(side => [11, 23, 25, 27].map(i => frame.joints[i + side]));
-    const confidence = sides.map(joints => Math.min(...joints.map(j =>
-      j && j.x >= 0 && j.x <= 1 && j.y >= 0 && j.y <= 1 ? j.visibility : 0)));
-    const side = this.side ?? (confidence[1] > confidence[0] ? 1 : 0);
-    if (now - frame.time > 150 || !(confidence[side] >= threshold)) {
+    const inFrame = (joint: Joint | undefined) => joint &&
+      joint.x >= 0 && joint.x <= 1 && joint.y >= 0 && joint.y <= 1;
+    const confidence = sides.map(joints => Math.min(...joints.map(joint =>
+      inFrame(joint) && Number.isFinite(joint.visibility) ? joint.visibility : 0)));
+    const best = confidence[1] > confidence[0] ? 1 : 0;
+    let side = this.side ?? best;
+    if (!this.baseline && confidence[side] < threshold && confidence[best] >= threshold) {
       this.lose();
+      side = best;
+    }
+    if (confidence[side] < threshold) {
+      const label = side === 0 ? 'left' : 'right';
+      const outside = sides[side].findIndex(joint => !inFrame(joint));
+      const uncertain = sides[side].findIndex(joint => !(joint.visibility >= threshold));
+      this.lose(outside >= 0
+        ? 'Keep your ' + label + ' ' + names[outside] + ' in frame.'
+        : 'Low visibility at your ' + label + ' ' + names[uncertain] + '. Try better lighting or a slightly different angle.');
       return false;
     }
     this.side = side;
@@ -75,7 +96,7 @@ export class SquatProbe {
     const angle = kneeAngle(hip, knee, ankle);
     const length = distance(hip, knee) + distance(knee, ankle);
     if (!Number.isFinite(angle) || shoulder.y >= hip.y) {
-      this.lose();
+      this.lose('Cannot measure this posture. Keep your shoulder above your hip and your leg visible.');
       return false;
     }
     this.angle = angle;
@@ -84,10 +105,18 @@ export class SquatProbe {
     if (!this.baseline) {
       this.cue = 'Stand tall and hold for calibration';
       const origin = this.samples[0];
-      if (angle < 160 || (origin && (Math.abs(hip.y - origin.hip) > .04 * origin.length ||
+      if (angle < 160) {
+        this.samples = [];
+        this.cue = 'Stand tall to calibrate. Keep your visible leg straight.';
+      } else if (origin && (Math.abs(hip.y - origin.hip) > .04 * origin.length ||
         distance(ankle, origin.ankle) > .04 * origin.length ||
-        Math.abs(length / origin.length - 1) > .1))) this.samples = [];
-      else this.samples.push({t: frame.time, hip: hip.y, ankle, length});
+        Math.abs(length / origin.length - 1) > .1)) {
+        this.samples = [];
+        this.cue = 'Hold still to calibrate. Keep your feet and camera in place.';
+      } else {
+        this.samples.push({t: frame.time, hip: hip.y, ankle, length});
+        this.cue = 'Calibrating. Keep standing still.';
+      }
       if (this.samples.length >= 20 && frame.time - this.samples[0].t >= 2000) {
         this.baseline = {hip: median(this.samples.map(s => s.hip)), length: median(this.samples.map(s => s.length)),
           ankle: {x: median(this.samples.map(s => s.ankle.x)), y: median(this.samples.map(s => s.ankle.y))}};
@@ -99,7 +128,7 @@ export class SquatProbe {
     const drop = (hip.y - baseline.hip) / baseline.length;
     if (distance(ankle, baseline.ankle) > .12 * baseline.length ||
       (angle >= 160 && Math.abs(length / baseline.length - 1) > .2)) {
-      this.lose();
+      this.lose('Framing changed. Return to your starting spot or reset the camera to recalibrate.');
       return false;
     }
     const top = angle >= 160 && Math.abs(drop) <= .07;

@@ -1,4 +1,5 @@
 import {DrawingUtils, FilesetResolver, PoseLandmarker} from '@mediapipe/tasks-vision';
+import {FrameGate, scheduleVideoFrame} from './video-frames';
 import './style.css';
 import './pose-diagnostic.css';
 
@@ -14,11 +15,12 @@ const stopButton = document.querySelector<HTMLButtonElement>('#stop')!;
 let generation = 0;
 let stream: MediaStream | undefined;
 let model: PoseLandmarker | undefined;
-let animation = 0;
+let cancelFrame: (() => void) | undefined;
 
 function stop(message = 'Camera off') {
   generation++;
-  cancelAnimationFrame(animation);
+  cancelFrame?.();
+  cancelFrame = undefined;
   stream?.getTracks().forEach(track => track.stop());
   stream = undefined;
   video.srcObject = null;
@@ -74,7 +76,7 @@ async function start() {
     if (run !== generation) return;
     reportStage('Running detectForVideo');
     const drawing = new DrawingUtils(context);
-    let previousMediaTime = -1;
+    const frames = new FrameGate();
     let lastTimestamp = -Infinity;
     let calls = 0;
     let detected = 0;
@@ -82,12 +84,10 @@ async function start() {
     let firstCall = 0;
     let lastReport = -Infinity;
 
-    function render() {
+    function render(timestamp: number, presented: number, mediaTime: number) {
       if (run !== generation) return;
       try {
-        if (video.readyState >= 2 && video.currentTime !== previousMediaTime) {
-          previousMediaTime = video.currentTime;
-          const timestamp = performance.now();
+        if (video.readyState >= 2 && frames.accept(presented)) {
           if (timestamp <= lastTimestamp) throw Error('Inference timestamp did not advance');
           const delta = timestamp - lastTimestamp;
           lastTimestamp = timestamp;
@@ -113,7 +113,7 @@ async function start() {
                 (result.worldLandmarks[0]?.length ?? 0) + ' world landmarks',
               'Frames with pose: ' + detected + '/' + calls + ' · Full 33: ' + complete + '/' + calls,
               'Inference rate: ' + hz + ' Hz',
-              'Video time: ' + previousMediaTime.toFixed(3) + ' s · Inference timestamp: ' + timestamp.toFixed(1) +
+              'Video time: ' + mediaTime.toFixed(3) + ' s · Inference timestamp: ' + timestamp.toFixed(1) +
                 ' ms · Step: ' + (Number.isFinite(delta) ? delta.toFixed(1) : '—') + ' ms',
             ].join('\n');
             raw.textContent = ['#     x       y       z      visibility', ...landmarks.map((point, index) =>
@@ -122,10 +122,10 @@ async function start() {
             )].join('\n');
           }
         }
-        animation = requestAnimationFrame(render);
+        cancelFrame = scheduleVideoFrame(video, render);
       } catch (error) { fail(error); }
     }
-    animation = requestAnimationFrame(render);
+    cancelFrame = scheduleVideoFrame(video, render);
   } catch (error) { fail(error); }
 }
 

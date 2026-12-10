@@ -3,10 +3,14 @@ import {createRoot} from 'react-dom/client';
 import {Camera} from './camera';
 import {SquatProbe} from './squat';
 import {SquatRound} from './round';
+import {SkeletonPreview} from './skeleton';
 import './style.css';
 
 function App() {
   const video = useRef<HTMLVideoElement>(null);
+  const overlay = useRef<HTMLCanvasElement>(null);
+  const skeleton = useRef<SkeletonPreview | null>(null);
+  const [poseSeen, setPoseSeen] = useState(false);
   const camera = useRef<Camera | null>(null);
   const [status, setStatus] = useState('Camera off');
   const [metrics, setMetrics] = useState('');
@@ -22,7 +26,13 @@ function App() {
   const [score, setScore] = useState(0);
   const lastFrame = useRef(-Infinity);
 
+  function clearPreview() {
+    skeleton.current?.clear();
+    setPoseSeen(false);
+  }
+
   function stop() {
+    clearPreview();
     if (round.current) {
       setScore(round.current.score);
       round.current = null;
@@ -48,7 +58,9 @@ function App() {
   useEffect(() => {
     const clock = window.setInterval(() => {
       const now = performance.now();
-      if (now - lastFrame.current > 150 && probe.current.valid) {
+      if (lastFrame.current !== -Infinity && now - lastFrame.current > 150) {
+        lastFrame.current = -Infinity;
+        clearPreview();
         probe.current.lose();
         setReady(false);
         setCue(probe.current.cue);
@@ -62,6 +74,7 @@ function App() {
         setScore(current.score);
         round.current = null;
         camera.current?.stop();
+        clearPreview();
         setReady(false);
         probe.current = new SquatProbe();
         lastFrame.current = -Infinity;
@@ -84,7 +97,8 @@ function App() {
 
   function start() {
     const element = video.current;
-    if (!element) return;
+    if (!element || !overlay.current) return;
+    skeleton.current ??= new SkeletonPreview(overlay.current);
     camera.current ??= new Camera(element);
     stop();
     setPhase('practice');
@@ -92,7 +106,7 @@ function App() {
     lastFrame.current = -Infinity;
     let roundWasActive = false;
     let dimensions = '';
-    let samples: {time: number; valid: boolean; age: number; inference: number}[] = [];
+    let samples: {time: number; valid: boolean; pose: boolean; age: number; inference: number}[] = [];
     let lastReport = -Infinity;
     setCount(0);
     setMetrics('');
@@ -107,6 +121,8 @@ function App() {
         setCount(0);
       }
       const now = performance.now();
+      skeleton.current?.draw(frame);
+      setPoseSeen(frame.joints.length > 0);
       lastFrame.current = frame.time;
       const current = round.current;
       const activeFrame = current?.phase(now) === 'active' && frame.time >= current.start;
@@ -121,7 +137,7 @@ function App() {
         setCue(detector.cue);
       }
       setReady(detector.ready);
-      samples.push({time: frame.time, valid: detector.valid, age: now - frame.time, inference});
+      samples.push({time: frame.time, valid: detector.valid, pose: frame.joints.length > 0, age: now - frame.time, inference});
       while (samples[0].time < frame.time - 5000) samples.shift();
       if (frame.time - lastReport < 200) return;
       lastReport = frame.time;
@@ -134,8 +150,10 @@ function App() {
       const elapsed = frame.time - samples[0].time;
       if (elapsed < 1000) { setMetrics(size + ' · Sampling…'); return; }
       const p95 = (key: 'age' | 'inference') => samples.map(s => s[key]).sort((a, b) => a - b)[Math.ceil(samples.length * .95) - 1].toFixed(1);
-      setMetrics(size + ' · ' + ((samples.length - 1) * 1000 / elapsed).toFixed(1) + ' unique pose Hz · ' +
-        (100 * validTime / elapsed).toFixed(1) + '% coverage · ' + p95('age') + ' ms p95 callback-to-result proxy · ' +
+      const poses = samples.filter(sample => sample.pose).length;
+      const poseIntervals = poses - Number(samples[0].pose);
+      setMetrics(size + ' · ' + (poseIntervals * 1000 / elapsed).toFixed(1) + ' pose Hz · ' + ((samples.length - 1) * 1000 / elapsed).toFixed(1) + ' inference Hz · ' + poses + '/' + samples.length + ' pose returns · ' +
+        (100 * validTime / elapsed).toFixed(1) + '% squat joint coverage · ' + p95('age') + ' ms p95 callback-to-result proxy · ' +
         p95('inference') + ' ms p95 inference');
     }, message => {
       const expected = ['GPU', 'CPU', 'Waiting for camera permission', 'Loading pose model', 'GPU failed. Loading CPU fallback'];
@@ -146,12 +164,15 @@ function App() {
 
   return <main>
     <h1>Squat Challenge</h1>
-    <p>Keep your shoulder, hip, knee and ankle in frame. Set the device on a stable surface with clear space to move.</p>
+    <p>Start side-on or at a slight diagonal. Step back until your head and both feet fit in the preview with room around them. Keep the near shoulder, hip, knee and ankle visible. Set the device on a stable surface with clear space to move.</p>
     <p>Camera images are processed in this tab. No microphone is requested.</p>
     <div className="controls"><button onClick={start} disabled={phase === 'countdown' || phase === 'active'}>{phase === 'finished' || phase === 'cancelled' ? 'Play again' : 'Enable / reset camera'}</button><button onClick={stop}>Stop camera</button>
       <label><input type="checkbox" checked={cpu} onChange={event => setCpu(event.target.checked)} /> Force CPU on next start</label></div>
     <p role="status">{status}</p>
-    <video ref={video} muted playsInline />
+    <div className="squat-preview"><video ref={video} muted playsInline /><canvas ref={overlay} aria-hidden="true" /></div>
+    {(status === 'GPU' || status === 'CPU') && <p>{poseSeen ? 'Body detected' : 'No body detected'} · {
+      phase === 'practice' ? ready ? 'Ready to start' : 'Waiting for stable standing pose' : 'Squat tracking'
+    }</p>}
     <p role="status">{phase !== 'countdown' && cue}</p>
     {phase === 'practice' && <>
       <p>Unranked practice · Reps <strong>{count}</strong></p>

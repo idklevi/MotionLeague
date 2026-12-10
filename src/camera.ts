@@ -1,5 +1,6 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { PoseFrame } from './squat';
+import {FrameGate, scheduleVideoFrame} from './video-frames';
 
 export class Camera {
   private generation = 0;
@@ -66,30 +67,22 @@ export class Camera {
       }
       if (!current()) return;
       status(delegate);
-      let previousMediaTime = -1;
+      const frames = new FrameGate();
       let id = 0;
       const schedule = () => {
         if (!current()) return;
-        if (typeof this.video.requestVideoFrameCallback === 'function') {
-          const handle = this.video.requestVideoFrameCallback((now, metadata) => run(now, metadata.mediaTime));
-          this.cancel = () => this.video.cancelVideoFrameCallback(handle);
-        } else {
-          const handle = requestAnimationFrame(now => run(now, this.video.currentTime));
-          this.cancel = () => cancelAnimationFrame(handle);
-        }
+        this.cancel = scheduleVideoFrame(this.video, run);
       };
-      const run = (time: number, mediaTime: number) => {
+      const run = (time: number, presented: number) => {
         if (!current()) return;
-        if (!this.model || this.video.readyState < 2 || mediaTime <= previousMediaTime) {
+        if (!this.model || this.video.readyState < 2 || !frames.accept(presented)) {
           schedule();
           return;
         }
-        previousMediaTime = mediaTime;
         const before = performance.now();
+        let joints: PoseFrame['joints'];
         try {
-          const result = this.model.detectForVideo(this.video, time);
-          onFrame({id: ++id, time, width: this.video.videoWidth, height: this.video.videoHeight,
-            joints: result.landmarks[0] ?? []}, performance.now() - before);
+          joints = this.model.detectForVideo(this.video, time).landmarks[0] ?? [];
         } catch (error) {
           if (delegate === 'CPU') { fail(error); return; }
           this.model.close();
@@ -103,7 +96,11 @@ export class Camera {
           }).catch(fail);
           return;
         }
-        schedule();
+        try {
+          onFrame({id: ++id, time, width: this.video.videoWidth, height: this.video.videoHeight,
+            joints}, performance.now() - before);
+          schedule();
+        } catch (error) { fail(error); }
       };
       schedule();
     } catch (error) { fail(error); }
