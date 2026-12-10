@@ -204,6 +204,29 @@ try {
       const report = JSON.parse(await evaluate("document.querySelector('textarea[aria-label=\"Movement diagnostics report\"]').value"));
       assert.equal(report.activity, 'rapid-dodge-v1');
     }
+    const graphics = process.env.MOTIONLEAGUE_GRAPHICS_FIXTURE;
+    if (graphics) await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'no-preference'}]});
+    if (graphics) await evaluate(`(() => {
+      const select = document.querySelector('.arcade-quality select');
+      select.value = ${JSON.stringify(graphics)};
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+      window.stageSamples = [];
+      window.spriteFrames = new Set();
+      const draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
+        if (this.canvas.parentElement?.classList.contains('arcade-stage') && source instanceof HTMLImageElement)
+          window.spriteFrames.add(args[0]);
+        return draw.call(this,source,...args);
+      };
+      const raf = window.requestAnimationFrame;
+      window.requestAnimationFrame = function(cb) {
+        return raf.call(window,time=>{
+          const start=performance.now();
+          cb(time);
+          if (document.querySelector('.arcade-stage')) window.stageSamples.push(performance.now()-start);
+        });
+      };
+    })()`);
     await evaluate("window.arcadeFixture.roundStart = performance.now() + 3000; [...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run').click()");
     await until("document.querySelector('.countdown') !== null");
     await until("document.querySelector('.game-controls p')?.textContent.includes('Step left')");
@@ -217,6 +240,18 @@ try {
       }
     }
     await until("document.querySelector('.game-hud strong')?.textContent === '100'");
+    if (graphics) {
+      if (graphics === 'high') await until('window.spriteFrames.size >= 3');
+      else assert.equal(await evaluate('window.spriteFrames.size'),0);
+      await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Hide preview').click()");
+      await until("document.querySelector('.arcade-live').hidden && window.arcadeFixture.stops === 0");
+      await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Show preview').click()");
+      await until("!document.querySelector('.arcade-live').hidden && window.arcadeFixture.starts === 1");
+      const timings = await evaluate("window.stageSamples.filter(ms=>ms>.03).sort((a,b)=>a-b)");
+      assert.ok(timings.length >= 10);
+      console.log('Synthetic graphics %s: %d sampled RAF callbacks, p95 %d ms; camera hide/show kept tracker running.',
+        graphics,timings.length,Math.round(timings[Math.floor(timings.length*.95)]*100)/100);
+    }
     if (process.env.MOTIONLEAGUE_FULL_ARCADE) {
       await until("document.querySelector('h1')?.textContent === 'Run complete'", 470);
       assert.equal(await evaluate("document.querySelector('.result-count').textContent"), '100');

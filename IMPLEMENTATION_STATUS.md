@@ -37,6 +37,13 @@ Current goal: physical movement recognition and calibration repair, active pendi
 - After that gate, add original or license-verified music for Arcade, Fitness, lobby and results, plus distinct movement, timing, tactical, tracking, opponent and results cues. Verify immediate local movement feedback with no duplicate sound on server confirmation or reconnect. Keep music and effects controls independent and persistent alongside master mute. Verify autoplay handling, warnings audibly ducking music, transitions, looping, clipping, cleanup, and silent gameplay on initialization failure.
 - Test four solo activities and their supported multiplayer modes in automated checks and Chrome/Android/Safari where compatible. Deploy only to the isolated validation preview, and report sources, licensing, asset sizes, tests and limitations. Live audio audibility and feedback latency remain **NOT TESTED**.
 
+### Arcade renderer reuse
+
+- **PARTIAL**. Obstacle Run and Tactical Obstacle Duel now show an animated Kenney runner and a projected skyline track. Rapid Dodge uses a separate high-contrast reaction view. The camera picture-in-picture can be hidden without stopping tracking. Auto graphics can drop to the lightweight renderer, also selectable before play.
+- Reused MIT projection and avatar transform code and a 44,768-byte CC0 sprite atlas. See the [source, license and benchmark manifest](docs/ARCADE_REUSE.md). No game assets from commercial clones or unlicensed repositories were imported.
+- Build and 78 unit tests passed, including the course and scoring regressions. Synthetic desktop/mobile Chrome verified avatar animation, score, fallback and camera preview controls. Two-context local Tactical Obstacle Duel confirmed a counter and correct results. CPU and software GPU synthetic-video workload comparisons are documented separately. Verified the isolated HTTPS entrypoint and hosted Chrome route/ranking smoke on Worker version `6b153dc2-91b3-4a41-9d24-bf05d9b4b3f6`.
+- Remaining **NOT TESTED**: live calibration and scoring, MacBook/OnePlus rendering and tracking under real movement, distance readability, audibility and multiplayer physical acceptance. Broad event-specific external-code terms were unavailable beyond the public listing. New music is still queued as directed.
+
 ## Goal 1 acceptance
 
 | Gate | Result | Evidence |

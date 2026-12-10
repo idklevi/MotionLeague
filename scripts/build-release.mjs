@@ -41,6 +41,7 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mod
 
 const permit = [
   /^index\.html$/, /^assets\/[A-Za-z0-9_-]+\.(?:js|css)$/,
+  /^assets\/kenney-oopi-[A-Za-z0-9_-]+\.webp$/,
   /^pose\/lite-v1\.task$/, new RegExp('^pose/wasm-' + sdk.version.replaceAll('.', '\\.') + '/vision_wasm_(?:nosimd_)?internal\\.(?:js|wasm)$'),
 ];
 function walk(directory, prefix = '') {
@@ -105,7 +106,8 @@ writeFileSync(join(dist, '_headers'), `/*
   Content-Type: application/wasm
 `);
 cpSync('licenses/Apache-2.0.txt', join(dist, 'Apache-2.0.txt'));
-const notices = [readFileSync('licenses/third-party.txt', 'utf8')];
+const notices = ['third-party.txt', 'jake-gordon-racer.txt', 'mark-stent-runner.txt', 'kenney-platformer.txt']
+  .map(name=>readFileSync(join('licenses',name), 'utf8'));
 for (const name of ['react', 'react-dom', 'scheduler', 'tslib', '@supabase/auth-js', '@supabase/functions-js',
   '@supabase/phoenix', '@supabase/postgrest-js', '@supabase/realtime-js', '@supabase/storage-js', '@supabase/supabase-js']) {
   const directory = join('node_modules', name);

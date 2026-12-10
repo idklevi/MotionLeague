@@ -38,3 +38,12 @@
   .game-screen.arcade-game .score-popup { font-size: clamp(1.15rem, 6dvh, 1.7rem); }
   .game-screen.arcade-game .arcade-live { width: 64px; }
 }
+
+.arcade-quality { display: flex; gap: .5rem; align-items: center; font-weight: 750; }
+.arcade-quality select { padding: .35rem .6rem; border: 2px solid var(--ink); color: var(--ink); background: var(--white); font: inherit; }
+.game-screen.arcade-game .arcade-live[hidden] { display: none; }
+.arcade-game .game-controls button { white-space: nowrap; }
+@media (max-width: 640px) {
+  .arcade-game .game-controls { flex-wrap: wrap; }
+  .arcade-game .game-controls p { flex-basis: 100%; }
+}

@@ -303,6 +303,8 @@ export class ObstacleRun {
 
   get next() { return this.slotAt(this.results.length); }
 
+  hasReplacement(index: number) { return this.replacements.has(index); }
+
   installReplacement(index: number, id: string, lane: Lane, now: number) {
     const existing = this.replacements.get(index);
     if (existing) return existing.id===id && existing.lane===lane;

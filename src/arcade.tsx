@@ -5,7 +5,8 @@ import {DuelBoard} from './duel-board';
 import {ValidationCapture, ValidationControls} from './validation';
 import {SkeletonPreview} from './skeleton';
 import {ArenaAudio} from './arena-audio';
-import {drawCourse, type StagePose} from './arcade-canvas';
+import type {StagePose} from './arcade-canvas';
+import {createArcadeRenderer, type RenderQuality} from './arcade-renderer';
 import {OBSTACLE_PROFILE, RAPID_PROFILE, TACTICAL_PROFILE, ArcadePractice, ArcadeTracking, ObstacleRun, type Slot} from './obstacle-run';
 import {COUNTDOWN_MS} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, type Category, type OnlineResult} from './competition';
@@ -61,6 +62,10 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const [steps, setSteps] = useState({left: false, right: false, duck: false});
   const [diag, setDiag] = useState('');
   const [cpu, setCpu] = useState(false);
+  const [showCamera,setShowCamera] = useState(true);
+  const [quality,setQuality] = useState<RenderQuality>('auto');
+  const qualityRef = useRef(quality);
+  qualityRef.current = quality;
   const [sound, setSound] = useState(false);
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(() => localBest(bestKey, maximum));
@@ -210,6 +215,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     let lastUi = -Infinity;
     let cueId = -1;
     let countdown = -1;
+    const renderer = createArcadeRenderer();
     const prefersMotion = matchMedia('(prefers-reduced-motion: no-preference)');
     const draw = (now: number) => {
       const active = run.current;
@@ -278,14 +284,17 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       if (stage.current && active) {
         const canvas = stage.current;
         const bounds = canvas.getBoundingClientRect();
-        const ratio = Math.min(devicePixelRatio || 1, 1.5);
+        const ratio = Math.min(devicePixelRatio || 1, qualityRef.current === 'lite' ? 1 : 1.5);
         const width = Math.max(1, Math.floor(bounds.width * ratio));
         const height = Math.max(1, Math.floor(bounds.height * ratio));
         if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+        const current = detector.latest, base = detector.calibration;
         const pose: StagePose = {lane: detector.visualLane,
-          duck: !!(detector.latest && detector.calibration &&
-            detector.latest.hip.y - detector.calibration.hip.y >= .15 * detector.calibration.length)};
-        drawCourse(canvas, now, active, pose, prefersMotion.matches);
+          lateral: current && base ? Math.max(-1,Math.min(1,(current.hip.x-base.hip.x)/(.35*base.length))) : undefined,
+          duck: !!(current && base && current.hip.y-base.hip.y >= .15*base.length &&
+            current.shoulder.y-base.shoulder.y >= .18*base.length &&
+            current.knee.some((angle,i)=>base.knee[i]-angle>=25))};
+        renderer.draw(canvas,now,active,pose,!prefersMotion.matches,qualityRef.current);
       }
       handle = requestAnimationFrame(draw);
     };
@@ -446,13 +455,18 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       <div><span>SECONDS</span><strong>{phase === 'countdown' ? activity.duration / 1000 : seconds}</strong></div>
     </div>}
     {playing && <ScoreFeedback events={feedback.events}/>}
-    <div className={'preview-set' + (done ? ' hidden' : playing ? ' arcade-live' : '')}>
+    <div className={'preview-set' + (done ? ' hidden' : playing ? ' arcade-live' : '')} hidden={playing && !showCamera}>
       <div className="squat-preview" style={playing ? {aspectRatio: aspect} : undefined}>
         <video ref={video} muted playsInline/><canvas ref={overlay} aria-hidden="true"/>
         {!loaded && <p className="preview-placeholder">{busy ? status : 'Camera preview'}</p>}
         {loaded && !playing && <div className="framing-guide" aria-hidden="true"/>}
       </div>
       <section className="setup-panel">
+        <label className="arcade-quality">Graphics <select value={quality}
+          onChange={event=>setQuality(event.currentTarget.value as RenderQuality)}>
+          <option value="auto">Auto</option><option value="high">Enhanced</option>
+          <option value="lite">Lightweight</option>
+        </select></label>
         <h2>Set up your camera</h2><p>Face the camera with both feet visible. Stand in the center with space on both sides. Move comfortably; no jumping needed.</p>
         {tactical && <p>Clear ordinary obstacles to earn charge. At center between cues, hold both hands overhead to send a counter for three charge.</p>}
       <p>Video is processed in your browser. No microphone is requested.</p>
@@ -506,7 +520,9 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
           Date.parse(duel.snapshot.cooldownUntil ?? '')>Date.now() ? ' · Cooling down' :
           (duel.snapshot.charge ?? 0)>=3 ? ' · At center between cues, hold both hands above your head' : ' · Clear ordinary obstacles to charge'}
       </p>}
-      <div className="game-controls"><p role="status">{cue}</p><button onClick={stop}>Stop camera</button></div>
+      <div className="game-controls"><p role="status">{cue}</p>
+        <button aria-pressed={showCamera} onClick={()=>setShowCamera(value=>!value)}>{showCamera ? 'Hide preview' : 'Show preview'}</button>
+        <button onClick={stop}>Stop camera</button></div>
     </>}
     {done && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
     {done && !duel && <section className="results-frame" aria-label="Results"><div className="score-ticket">
