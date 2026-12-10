@@ -5,6 +5,7 @@ import {DuelBoard} from './duel-board';
 import {ValidationCapture, ValidationControls} from './validation';
 import {SkeletonPreview} from './skeleton';
 import {ArenaAudio} from './arena-audio';
+import {getAudioPreferences,updateAudioPreferences} from './audio-preferences';
 import type {StagePose} from './arcade-canvas';
 import {createArcadeRenderer, type RenderQuality} from './arcade-renderer';
 import {OBSTACLE_PROFILE, RAPID_PROFILE, TACTICAL_PROFILE, ArcadePractice, ArcadeTracking, ObstacleRun, type Slot} from './obstacle-run';
@@ -48,9 +49,11 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const pending = useRef<{session: OnlineSolo; cancel: boolean; complete: boolean} | null>(null);
   const generation = useRef(0);
   const audio = useRef(new ArenaAudio());
-  const soundRef = useRef(false);
+  const soundRef = useRef(getAudioPreferences().enabled);
   const lastPose = useRef(-Infinity);
   const posted = useRef(0);
+  const streak = useRef(0);
+  const previousOpponent = useRef({round:'',score:0});
   const practice = useRef(new ArcadePractice());
   const [phase, setPhase] = useState<'setup' | 'countdown' | 'active' | 'result' | 'stopped'>('setup');
   const [status, setStatus] = useState('Camera off');
@@ -66,7 +69,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const [quality,setQuality] = useState<RenderQuality>('auto');
   const qualityRef = useRef(quality);
   qualityRef.current = quality;
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(getAudioPreferences().enabled);
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(() => localBest(bestKey, maximum));
   const bestRef = useRef(best);
@@ -82,6 +85,14 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const [networkError, setNetworkError] = useState('');
   const playing = phase === 'countdown' || phase === 'active';
   const done = phase === 'result' || phase === 'stopped';
+  useEffect(()=>{
+    audio.current.setTheme(playing ? 'arcade' : phase==='result' && !duel ? 'results' : undefined);
+  },[playing,phase,!!duel]);
+  const previousTracking = useRef(false);
+  useEffect(()=>{
+    if (playing && previousTracking.current!==tracking) audio.current.feedback(tracking?'recovered':'lost');
+    previousTracking.current=tracking;
+  },[playing,tracking]);
 
   function runIsActive() { return !!run.current; }
 
@@ -122,6 +133,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   }
 
   function stop() {
+    audio.current.close();
     gesture.current.reset();
     if (duelRef.current) {
       if (runIsActive() || duelRef.current.snapshot.meReady) duelRef.current.cancel();
@@ -188,9 +200,18 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       if (!visible) continue;
       const fresh = kind==='counter' ? feedback.confirm(attack.id+'-counter','counter') :
         feedback.emit(attack.id+'-'+kind,kind);
-      if (fresh && soundRef.current) audio.current.feedback(kind);
+      if (fresh) audio.current.feedback(kind,0,attack.id+'-'+kind);
     }
   },[duel?.snapshot,tactical]);
+
+  useEffect(()=>{
+    const next=duel?.snapshot;
+    if(!next) return;
+    const previous=previousOpponent.current;
+    if(previous.round===next.round && next.otherScore>previous.score)
+      audio.current.feedback('opponent',0,next.round+'-opponent-'+next.otherScore);
+    previousOpponent.current={round:next.round,score:next.otherScore};
+  },[duel?.snapshot.round,duel?.snapshot.otherScore]);
 
   function flush(active: ObstacleRun) {
     while (posted.current < active.results.length) {
@@ -198,14 +219,19 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       if (event.success && event.startedAt !== undefined) {
         const id = 'slot-'+event.slot.id;
         const confirm = event.attack ? undefined : () => { if (run.current===active) feedback.confirm(id,'obstacle'); };
-        if (event.attack) feedback.emit(event.attack+'-counter','counter',true);
-        if (!event.attack && feedback.emit(id,'obstacle',!!(network.current || duelRef.current)) && soundRef.current)
+        if (event.attack && feedback.emit(event.attack+'-counter','counter',true))
+          audio.current.feedback('counter',0,event.attack+'-counter');
+        if (!event.attack && feedback.emit(id,'obstacle',!!(network.current || duelRef.current))) {
           audio.current.feedback('obstacle');
+          if (++streak.current%3===0) audio.current.feedback('streak',.2);
+          if (tactical) audio.current.feedback('charge',.12);
+        }
         network.current?.claim({start: event.startedAt, end: active.start + event.slot.impact},event.slot.id,confirm);
         duelRef.current?.claim(event.startedAt-active.start,event.slot.impact,event.slot.id,event.attack,confirm);
       } else {
         if (event.attack) duelRef.current?.missedCounter(event.attack,event.observed);
-        if (soundRef.current) audio.current.play(180);
+        streak.current=0;
+        audio.current.feedback('miss');
       }
     }
   }
@@ -232,6 +258,8 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     let cueId = -1;
     let countdown = -1;
     const renderer = createArcadeRenderer();
+    let activeAudioRound: ObstacleRun | null = null;
+    let finalTick = -1;
     const prefersMotion = matchMedia('(prefers-reduced-motion: no-preference)');
     const draw = (now: number) => {
       const active = run.current;
@@ -270,7 +298,19 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
           const remaining = Math.ceil(-elapsed / 1000);
           if (remaining !== countdown && soundRef.current) audio.current.feedback('countdown');
           countdown = remaining;
-        } else countdown = -1;
+        } else {
+          countdown = -1;
+          if (activeAudioRound!==active) {
+            activeAudioRound=active;
+            finalTick=-1;
+            audio.current.feedback('start');
+          }
+          const remaining=Math.ceil((active.end-now)/1000);
+          if (remaining>0 && remaining<=5 && remaining!==finalTick) {
+            finalTick=remaining;
+            audio.current.feedback('final');
+          }
+        }
         if (now - lastUi >= 45) {
           lastUi = now;
           setPhase(elapsed < 0 ? 'countdown' : 'active');
@@ -314,6 +354,10 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   }, []);
 
   function enable() {
+    if (getAudioPreferences().enabled) void audio.current.enable();
+    audio.current.setTheme();
+    audio.current.resetEvents();
+    streak.current=0;
     if (!video.current || !overlay.current) return;
     dispose(true);
     pending.current = null;
@@ -401,6 +445,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   }
 
   async function begin(ranked: boolean) {
+    if (getAudioPreferences().enabled) void audio.current.enable();
     const detector = tracker.current;
     if (starting || run.current || !detector.ready || !detector.calibration || performance.now() - lastPose.current > 150) return;
     const serial = ++generation.current;
@@ -433,8 +478,10 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   }
 
   async function toggleSound() {
-    soundRef.current = !soundRef.current && await audio.current.enable();
-    setSound(soundRef.current);
+    const enabled=!getAudioPreferences().enabled;
+    updateAudioPreferences({enabled,...(enabled ? {muted:false} : {})});
+    soundRef.current = enabled && await audio.current.enable();
+    setSound(enabled);
   }
 
   useEffect(() => {
@@ -460,6 +507,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
         <p>{rapid ? 'Clear nine dodge cues in 30 seconds. Step when an arrow appears and duck only on the low-bar cue.' : 'Step between three lanes and duck under overhead blocks. Follow the cue, then hold your position as the obstacle arrives.'}</p></div><ArcadeCover rapid={rapid}/>
     </section>}
     {playing && duel && <DuelBoard game={duel}/>}
+
     {playing && <div className="game-hud">
       <div><span>{duel || network.current ? 'DETECTED POINTS' : 'POINTS'}</span><ScoreValue value={score}/></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Body detected' : 'Tracking unavailable'}</span>

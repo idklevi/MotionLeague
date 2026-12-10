@@ -1,6 +1,8 @@
 import {Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {competition, readPlayer, saveDisplayName} from './competition';
 import {command, DUEL_ACTIVITIES, duelAccess, newestSnapshot, type ClockSample, type DuelGame, type DuelRules, type DuelSnapshot} from './duel-client';
+import {ArenaAudio} from './arena-audio';
+import {getAudioPreferences,updateAudioPreferences} from './audio-preferences';
 import {Trophy} from './trophy';
 import {DuelBoard} from './duel-board';
 import './duel.css';
@@ -13,6 +15,8 @@ function invite() {
 }
 
 export function Duel({chrome}: {chrome: ReactNode}) {
+  const lobbyAudio=useRef(new ArenaAudio());
+  const [audioEnabled,setAudioEnabled]=useState(getAudioPreferences().enabled);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [name, setName] = useState('');
   const [rules, setRules] = useState<DuelRules>(() => {
@@ -148,7 +152,15 @@ export function Duel({chrome}: {chrome: ReactNode}) {
     };
   }, [snapshot?.room, send]);
 
+  const audioOutcome=snapshot?.outcome;
+  useEffect(()=>{
+    lobbyAudio.current.setTheme(snapshot?.state==='complete' ? audioOutcome ?? 'results' :
+      !snapshot || snapshot.state==='lobby' ? 'lobby' : undefined);
+  },[snapshot?.state,audioOutcome]);
+  useEffect(()=>()=>lobbyAudio.current.close(),[]);
+
   function perform(action: string, data: Record<string, unknown> = {}, room?: string | null) {
+    if (getAudioPreferences().enabled) void lobbyAudio.current.enable();
     setError('');
     if (action === 'cancel' && latest.current) data = {round:latest.current.round};
     void send(action, data, room).catch(e => setError(e.message));
@@ -226,6 +238,12 @@ export function Duel({chrome}: {chrome: ReactNode}) {
   const lobby = <>{chrome}<section className="duel-lobby wrap" aria-labelledby="duel-title">
     <span className="chip">Private validation · Unranked</span>
     <h1 id="duel-title">{activity.title}</h1>
+    <button aria-pressed={audioEnabled} onClick={()=>{
+      const enabled=!getAudioPreferences().enabled;
+      updateAudioPreferences({enabled,...(enabled ? {muted:false} : {})});
+      setAudioEnabled(enabled);
+      if(enabled) void lobbyAudio.current.enable();
+    }}>Game audio {audioEnabled ? 'on' : 'off'}</button>
     {game ? <>
       <div className="duel-players"><div><b>{snapshot!.me}</b><p>{snapshot!.meReady ? 'Ready' : 'Calibrating'}</p></div>
         <strong>VS</strong><div><b>{snapshot!.other ?? 'Open seat'}</b><p>{snapshot!.other ? snapshot!.connected ? snapshot!.otherReady ? 'Connected · Ready' : 'Connected' : 'Disconnected' : 'Invite a player'}</p></div></div>

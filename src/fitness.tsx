@@ -12,6 +12,7 @@ import {SkeletonPreview} from './skeleton';
 import {JackArt, SquatArt} from './arena';
 import {Trophy} from './trophy';
 import {ArenaAudio} from './arena-audio';
+import {getAudioPreferences,updateAudioPreferences} from './audio-preferences';
 import {ScoreFeedback, ScoreValue, isNewRecord, useScoreFeedback} from './score-feedback';
 
 export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactNode; duel?: DuelGame; jacks?: boolean}) {
@@ -45,8 +46,8 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   const [cue, setCue] = useState('');
   const [cpu, setCpu] = useState(false);
   const audio = useRef(new ArenaAudio());
-  const sound = useRef(false);
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const sound = useRef(getAudioPreferences().enabled);
+  const [soundEnabled, setSoundEnabled] = useState(getAudioPreferences().enabled);
   const [audioError, setAudioError] = useState(false);
   const lastTick = useRef(0);
   const [count, setCount] = useState(0);
@@ -107,6 +108,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   }
 
   function stop() {
+    audio.current.close();
     if (duelRef.current) {
       if (runIsActive() || duelRef.current.snapshot.meReady) duelRef.current.cancel();
       duelRef.current.cameraReady(false);
@@ -130,16 +132,15 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   }
 
   async function toggleSound() {
-    if (sound.current) {
-      sound.current = false;
-    } else {
-      sound.current = await audio.current.enable();
-      setAudioError(!sound.current);
-    }
-    setSoundEnabled(sound.current);
+    const enabled=!getAudioPreferences().enabled;
+    updateAudioPreferences({enabled,...(enabled ? {muted:false} : {})});
+    sound.current=enabled && await audio.current.enable();
+    setAudioError(enabled && !sound.current);
+    setSoundEnabled(enabled);
   }
 
   async function beginRound(ranked: boolean) {
+    if (getAudioPreferences().enabled) void audio.current.enable();
     const now = performance.now();
     if (starting || round.current || !probe.current.ready || now - lastFrame.current > 150) return;
     const generation = ++startGeneration.current;
@@ -200,6 +201,10 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       const next = current.phase(now);
       const remaining = current.seconds(now);
       if (next === 'countdown' && remaining !== lastTick.current && sound.current) audio.current.feedback('countdown');
+      if (next==='active' && remaining!==lastTick.current) {
+        if (remaining===Math.ceil((current.end-current.start)/1000)) audio.current.feedback('start');
+        if (remaining<=5 && remaining>0) audio.current.feedback('final');
+      }
       lastTick.current = remaining;
       setSeconds(remaining);
       setPhase(next);
@@ -258,6 +263,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     skeleton.current ??= new SkeletonPreview(overlay.current);
     camera.current ??= new Camera(element);
     stop();
+    if (getAudioPreferences().enabled) void audio.current.enable();
     feedback.clear();
     movementTrail.current = [];
     lastMovement.current = 'waiting';
@@ -305,7 +311,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
             detector.completedCycle.end-current.start,undefined,undefined,confirm);
           if (detector.completedCycle && current.phase(now) === 'active') online.current?.claim(detector.completedCycle,undefined,confirm);
           setScore(current.score);
-        } else if (!current) setCount(n => n + 1);
+        } else if (!current) {setCount(n => n + 1);audio.current.feedback('rep');}
         setCue(detector.cue);
       }
       if (detector.cue!==lastMovement.current) {
@@ -357,6 +363,23 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   }, [duel?.localStart]);
 
   const playing = phase === 'active' || phase === 'countdown';
+  useEffect(()=>{
+    audio.current.setTheme(playing ? 'fitness' : phase==='finished' && !duel ? 'results' : undefined);
+  },[playing,phase,!!duel]);
+  const previousOpponent=useRef({round:'',score:0});
+  useEffect(()=>{
+    const next=duel?.snapshot;
+    if(!next) return;
+    const previous=previousOpponent.current;
+    if(previous.round===next.round && next.otherScore>previous.score)
+      audio.current.feedback('opponent',0,next.round+'-opponent-'+next.otherScore);
+    previousOpponent.current={round:next.round,score:next.otherScore};
+  },[duel?.snapshot.round,duel?.snapshot.otherScore]);
+  const previousTracking=useRef(false);
+  useEffect(()=>{
+    if (playing && tracking!==previousTracking.current) audio.current.feedback(tracking?'recovered':'lost');
+    previousTracking.current=tracking;
+  },[playing,tracking]);
   const finished = phase === 'finished' || phase === 'cancelled';
   const loaded = status === 'GPU' || status === 'CPU';
   const busy = status.startsWith('Loading') || status.startsWith('Waiting') || status.startsWith('GPU failed');
@@ -383,6 +406,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     </section>}
     {connection && !finished && <p className="connection-note" role="status">{connection}</p>}
     {playing && duel && <DuelBoard game={duel}/>}
+
     {playing && <div className="game-hud">
       <div><span>{duel || online.current ? 'DETECTED REPS' : 'REPS'}</span><ScoreValue value={score}/></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Body detected' : 'Tracking unavailable'}</span>
