@@ -37,12 +37,20 @@ try {
   const requests = [];
   let id = 0;
   let fixtureModule;
+  let blockedSprites = 0;
+  const missingSprite = process.env.MOTIONLEAGUE_GRAPHICS_FIXTURE === 'missing-sprite';
   socket.addEventListener('message', event => {
     const message = JSON.parse(event.data);
     if (message.method === 'Fetch.requestPaused' && fixtureModule) {
-      void call('Fetch.fulfillRequest', {requestId: message.params.requestId, responseCode: 200,
-        responseHeaders: [{name: 'content-type', value: 'text/javascript'}], body: fixtureModule})
-        .catch(error => errors.push(String(error)));
+      const {requestId,request} = message.params;
+      if (missingSprite && new URL(request.url).pathname.endsWith('.webp')) {
+        blockedSprites++;
+        void call('Fetch.failRequest', {requestId, errorReason: 'Failed'}).catch(error => errors.push(String(error)));
+      } else {
+        void call('Fetch.fulfillRequest', {requestId, responseCode: 200,
+          responseHeaders: [{name: 'content-type', value: 'text/javascript'}], body: fixtureModule})
+          .catch(error => errors.push(String(error)));
+      }
     }
     if (message.method === 'Network.requestWillBeSent') {
       const request = message.params.request;
@@ -190,7 +198,8 @@ try {
     fixtureModule = (await readFile(new URL('./arcade-camera-fixture.mjs', import.meta.url))).toString('base64');
     await call('Network.enable');
     await call('Network.setCacheDisabled', {cacheDisabled: true});
-    await call('Fetch.enable', {patterns: [{urlPattern: '*/src/camera.ts*'}]});
+    await call('Fetch.enable', {patterns: [{urlPattern: '*/src/camera.ts*'},
+      ...(missingSprite ? [{urlPattern: '*/src/art/kenney-oopi.webp'}] : [])]});
     const rapid = process.env.MOTIONLEAGUE_ARCADE_FIXTURE === 'rapid';
     const arcadeRoute = rapid ? 'rapid-dodge' : 'obstacles';
     const arcadeTitle = rapid ? 'Rapid Dodge' : 'Obstacle Run';
@@ -208,7 +217,7 @@ try {
     if (graphics) await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'no-preference'}]});
     if (graphics) await evaluate(`(() => {
       const select = document.querySelector('.arcade-quality select');
-      select.value = ${JSON.stringify(graphics)};
+      select.value = ${JSON.stringify(missingSprite ? 'high' : graphics)};
       select.dispatchEvent(new Event('change', {bubbles:true}));
       window.stageSamples = [];
       window.spriteFrames = new Set();
@@ -248,7 +257,25 @@ try {
         await until('window.spriteFrames.size >= 3');
         if (!rapid) assert.ok(await evaluate('window.propDraws > 0'));
       }
-      else assert.equal(await evaluate('window.spriteFrames.size'),0);
+      else {
+        assert.equal(await evaluate('window.spriteFrames.size'),0);
+        if (missingSprite) {
+          assert.equal(blockedSprites,1);
+          assert.equal(await evaluate('window.propDraws'),0);
+          const capsule = await evaluate(`(() => {
+            const canvas = document.querySelector('.arcade-stage canvas');
+            const ctx = canvas.getContext('2d');
+            const pixels = ctx.getImageData(0,Math.floor(canvas.height * .78),canvas.width,
+              Math.floor(canvas.height * .2)).data;
+            for(let i=0;i<pixels.length;i+=4){
+              if(pixels[i]===255 && pixels[i+1]===217 && pixels[i+2]===0 && pixels[i+3]===255) return true;
+            }
+            return false;
+          })()`);
+          assert.equal(capsule,true);
+          console.log('Synthetic asset failure PASS: blocked atlas, fallback avatar and scored obstacle.');
+        }
+      }
       await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Hide preview').click()");
       await until("document.querySelector('.arcade-live').hidden && window.arcadeFixture.stops === 0");
       await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Show preview').click()");

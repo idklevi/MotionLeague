@@ -33,7 +33,7 @@ Upstream model SHA-256 `faaecd9c4a9648c8c51115cf09e3b3895685f30edaf57a298a768471
 
 ## Performance and acceptance
 
-Chrome smoke checked an animated avatar, a scored obstacle, compact camera hide/show while the tracker stays active, Escape/Stop/replay, and mobile overflow. A forced sprite download failure rendered the capsule fallback. Two local Chrome sessions completed Tactical Obstacle Duel with a confirmed counter, correct final scores and shared result. Enhanced and lightweight screenshots use synthetic joints. The private arcade chunk is 33.47 kB (12.71 kB gzip), up from 31.03 kB (11.50 kB gzip). The optional local sprite is 48.06 kB. Runtime libraries are unchanged.
+Chrome smoke checked an animated avatar, a scored obstacle, compact camera hide/show while the tracker stays active, Escape/Stop/replay, and mobile overflow. A browser regression blocks the complete atlas and verifies the capsule fallback and a scored obstacle. Run it against local Vite with `MOTIONLEAGUE_ARCADE_FIXTURE=1 MOTIONLEAGUE_GRAPHICS_FIXTURE=missing-sprite node scripts/squat-browser-smoke.mjs`. Two local Chrome sessions completed Tactical Obstacle Duel with a confirmed counter, correct final scores and shared result. Enhanced and lightweight screenshots use synthetic joints. The private arcade chunk is 33.47 kB (12.71 kB gzip), up from 31.03 kB (11.50 kB gzip). The optional local sprite is 48.06 kB. Runtime libraries are unchanged.
 
 | Concurrent synthetic video input | Lightweight | Enhanced |
 |---|---:|---:|
