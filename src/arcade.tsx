@@ -1,29 +1,13 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {Camera} from './camera';
+import {ValidationCapture, ValidationControls} from './validation';
 import {SkeletonPreview} from './skeleton';
 import {ArenaAudio} from './arena-audio';
 import {drawCourse, type StagePose} from './arcade-canvas';
 import {ARCADE_RULES, ArcadeTracking, ObstacleRun, type Slot} from './obstacle-run';
 import {COUNTDOWN_MS, ROUND_MS} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, type Category, type OnlineResult} from './competition';
-import './arcade.css';
-
-export function ArcadeCover() {
-  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" aria-hidden="true" stroke="#18151b" strokeWidth="4" strokeLinejoin="round">
-    <rect width="320" height="240" fill="#6900c8"/>
-    <circle cx="234" cy="63" r="40" fill="#ffd900"/>
-    <path fill="#30205b" d="M0 99 41 82l25 12 28-32 31 43 31-24 20 21 26-26 26 28 42-28 50 29v135H0Z"/>
-    <path fill="#7564b3" d="M139 103h43l126 137H12Z"/>
-    <path fill="none" stroke="#fff9ed" d="m153 103-44 137m59-137 44 137M91 157h137M50 200h218"/>
-    <path fill="#f50092" d="M42 166h57v38H42Zm171-15h53v35h-53Z"/>
-    <path fill="none" d="m57 176 27 18m0-18-27 18m169-33 27 16m0-16-27 16"/>
-    <path fill="#00d4e8" d="M128 147h62v-28h-62Z"/>
-    <path fill="none" d="m159 123 0 19m-8-8 8 8 8-8"/>
-    <path fill="#ffd900" d="M148 214v-24h-11v-13l18-16h18l14 17v11h-10v25h-10v-17h-9v17Z"/>
-    <path fill="#f50092" d="M150 172h30v10h-30Z"/>
-    <path stroke="#00d4e8" d="m35 129 17-11m226 7 19 16M86 55l12-8m-38-5 10-5"/>
-  </svg>;
-}
+import {ArcadeCover} from './arcade-art';
 
 const label = (slot: Slot) => slot.action === 'duck' ? '↓ Duck' :
   slot.lane === -1 ? '← Step left' : slot.lane === 1 ? 'Step right →' : '↑ Step to center';
@@ -40,6 +24,8 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
   const overlay = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLCanvasElement>(null);
   const camera = useRef<Camera | null>(null);
+  const validation = useRef(new ValidationCapture());
+  const delegate = useRef('Unknown');
   const preview = useRef<SkeletonPreview | null>(null);
   const tracker = useRef(new ArcadeTracking());
   const run = useRef<ObstacleRun | null>(null);
@@ -110,6 +96,7 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
   }
 
   function stop() {
+    validation.current.finish(performance.now(), 'Camera stopped', run.current?.score);
     if (run.current) {
       setScore(run.current.score);
       run.current = null;
@@ -215,6 +202,7 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
             if (active.score > previous) localStorage.setItem(bestKey, String(active.score));
             setBest(Math.max(previous, active.score));
           } catch { setBest(n => Math.max(n, active.score)); }
+          validation.current.finish(now, 'Round complete', active.score);
           dispose(false);
           setPhase('result');
         }
@@ -303,9 +291,12 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
         practiceOrigin.current = null;
         practiceDuck.current = false;
       }
-      samples.push({time: frame.time, valid: !!observation, delay: now - frame.time});
+      const sample = {time: frame.time, valid: !!observation, delay: performance.now() - frame.time};
+      validation.current.sample({time: sample.time, valid: sample.valid, pose: frame.joints.length > 0,
+        proxy: sample.delay, inference}, size, delegate.current);
+      samples.push(sample);
       while (samples[0].time < frame.time - 5000) samples.shift();
-      if (frame.time - report < 200) return;
+      if (frame.time - report < 400) return;
       report = frame.time;
       setTracking(!!observation);
       setCalibrated(!!detector.calibration);
@@ -325,6 +316,7 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
         ' ms p95 callback-to-result proxy · ' + inference.toFixed(1) + ' ms latest inference');
     }, value => {
       if (!['GPU','CPU','Waiting for camera permission','Loading pose model','GPU failed. Loading CPU fallback'].includes(value)) stop();
+      if (value === 'CPU' || value === 'GPU') delegate.current = value;
       setStatus(value);
     });
   }
@@ -394,6 +386,7 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
         <details className="diagnostics"><summary>Camera diagnostics</summary>
           <label><input type="checkbox" checked={cpu} onChange={e => setCpu(e.target.checked)}/> Force CPU on next start</label>
           <output>{diag}</output>
+          <ValidationControls capture={validation.current} label={ARCADE_RULES} available={loaded && tracking}/>
         </details>
       </section>
     </div>
@@ -419,7 +412,7 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
     {done && <section className="results-frame" aria-label="Results"><div className="score-ticket">
       <span className="chip">{result?.state === 'confirmed' ? 'Confirmed' : sending || pending.current && networkError ? 'Pending' : phase === 'stopped' ? 'Cancelled' : 'Unranked'}</span>
       <h1>{phase === 'stopped' ? 'Run stopped' : 'Run complete'}</h1><p className="result-count">{result?.state === 'confirmed' ? result.score : score}</p>
-      <p>Points out of 1700 · Obstacle Run</p><p>Local personal best: <strong>{best}</strong></p>
+      <p>Points out of 1700 · Obstacle Run</p><ValidationControls capture={validation.current} label={ARCADE_RULES} available={false}/><p>Local personal best: <strong>{best}</strong></p>
       {sending && <p role="status">Confirming score…</p>}
       {networkError && <p role="status">{networkError}</p>}
       <div className="controls"><button className="primary" onClick={enable}>Play again</button>

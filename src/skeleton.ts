@@ -4,7 +4,7 @@ import type {PoseFrame} from './squat';
 export class SkeletonPreview {
   private context: CanvasRenderingContext2D;
   private drawing: DrawingUtils;
-  private points: PoseFrame['joints'] = [];
+  private points: (PoseFrame['joints'][number] & {z: number})[] = [];
   private time = -Infinity;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -27,7 +27,7 @@ export class SkeletonPreview {
       canvas.height = frame.height;
       this.clear();
     }
-    if (!frame.joints.length) { this.clear(); return; }
+    if (frame.joints.length !== 33) { this.clear(); return; }
     const elapsed = frame.time - this.time;
     const alpha = elapsed > 150 ? 1 : -Math.expm1(-elapsed / 30);
     this.points = frame.joints.map((joint, index) => {
@@ -37,7 +37,7 @@ export class SkeletonPreview {
         y: old ? old.y + alpha * (joint.y - old.y) : joint.y};
     });
     this.time = frame.time;
-    const points = this.points.map(point => ({...point, z: 0}));
+    const points = this.points;
     context.clearRect(0, 0, canvas.width, canvas.height);
     this.drawing.drawConnectors(points, PoseLandmarker.POSE_CONNECTIONS, {color: '#00ffdc', lineWidth: 3});
     this.drawing.drawLandmarks(points, {color: '#18151b', fillColor: '#ffff00', lineWidth: 1, radius: 3});

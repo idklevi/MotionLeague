@@ -14,7 +14,12 @@ export class Camera {
       const t = time - window.arcadeFixture.roundStart;
       const x = t > 1700 ? -63 * Math.min(1, (t - 1700) / 400) : 0;
       const joints = Array.from({length: 33}, () => ({x: .5, y: .5, visibility: 0}));
-      for (let i = 0; i < 2; i++) {
+      if (location.hash === '#squats') {
+        const points = t >= 650 && t < 2400
+          ? [[150,160], [140,290], [235,290], [200,380]]
+          : [[200,80], [200,180], [200,280], [200,380]];
+        points.forEach(([px, y], i) => { joints[[11,23,25,27][i]] = {x: px/640, y: y/480, visibility: .99}; });
+      } else for (let i = 0; i < 2; i++) {
         const side = i ? 1 : -1;
         for (const [index, px, y] of [[11,35,100],[23,22,200],[25,22,290],[27,22,380]]) {
           joints[index+i] = {x: 1-(320 + x + side*px)/640, y: y/480, visibility: .99};

@@ -1,6 +1,6 @@
 # Implementation status
 
-Current goal: none | Goal 6 public HTTPS and hosted infrastructure verified | Physical acceptance deferred to Goal 7 | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: 7 | QA release verified publicly | Consolidated physical acceptance pending | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Current goal: none | Goal 6 public HTTPS and hosted infrastructure verified | Ph
 | 4 | PASS on isolated local Supabase | Auth, database/RLS, persistence, duplicate submission, cross-client Realtime and browser checks passed | Goal 4 competition commit |
 | 5 | PASS automated; physical acceptance NOT TESTED | Build, 37 tests, headless Chrome and localhost Supabase slot integration passed | Goal 5 arcade implementation commit |
 | 6 | PASS — public HTTPS and hosted integration | Worker HTTPS, production browser smoke, hosted Auth/RLS/scoring/Realtime and fixture cleanup passed | Goal 6 hosted deployment evidence commit |
-| 7 | NOT STARTED | — | — |
+| 7 | PARTIAL — physical acceptance pending | Automated regression, visual QA, production browser and database integration | Goal 7 QA checkpoint |
 | E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
 
 ## Goal 1 acceptance
@@ -117,3 +117,13 @@ Build and 15 automated tests passed, including frame ID deduplication, diagnosti
 - PASS: production Chrome smoke for both arenas, rankings, permission refusal, responsive views and CPU model/WASM boot under the production CSP with zero camera tracks. The request audit saw only asset and read-only API requests to the expected origins, with no request bodies. This does not measure network behavior during live camera use. Screenshots are under `goal-6-public` in the chat visualization directory.
 - PASS: `node scripts/test-hosted-supabase.mjs` verified anonymous sign-in, reload persistence, owner-only profiles, direct write and unauthorized RPC denial, rollback-only scoring and retry deduplication, and two authenticated Realtime clients receiving one isolated RLS-protected change. First Realtime attempt timed out; retry with explicit authenticated JWTs and subscription settling passed, and the integrated test also passed. Final read-only check found zero test users, result rows, leaderboard rows and probe tables. No fixture scores were committed. Both production ranking categories remain disabled.
 - NOT TESTED until Goal 7: live camera capture on physical devices, movement acceptance, actual pose performance and live-camera network audit. Goal 7 has not started.
+
+### Goal 7 — QA and demo preparation
+
+- Reinspected the supplied visual reference and captured desktop/mobile main screens, permission denial, and labelled synthetic game/results screenshots under `goal-7`. Tuned narrow catalogue layout, preview proportions and cue readability. The release loads routes on demand. Initial JS decreased from 620.87 kB / 182.60 kB gzip to 204.42 kB / 64.44 kB gzip. Camera rules and the shared MediaPipe engine are unchanged; the visual overlay rejects incomplete skeletons. Fitness online score entry is explicit, separate from local practice.
+- Added copyable local diagnostics for each arena. The report contains aggregate timing/coverage counters and delegate/resolution, without camera data or coordinates. The callback-to-detector p95 is a proxy. It does not measure physical motion-to-display latency.
+- PASS: `npm run build`, `npm run build:release`, `npm test` (39/39), and `git diff --check`. Headless fixtures exercised 45-second arcade expiry, personal best, score/reset/stop and synthetic squat countdown, qualifying rep, result and diagnostic export. The initial fitness fixture assertion window was too short for the real countdown plus movement; expanded the test wait and reran successfully. These are synthetic results.
+- PASS: local and hosted Supabase integration scripts. Hosted read-only checks returned both production rules disabled, one leaderboard publication from prior verified registration, and zero scores/results/remaining probe tables. Positive scoring in the hosted suite is rollback-only; no test scores enter public rankings.
+- Deferred: Mac Chrome/OnePlus Chrome live captures and movement, real response and sustained metrics, two-physical-device production flow, live-network privacy, actual audio and orientation/recovery. Status remains NOT TESTED except where earlier preliminary observations are explicitly recorded above. No rankings enabled. Use docs/VALIDATION.md in one consolidated operator session and docs/DEMO.md for honest pitch and recovery. Goal 8 has not started.
+
+- PASS public rollout: Cloudflare Worker version `1fcb09b7-4aa5-4045-860b-847ad86e9660` at https://motionleague.motionleague.workers.dev. Rollback remains the Goal 6 version `936da193-3ba7-4455-bba6-11ed1531ac12` and checkpoint `63a06b8`. Public HTML and SPA fallback matched the inspected artifact; public model hash matched. Production smoke passed route/viewport checks, opt-in and permission denial, secure CPU model/WASM boot with zero camera tracks and the limited read-only request audit. Public screenshots are under `goal-7-public`.

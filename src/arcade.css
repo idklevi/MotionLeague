@@ -21,3 +21,4 @@
   .arcade-stage { height: min(49dvh, 350px); }
 }
 .arcade-game .arcade-live video { position: absolute; inset: 0; }
+.arcade-game .game-controls p { font-size: clamp(1.25rem, 3vw, 2rem); }

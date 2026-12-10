@@ -1,7 +1,9 @@
-import {useEffect, useRef, useState} from 'react';
-import type {ReactNode} from 'react';
-import {Rankings} from './rankings';
-import {Arcade, ArcadeCover} from './arcade';
+import {lazy, Suspense, useEffect, useRef, useState} from 'react';
+import {ArcadeCover} from './arcade-art';
+
+const Fitness = lazy(() => import('./fitness'));
+const Arcade = lazy(() => import('./arcade').then(module => ({default: module.Arcade})));
+const Rankings = lazy(() => import('./rankings').then(module => ({default: module.Rankings})));
 
 type ArtKind = 'controller' | 'bolt' | 'watch' | 'weight';
 function Sticker({kind, className = ''}: {kind: ArtKind; className?: string}) {
@@ -52,7 +54,7 @@ function currentPage(): Page {
   return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' ? hash : 'home';
 }
 
-export function Shell({challenge}: {challenge: (chrome: ReactNode) => ReactNode}) {
+export function Shell() {
   const [page, setPage] = useState(currentPage);
   const previous = useRef(page);
   useEffect(() => {
@@ -77,8 +79,10 @@ export function Shell({challenge}: {challenge: (chrome: ReactNode) => ReactNode}
   </header>;
   const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
 
-  if (page === 'obstacles') return <Arcade chrome={header}/>;
-  if (page === 'squats') return <>{challenge(header)}</>;
+  const loader = <main className="wrap"><p className="notice-panel" role="status">Loading arena…</p></main>;
+  if (page === 'obstacles' || page === 'squats') return <Suspense fallback={<>{header}{loader}</>}>
+    {page === 'obstacles' ? <Arcade chrome={header}/> : <Fitness chrome={header}/>}
+  </Suspense>;
   return <>{header}<main className="wrap" tabIndex={-1}>
     {page === 'home' && <>
       <section className="poster">
@@ -109,7 +113,7 @@ export function Shell({challenge}: {challenge: (chrome: ReactNode) => ReactNode}
       </section>
       <Catalogue title="Fitness challenges"/>
     </>}
-    {page === 'rankings' && <Rankings/>}
+    {page === 'rankings' && <Suspense fallback={<p className="notice-panel" role="status">Loading rankings…</p>}><Rankings/></Suspense>}
     {page === 'arcade' && <>
       <section className="branch-hero arcade-hero">
         <div><span className="chip">Motion Arcade</span><h1>You are the controller.</h1><p>Move between lanes and duck beneath the blocks.</p></div><ArcadeCover/>

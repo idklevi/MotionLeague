@@ -1,6 +1,6 @@
 # MotionLeague deployment
 
-Current release: [MotionLeague](https://motionleague.motionleague.workers.dev/). Cloudflare version `936da193-3ba7-4455-bba6-11ed1531ac12`. Hosted Supabase project `htmrjajuuucilfnhshkb` is in Mumbai. Both production ranking categories remain disabled.
+Current release: [MotionLeague](https://motionleague.motionleague.workers.dev/). Cloudflare version `1fcb09b7-4aa5-4045-860b-847ad86e9660` (Goal 7 QA). Previous verified rollback version: `936da193-3ba7-4455-bba6-11ed1531ac12` at Git `63a06b8`. Hosted Supabase project `htmrjajuuucilfnhshkb` is in Mumbai. Both production ranking categories remain disabled.
 
 ## Prerequisites
 

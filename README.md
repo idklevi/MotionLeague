@@ -69,3 +69,14 @@ Set `MOTIONLEAGUE_SCREENSHOTS` to capture labelled fixture gameplay and responsi
 ## Public deployment
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the hosted Supabase and Cloudflare release, verification, and rollback steps.
+
+## Hackathon submission
+
+[Play MotionLeague](https://motionleague.motionleague.workers.dev/) in Chrome. No install is needed. Enable the camera after selecting Fitness Arena or Motion Arcade. Both play solo. Rankings stay disabled until each mode passes physical acceptance.
+
+- [Pitch, demo and recovery](docs/DEMO.md)
+- [Combined device validation and copyable metrics](docs/VALIDATION.md)
+- [Deployment, rollback and infrastructure](docs/DEPLOYMENT.md)
+- [Implementation status and test evidence](IMPLEMENTATION_STATUS.md)
+
+On-device MediaPipe supplies the game input. Supabase checks scoring protocol, not physical activity. See the status log for actual device evidence and remaining limitations.

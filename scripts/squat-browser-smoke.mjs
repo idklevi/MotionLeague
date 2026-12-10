@@ -197,6 +197,11 @@ try {
       await until("document.querySelector('h1')?.textContent === 'Run complete'", 470);
       assert.equal(await evaluate("document.querySelector('.result-count').textContent"), '100');
       assert.equal(await evaluate("localStorage.getItem('motionleague.obstacle-run-v1.best')"), '100');
+      if (screenshots) for (const [width, height] of [[1440, 900], [390, 844]]) {
+        await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+        const resultCapture = await call('Page.captureScreenshot', {format: 'png'});
+        await writeFile(join(screenshots, 'arcade-results-fixture-' + width + '.png'), Buffer.from(resultCapture.data, 'base64'));
+      }
       console.log('Synthetic full arcade browser PASS: actual round expiry, result and local personal best.');
     } else {
       await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Stop camera' && b.getBoundingClientRect().height > 0).click()");
@@ -213,6 +218,36 @@ try {
     await until("document.querySelector('h1')?.textContent === 'Run stopped'");
     assert.equal(await evaluate("window.arcadeFixture.stops"), 2);
     console.log('Synthetic arcade browser PASS: countdown, step cue, +100, stop, replay reset and Escape cleanup.');
+
+    await call('Page.navigate', {url: origin + '/?fitness-fixture-preview#squats'});
+    await until("!!window.arcadeFixture && location.search === '?fitness-fixture-preview' && document.querySelector('h1')?.textContent === 'Squat Challenge'");
+    await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Enable camera').click()");
+    await until("[...document.querySelectorAll('button')].find(b => b.textContent === 'Start 45-second challenge')?.disabled === false");
+    await evaluate(`document.querySelector('.diagnostics').open = true;
+      [...document.querySelectorAll('button')].find(b => b.textContent === 'Measure validation run').click();
+      window.arcadeFixture.roundStart = performance.now() + 3000;
+      [...document.querySelectorAll('button')].find(b => b.textContent === 'Start 45-second challenge').click()`);
+    await until("document.querySelector('.countdown') !== null");
+    await until("document.querySelector('.game-hud strong')?.textContent === '1'", 90);
+    if (screenshots) await evaluate("document.body.insertAdjacentHTML('afterbegin', '<div style=\"position:fixed;z-index:9;bottom:0;left:0;background:#fff9ed;color:#18151b;padding:4px\">Synthetic browser fixture</div>')");
+    async function captureFitness(name) {
+      if (!screenshots) return;
+      for (const [width, height] of [[1440, 900], [390, 844]]) {
+        await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+        assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+        const capture = await call('Page.captureScreenshot', {format: 'png'});
+        await writeFile(join(screenshots, name + '-' + width + '.png'), Buffer.from(capture.data, 'base64'));
+      }
+    }
+    await captureFitness('fitness-game-fixture');
+    await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+    await until("document.querySelector('h1')?.textContent === 'Round stopped'");
+    const evidence = await evaluate("JSON.parse(document.querySelector('.validation-controls textarea').value)");
+    assert.equal(evidence.localScore, 1);
+    assert.ok(evidence.samples > 0 && evidence.delegates.includes('GPU'));
+    assert.equal(await evaluate("window.arcadeFixture.stops"), 1);
+    await captureFitness('fitness-results-fixture');
+    console.log('Synthetic fitness browser PASS: countdown, valid rep, stop, results and local validation report.');
   }
   if (release) {
     const remote = process.env.MOTIONLEAGUE_SUPABASE_ORIGIN;

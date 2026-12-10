@@ -186,3 +186,15 @@ button:disabled { opacity: .65; cursor: default; }
 .podium > div:last-child { background: var(--lime); }
 .connection-note { background: var(--warning); padding: 8px 12px; color: var(--ink); border-radius: 8px; }
 .board-header h1 { color: var(--yellow); text-shadow: 3px 3px var(--ink); }
+
+.validation-controls { margin-block: 12px; display: grid; justify-items: start; gap: 8px; text-align: left; }
+.validation-controls label { display: grid; gap: 4px; width: 100%; font-weight: 800; }
+.validation-controls textarea { width: 100%; resize: vertical; border: 2px solid var(--ink); border-radius: 8px; padding: 8px; color: var(--ink); background: var(--white); font: 12px/1.4 ui-monospace, monospace; }
+@media (max-width: 640px) {
+  .branch-hero { grid-template-columns: minmax(0, 1fr) minmax(72px, 27%); gap: 10px; }
+  .branch-hero .squat-art { width: 100%; }
+  .branch-hero h1 { font-size: clamp(1.75rem, 7.25vw, 2.5rem); }
+}
+.game-controls p { font-size: clamp(1.15rem, 3vw, 1.9rem); line-height: 1.15; }
+.game-screen:not(.arcade-game) .squat-preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.score-ticket h1 { font-size: clamp(2rem, 6vw, 4.25rem); }
