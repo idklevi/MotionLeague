@@ -38,10 +38,10 @@ export async function duelAccess() {
   return !!data;
 }
 
-export async function command(action: string, room: string | null, data: Record<string, unknown> = {}) {
+export async function command(action: string, room: string | null, data: Record<string, unknown> = {}, rival = false) {
   if (!competition) throw Error('Online service unavailable');
   const t0 = performance.now();
-  const {data: response, error} = await competition.rpc('duel_command', {
+  const {data: response, error} = await competition.rpc(rival ? 'live_rival_duel' : 'duel_command', {
     p_action: action, p_room: room, p_data: data,
   }).abortSignal(AbortSignal.timeout(2400));
   const t3 = performance.now();
@@ -55,6 +55,7 @@ export interface DuelGame {
   snapshot: DuelSnapshot;
   localStart: number | null;
   network: string;
+  rival?: boolean;
   cameraReady: (ready: boolean) => void;
   observe: (time: number, valid: boolean) => void;
   claim: (start: number, end: number, slot?: number, attack?: string, confirmed?: () => void) => void;

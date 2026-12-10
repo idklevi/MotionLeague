@@ -21,3 +21,37 @@
 .game-screen.arcade-game:has(.duel-board) .arcade-live { position: static; align-self: flex-end; }
 
 .duel-vs small { display: block; color: var(--paper); text-shadow: none; text-align: center; font: 850 clamp(.7rem, 1.65vw, .95rem)/1.2 system-ui, sans-serif; }
+
+.rival-video { min-width: 0; padding: 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); }
+.rival-video video { width: min(100%,320px); aspect-ratio: 4 / 3; object-fit: cover; transform: none; border-radius: 8px; }
+.rival-video video[hidden] { display: none; }
+.rival-video .controls { margin-block-start: 8px; }
+.rival-video .controls button { font-size: .84rem; }
+.game-screen.rival-fitness { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-content: start; align-items: start; }
+.rival-fitness > * { grid-column: 1 / -1; }
+.rival-fitness > .rival-playing { grid-column: 2; grid-row: 4; align-self: stretch; }
+.rival-fitness > .preview-set { grid-column: 1; grid-row: 4; width: 100%; min-width: 0; }
+.rival-fitness > .preview-set .squat-preview { max-width: 100%; }
+.arcade-game .rival-playing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-shrink: 0; }
+.arcade-game .rival-playing video { width: clamp(64px,12vw,112px); }
+.arcade-game .rival-playing .controls { margin: 0; }
+@media (max-width: 640px) {
+  .rival-fitness .rival-playing .controls { gap: 4px; }
+  .rival-fitness .rival-playing .controls button { font-size: .78rem; padding-inline: 7px; box-shadow: 2px 2px var(--ink); }
+}
+
+.rival-actions details { position: relative; }
+.rival-actions summary { display: flex; align-items: center; min-height: 44px; font-weight: 750; cursor: pointer; }
+.rival-actions details .controls { position: absolute; right: 0; z-index: 5; width: max-content;
+  max-width: min(280px, 75vw); padding: 8px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; }
+.arcade-game .rival-playing { padding: 6px 8px; gap: 6px; }
+.arcade-game .rival-playing .controls { gap: 7px; }
+.arcade-game .rival-playing .controls button { padding-inline: 8px; }
+.arcade-game .rival-playing > p { font-size: .85rem; }
+@media (max-width: 640px) {
+  .arcade-game .rival-playing { width: min(100%,960px); position: relative; display: grid; grid-template-columns: 64px 1fr; gap: 4px 8px; }
+  .arcade-game .rival-playing > video { grid-row: span 2; width: 64px; }
+  .arcade-game .rival-playing > p { grid-column: 2; min-height: 36px; padding: 10px 108px 0 0; }
+  .arcade-game .rival-playing > .rival-actions { grid-column: 1 / -1; display: flex; }
+  .arcade-game .rival-playing .rival-actions details { position: absolute; right: 8px; top: 0; }
+}

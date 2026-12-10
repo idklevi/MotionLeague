@@ -1,11 +1,12 @@
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
 import {Camera} from './camera';
 import type {DuelGame} from './duel-client';
 import {DuelBoard} from './duel-board';
 import {ValidationCapture, ValidationControls} from './validation';
 import {SkeletonPreview} from './skeleton';
+import {RivalVideo} from './rival-video';
 import {ArenaAudio} from './arena-audio';
-import {getAudioPreferences,updateAudioPreferences} from './audio-preferences';
+import {getAudioPreferences,subscribeAudioPreferences,updateAudioPreferences} from './audio-preferences';
 import type {StagePose} from './arcade-canvas';
 import {createArcadeRenderer, type RenderQuality} from './arcade-renderer';
 import {OBSTACLE_PROFILE, RAPID_PROFILE, TACTICAL_PROFILE, ArcadePractice, ArcadeTracking, ObstacleRun, type Slot} from './obstacle-run';
@@ -48,8 +49,8 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const network = useRef<OnlineSolo | null>(null);
   const pending = useRef<{session: OnlineSolo; cancel: boolean; complete: boolean} | null>(null);
   const generation = useRef(0);
-  const audio = useRef(new ArenaAudio());
-  const soundRef = useRef(getAudioPreferences().enabled);
+  const audio = useRef<ArenaAudio>(null!);
+  audio.current ??= new ArenaAudio();
   const lastPose = useRef(-Infinity);
   const posted = useRef(0);
   const streak = useRef(0);
@@ -69,7 +70,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const [quality,setQuality] = useState<RenderQuality>('auto');
   const qualityRef = useRef(quality);
   qualityRef.current = quality;
-  const [sound, setSound] = useState(getAudioPreferences().enabled);
+  const sound=useSyncExternalStore(subscribeAudioPreferences,getAudioPreferences).enabled;
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(() => localBest(bestKey, maximum));
   const bestRef = useRef(best);
@@ -105,7 +106,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       if (receipt.state === 'confirmed') {
         const before = await record.session.bestBefore;
         if (pending.current === record && before !== null && isNewRecord(receipt.score,before) &&
-            feedback.emit('online-record','record') && soundRef.current) audio.current.feedback('record',.23);
+            feedback.emit('online-record','record')) audio.current.feedback('record',.23);
       }
     } catch {
       if (pending.current === record) setNetworkError('Score confirmation unavailable. Your local score is shown.');
@@ -188,7 +189,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     if (!tactical || !duel || !run.current || duel.snapshot.state!=='scheduled') return;
     const charged = (duel.snapshot.charge ?? 0)>=3;
     if (charged && !readyCharge.current &&
-        feedback.emit('charge-'+duel.snapshot.revision,'ready') && soundRef.current) audio.current.feedback('ready');
+        feedback.emit('charge-'+duel.snapshot.revision,'ready')) audio.current.feedback('ready');
     readyCharge.current = charged;
     for (const attack of duel.snapshot.attacks ?? []) {
       const kind = attack.incoming && attack.state==='hit' ? 'counter' :
@@ -292,11 +293,11 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
         const warned = slot && elapsed >= slot.cue && elapsed < slot.impact;
         if (warned && cueId !== slot.id) {
           cueId = slot.id;
-          if (soundRef.current) audio.current.play(400);
+          audio.current.play(400);
         }
         if (elapsed < 0) {
           const remaining = Math.ceil(-elapsed / 1000);
-          if (remaining !== countdown && soundRef.current) audio.current.feedback('countdown');
+          if (remaining !== countdown) audio.current.feedback('countdown');
           countdown = remaining;
         } else {
           countdown = -1;
@@ -325,10 +326,10 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
         if (now >= active.end) {
           run.current = null;
           setScore(active.score);
-          if (soundRef.current) audio.current.feedback('finish');
+          audio.current.feedback('finish');
           if (!duelRef.current && !network.current && isNewRecord(active.score,bestRef.current)) {
             setBest(active.score);
-            if (feedback.emit('local-record','record') && soundRef.current) audio.current.feedback('record',.23);
+            if (feedback.emit('local-record','record')) audio.current.feedback('record',.23);
             try { localStorage.setItem(bestKey, String(active.score)); } catch { /* Current-tab best remains available. */ }
           }
           validation.current.finish(now, 'Round complete', active.score);
@@ -480,8 +481,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   async function toggleSound() {
     const enabled=!getAudioPreferences().enabled;
     updateAudioPreferences({enabled,...(enabled ? {muted:false} : {})});
-    soundRef.current = enabled && await audio.current.enable();
-    setSound(enabled);
+    if (enabled) await audio.current.enable();
   }
 
   useEffect(() => {
@@ -507,6 +507,9 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
         <p>{rapid ? 'Clear nine dodge cues in 30 seconds. Step when an arrow appears and duck only on the low-bar cue.' : 'Step between three lanes and duck under overhead blocks. Follow the cue, then hold your position as the obstacle arrives.'}</p></div><ArcadeCover rapid={rapid}/>
     </section>}
     {playing && duel && <DuelBoard game={duel}/>}
+    {duel?.rival && <RivalVideo room={duel.snapshot.room} round={duel.snapshot.round}
+      camera={()=>video.current?.srcObject instanceof MediaStream ? video.current.srcObject : null}
+      playing={playing} exit={()=>{duel.cancel();location.hash='#home';}}/>}
 
     {playing && <div className="game-hud">
       <div><span>{duel || network.current ? 'DETECTED POINTS' : 'POINTS'}</span><ScoreValue value={score}/></div>

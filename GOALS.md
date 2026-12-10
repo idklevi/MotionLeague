@@ -74,3 +74,7 @@ The operator authorized conditional progression to Goal 8 while Goal 7 physical 
 The operator authorized implementing and testing tactical counterplay in the restricted preview while deferring physical participation. Standard synchronized matches remain a separate option. Keep public deployment and rankings unchanged. Use the consolidated physical procedure in docs/VALIDATION.md only after the operator confirms readiness.
 
 Completion also requires distance-readable score, tracking and tactical HUDs, one scored-event popup with reconciliation and deduplication, opt-in audio cues, reduced-motion behavior, and desktop/mobile synthetic screenshots. Add readability and audibility to the consolidated physical checklist.
+
+## Revised autonomous release goal
+
+Starting checkpoint `89241b2`. The operator deferred physical acceptance and authorized continued autonomous implementation across homepage/navigation, movement reliability, licensed arcade rendering, audio, and a separately flagged Live Rival pilot. Complete browser, unit, local database and isolated release checks independently. Retain all historical live failures and pending requirements, preserve public production and leave ranking gates closed. Physical camera, movement, audio and device acceptance are separate from autonomous goal completion. Live Rival remains invite-only unless relay-only transport and safety operations are available. The [physical checklist](docs/PHYSICAL_ACCEPTANCE.md) is used when the operator is available again.

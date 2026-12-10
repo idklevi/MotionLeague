@@ -4,12 +4,29 @@ window.arcadeFixture ??= {starts: 0, stops: 0, roundStart: Infinity};
 
 export class Camera {
   timer;
+  media;
+  stream;
+  constructor(video) { this.video=video; }
   start(_cpu, onFrame, status) {
     this.stop();
     status('GPU');
     window.arcadeFixture.starts++;
     let id = 0;
+    if (location.hash.startsWith('#rival')) {
+      this.media=document.createElement('canvas');
+      this.media.width=160;
+      this.media.height=120;
+      this.stream=this.media.captureStream(15);
+      this.video.srcObject=this.stream;
+      void this.video.play().catch(()=>{});
+    }
     this.timer = setInterval(() => {
+      const canvas=this.media;
+      if(canvas) {
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle=id%2 ? '#350b60' : '#147e7e';
+        ctx.fillRect(0,0,160,120);
+      }
       const time = performance.now();
       const t = time - window.arcadeFixture.roundStart;
       const x = t > 1700 ? -63 * Math.min(1, (t - 1700) / 400) : 0;
@@ -61,5 +78,8 @@ export class Camera {
     if (this.timer) window.arcadeFixture.stops++;
     clearInterval(this.timer);
     this.timer = undefined;
+    this.stream?.getTracks().forEach(track=>track.stop());
+    if(this.stream && this.video) this.video.srcObject=null;
+    this.stream=this.media=undefined;
   }
 }

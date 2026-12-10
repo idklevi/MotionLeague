@@ -36,7 +36,8 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mod
   '--outDir', dist], {
   stdio: 'inherit',
   env: {...process.env, VITE_SUPABASE_URL: endpoint, VITE_SUPABASE_PUBLISHABLE_KEY: key,
-    VITE_PRIVATE_DUEL_VALIDATION: String(privateValidation)},
+    VITE_PRIVATE_DUEL_VALIDATION: String(privateValidation),
+    VITE_LIVE_RIVAL_VALIDATION: String(privateValidation && process.env.MOTIONLEAGUE_LIVE_RIVAL_PREVIEW === '1')},
 });
 
 const permit = [

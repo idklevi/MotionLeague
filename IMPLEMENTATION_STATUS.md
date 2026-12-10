@@ -1,6 +1,6 @@
 # Implementation status
 
-Current goal: physical movement recognition and calibration repair, active pending live retest | Goal 8 hosted and automated acceptance PASS; physical acceptance pending | Goal 7 stopped as PARTIAL | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: autonomous homepage, gameplay, arcade, audio and isolated Live Rival release | Physical acceptance deferred by operator | Production authorization separate | Starting checkpoint: 89241b2
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
@@ -33,7 +33,7 @@ Current goal: physical movement recognition and calibration repair, active pendi
 
 ### Full game audio queued behind gameplay reliability
 
-- **NOT STARTED**. The operator requires resolution of critical calibration and recognition blockers first. Revised-preview physical scoring remains unverified for Squat Challenge and Rapid Dodge. The existing opt-in synthesized cues are the baseline.
+- **Superseded by the revised goal.** The operator deferred physical acceptance and authorized full audio implementation in parallel with other autonomous work. The earlier gameplay evidence remains unchanged.
 - After that gate, add original or license-verified music for Arcade, Fitness, lobby and results, plus distinct movement, timing, tactical, tracking, opponent and results cues. Verify immediate local movement feedback with no duplicate sound on server confirmation or reconnect. Keep music and effects controls independent and persistent alongside master mute. Verify autoplay handling, warnings audibly ducking music, transitions, looping, clipping, cleanup, and silent gameplay on initialization failure.
 - Test four solo activities and their supported multiplayer modes in automated checks and Chrome/Android/Safari where compatible. Deploy only to the isolated validation preview, and report sources, licensing, asset sizes, tests and limitations. Live audio audibility and feedback latency remain **NOT TESTED**.
 
@@ -42,7 +42,15 @@ Current goal: physical movement recognition and calibration repair, active pendi
 - **PARTIAL**. Obstacle Run and Tactical Obstacle Duel now show an animated Kenney runner, Kenney hazard crates and a projected skyline track. Rapid Dodge uses a separate high-contrast reaction view. The camera picture-in-picture can be hidden without stopping tracking. Auto graphics can drop to the lightweight renderer, also selectable before play.
 - Reused MIT projection and avatar transform code and a 48,062-byte CC0 sprite atlas. See the [source, license and benchmark manifest](docs/ARCADE_REUSE.md). No game assets from commercial clones or unlicensed repositories were imported.
 - Build and 80 unit tests passed, including course and scoring regressions plus automatic graphics fallback and reset. Synthetic desktop/mobile Chrome verified avatar animation, score, fallback and camera preview controls. Two-context local Tactical Obstacle Duel confirmed a counter and correct results. CPU and software GPU workload comparisons are documented separately, including a public still-image stream that returned 33 landmarks for every measured inference. Verified the isolated HTTPS entrypoint and hosted Chrome route/ranking smoke on Worker version `84570546-4fd8-42e8-85bb-d96b13ef1cf9`.
-- Remaining **NOT TESTED**: live calibration and scoring, MacBook/OnePlus rendering and tracking under real movement, distance readability, audibility and multiplayer physical acceptance. Broad event-specific external-code terms were unavailable beyond the public listing. New music is still queued as directed.
+- Remaining **NOT TESTED**: live calibration and scoring, MacBook/OnePlus rendering and tracking under real movement, distance readability, audibility and multiplayer physical acceptance. Broad event-specific external-code terms were unavailable beyond the public listing. New music is covered in the revised autonomous release below.
+
+### Revised autonomous release
+
+- Homepage and navigation checkpoint `3bdb389`. The homepage retains the poster hero and two routes only. Category pages provide solo and mode links for their games. Browser history, direct routes, keyboard focus, Hall of Fame and Settings were verified. Desktop and mobile screenshots were inspected.
+- Calibration and rendering retain the previous repairs and checkpoint evidence. Dynamic detector tests cover projection changes, movement, incomplete cycles, occlusion and recovery. Artwork, licensing, alternate renderer and workload benchmarks remain in [Arcade reuse](docs/ARCADE_REUSE.md).
+- Audio checkpoint `592becf`. Original audio themes and responsive cues run through a shared mixer with persistent opt-in, mute and independent volumes. See [Audio](docs/AUDIO.md). Headless Chrome scheduled real Web Audio during a scored fixture and closed the context on camera stop.
+- Live Rival is separately flagged and invite-only. Local RPC tests covered all four rules, allowlist and membership checks, mutual consent, video-only signaling, unauthorized writes, expiry/revocation, reporting and blocking. Two Chrome contexts exchanged synthetic media and revoked sharing while preserving game synchronization. All four activity fixtures reached a confirmed score and full result in passing runs. Parallel load caused cancelled results in Squat and Obstacle Run; both passed sequential retries without relaxing score eligibility. A Tactical run concurrent with release/audio checks cancelled after a confirmed counter; the standalone retry passed the full 45-second result, counter and score checks, rematch, and cancellation cleanup. Unrestricted matchmaking and relay-only stranger video stay unavailable. See [Live Rival privacy and architecture](docs/LIVE_RIVAL.md).
+- Local build and 81 tests passed. Isolated Supabase migration `202612110001` and Worker `08b0cbf2-c6f1-4382-a1de-a3e723b0c649` deployed and verified. Hosted Chrome smoke passed and a database query returned zero enabled ranked rules. No production target was used. Revised physical acceptance is **NOT TESTED**. See the [consolidated physical checklist](docs/PHYSICAL_ACCEPTANCE.md).
 
 ## Goal 1 acceptance
 

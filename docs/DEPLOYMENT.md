@@ -84,3 +84,7 @@ After that approval:
 5. Roll back the public Worker to `1fcb09b7-4aa5-4045-860b-847ad86e9660` if a regression is verified. Keep ranking and private access gates closed during recovery. Verify the public URL again. Static rollback does not roll back SQL.
 
 Release notes: four solo activities, cleaner Hall of Fame distinction between local and online records, and an allowlisted tactical variant alongside standard synchronized matches. Supported movement profiles and deferred physical checks are in [VALIDATION.md](VALIDATION.md).
+
+### Isolated navigation, audio and Live Rival pilot
+
+Apply migration `202612110001` only to the explicitly named isolated project `phhcivdjmseoelsjsfzl`. Review a dry run before applying. Build with `MOTIONLEAGUE_LIVE_RIVAL_PREVIEW=1 npm run build:release -- --private-validation` and deploy only to Worker `motionleague-duel-validation`. Without the flag the pilot UI is unavailable. Live Rival is invite-only and has no relay or stranger matching. Production authorization and physical acceptance are tracked separately. See [Live Rival](LIVE_RIVAL.md) and [audio](AUDIO.md).

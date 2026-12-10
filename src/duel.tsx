@@ -1,8 +1,8 @@
-import {Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
+import {Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
 import {competition, readPlayer, saveDisplayName} from './competition';
 import {command, DUEL_ACTIVITIES, duelAccess, newestSnapshot, type ClockSample, type DuelGame, type DuelRules, type DuelSnapshot} from './duel-client';
 import {ArenaAudio} from './arena-audio';
-import {getAudioPreferences,updateAudioPreferences} from './audio-preferences';
+import {getAudioPreferences,subscribeAudioPreferences,updateAudioPreferences} from './audio-preferences';
 import {Trophy} from './trophy';
 import {DuelBoard} from './duel-board';
 import './duel.css';
@@ -14,9 +14,11 @@ function invite() {
   return new URLSearchParams(location.hash.split('?')[1]).get('invite') ?? '';
 }
 
-export function Duel({chrome}: {chrome: ReactNode}) {
-  const lobbyAudio=useRef(new ArenaAudio());
-  const [audioEnabled,setAudioEnabled]=useState(getAudioPreferences().enabled);
+export function Duel({chrome,rival=false}: {chrome: ReactNode;rival?:boolean}) {
+  const roomKey=rival ? 'motionleague.rival-room' : 'motionleague.private-room';
+  const lobbyAudio=useRef<ArenaAudio>(null!);
+  lobbyAudio.current ??= new ArenaAudio();
+  const audioEnabled=useSyncExternalStore(subscribeAudioPreferences,getAudioPreferences).enabled;
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [name, setName] = useState('');
   const [rules, setRules] = useState<DuelRules>(() => {
@@ -71,7 +73,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
     if (!rejected.current) setNetwork('');
     if (next.token) {
       const url = new URL(location.origin);
-      url.hash = 'duel?invite=' + encodeURIComponent(next.token);
+      url.hash = (rival ? 'rival?invite=' : 'duel?invite=') + encodeURIComponent(next.token);
       setLink(url.href);
     }
     if (next.state === 'scheduled' && next.start && roundClock.current !== next.round && best) {
@@ -85,14 +87,14 @@ export function Duel({chrome}: {chrome: ReactNode}) {
       }
     }
     if (next.state === 'complete' || next.state === 'cancelled') setLocalStart(null);
-  }, []);
+  }, [rival]);
 
   const send = useCallback(async (action: string, data: Record<string, unknown> = {}, room = latest.current?.room ?? null) => {
     const epoch = roomEpoch.current;
-    const value = await command(action, room, data);
+    const value = await command(action, room, data, rival);
     if (epoch === roomEpoch.current && (!room || !latest.current || latest.current.room === room)) receive(value);
     return value.snapshot;
-  }, [receive]);
+  }, [receive,rival]);
 
   useEffect(() => {
     mounting.current = true;
@@ -102,10 +104,10 @@ export function Duel({chrome}: {chrome: ReactNode}) {
       if (!ok) return;
       const profile = await readPlayer();
       if (mounting.current && profile) setName(profile.display_name);
-      const saved = sessionStorage.getItem('motionleague.private-room');
+      const saved = sessionStorage.getItem(roomKey);
       if (inviteToken.current) {
         await send('join', {token: inviteToken.current}, null);
-        history.replaceState(null, '', '#duel');
+        history.replaceState(null, '', rival ? '#rival' : '#duel');
       } else if (saved) await send('snapshot', {}, saved);
     }).catch(e => setError(e.message));
     return () => { mounting.current = false; clearTimeout(timer.current); };
@@ -122,7 +124,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
   useEffect(() => {
     const room = snapshot?.room;
     if (!competition || !room) return;
-    sessionStorage.setItem('motionleague.private-room', room);
+    sessionStorage.setItem(roomKey, room);
     let running = false;
     let alive = true;
     const refresh = async () => {
@@ -168,7 +170,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
 
   const activity = DUEL_ACTIVITIES[snapshot?.rules ?? rules];
   const game: DuelGame | undefined = snapshot ? {
-    snapshot, localStart, network,
+    snapshot, localStart, network, rival,
     cameraReady(value) {
       if (readyRef.current === value) return;
       readyRef.current = value;
@@ -237,11 +239,10 @@ export function Duel({chrome}: {chrome: ReactNode}) {
 
   const lobby = <>{chrome}<section className="duel-lobby wrap" aria-labelledby="duel-title">
     <span className="chip">Private validation · Unranked</span>
-    <h1 id="duel-title">{activity.title}</h1>
+    <h1 id="duel-title">{rival ? "Live Rival · " : ""}{activity.title}</h1>
     <button aria-pressed={audioEnabled} onClick={()=>{
       const enabled=!getAudioPreferences().enabled;
       updateAudioPreferences({enabled,...(enabled ? {muted:false} : {})});
-      setAudioEnabled(enabled);
       if(enabled) void lobbyAudio.current.enable();
     }}>Game audio {audioEnabled ? 'on' : 'off'}</button>
     {game ? <>
@@ -269,16 +270,16 @@ export function Duel({chrome}: {chrome: ReactNode}) {
         </svg> : <Trophy/>}<h2>{snapshot!.outcome === 'victory' ? 'Victory!' : snapshot!.outcome === 'defeat' ? 'Defeat' : snapshot!.outcome === 'draw' ? 'Draw' : 'Match cancelled'}</h2>
         <DuelBoard game={game}/>
         {snapshot!.host && snapshot!.other && Date.parse(snapshot!.expiresAt) > Date.now() && <button className="primary" onClick={() => perform('rematch')}>Rematch</button>}
-        <button onClick={() => {roomEpoch.current++; latest.current=null; setSnapshot(null); setLink(''); setQr(''); sessionStorage.removeItem('motionleague.private-room');}}>Back to rooms</button>
+        <button onClick={() => {roomEpoch.current++; latest.current=null; setSnapshot(null); setLink(''); setQr(''); sessionStorage.removeItem(roomKey);}}>Back to rooms</button>
       </div>}
     </> : allowed === null ? <p role="status">Checking validation access…</p> : allowed ? <>
       <label>Display name <input value={name} maxLength={24} onChange={e => setName(e.target.value)}/></label>
       <button onClick={() => void saveDisplayName(name.trim()).then(() => setError('Display name saved.')).catch(e => setError(e.message))}>Save name</button>
-      <label>Game <select value={rules} onChange={e => setRules(e.target.value as DuelRules)}>{Object.entries(DUEL_ACTIVITIES).map(([id, mode]) => <option key={id} value={id}>{mode.title}</option>)}</select></label>
+      <label>Game <select value={rules} onChange={e => setRules(e.target.value as DuelRules)}>{Object.entries(DUEL_ACTIVITIES).filter(([id])=>!rival || id!=='obstacle-duel-v1').map(([id, mode]) => <option key={id} value={id}>{mode.title}</option>)}</select></label>
       <button className="primary" onClick={() => perform('create', {rules}, null)}>Create private room</button>
-      <form onSubmit={e => {e.preventDefault(); perform('join', {code}, null);}}>
+      {!rival && <form onSubmit={e => {e.preventDefault(); perform('join', {code}, null);}}>
         <label>Room code <input required minLength={8} maxLength={8} value={code} onChange={e => setCode(e.target.value.toUpperCase())}/></label>
-        <button>Join room</button></form>
+        <button>Join room</button></form>}
     </> : <p>Private duels are available only to authorized validation accounts. Set up your player name in <a href="#rankings">Rankings</a> first.</p>}
     {(error || network) && <p role="status">{error || network}</p>}
   </section></>;

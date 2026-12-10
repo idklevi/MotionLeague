@@ -94,6 +94,8 @@ try {
   await call('Page.navigate', {url: origin + '/'});
   await until("document.querySelector('h1')?.getAttribute('aria-label') === 'Feeling lazy today?'");
   assert.equal(await evaluate("document.querySelector('video') === null"), true);
+  assert.equal(await evaluate("document.querySelectorAll('.choices a').length"),2);
+  assert.equal(await evaluate("document.querySelector('.catalogue')===null"),true);
   await evaluate("document.querySelector('.choice-fitness').focus()");
   await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
   await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
@@ -116,7 +118,9 @@ try {
   }
   await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Stop camera').click()");
   await until("document.querySelector('[role=status]')?.textContent === 'Camera off'");
-  await evaluate("document.querySelector('nav a[href=\"#arcade\"]').click()");
+  await evaluate("document.querySelector('.brand').click()");
+  await until("document.querySelector('.choices a[href=\"#arcade\"]')!==null");
+  await evaluate("document.querySelector('.choices a[href=\"#arcade\"]').click()");
   await until("document.querySelector('.arcade-hero h1')?.textContent === 'You are the controller.'");
   await evaluate("document.querySelector('.activity-card a').click()");
   await until("document.querySelector('h1')?.textContent === 'Obstacle Run'");

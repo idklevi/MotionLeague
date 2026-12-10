@@ -25,6 +25,8 @@ const offline = process.env.MOTIONLEAGUE_TEST_OFFLINE === '1';
 const route = {squat:'squats',obstacle:'obstacles',jacks:'jacks',rapid:'rapid-dodge'}[activity];
 assert.ok(!(solo || offline) || !hosted, 'Solo browser fixtures require loopback Supabase');
 const tactical = activity === 'tactical';
+const rival = process.env.MOTIONLEAGUE_TEST_RIVAL === '1';
+assert.ok(!rival || !tactical);
 const counterMiss = tactical && process.env.MOTIONLEAGUE_COUNTER_MISS === '1';
 const arcade = tactical || activity === 'obstacle' || activity === 'rapid';
 if (screenshots) await mkdir(screenshots,{recursive:true});
@@ -257,7 +259,7 @@ try {
     assert.deepEqual(errors,[]);
     console.log('PASS local ranked '+activity+': automatic confirmation, live second-client board, saved history and best after reload');
   } else {
-    await host.go(origin+'/#duel');
+    await host.go(origin+(rival?'/#rival':'/#duel'));
     await host.available('Create private room');
     if (activity !== 'squat') await host.evaluate("document.querySelector('.duel-lobby select').value="+JSON.stringify(rule)+";document.querySelector('.duel-lobby select').dispatchEvent(new Event('change',{bubbles:true}))");
     await host.click('Create private room');
@@ -279,6 +281,15 @@ try {
       await page.available('Confirm ready');
       await page.click('Confirm ready');
     }));
+    if (rival) {
+      await host.click('Share video with opponent');
+      await host.until("document.querySelector('.rival-video').textContent.includes('Waiting')");
+      assert.equal(await host.evaluate("document.querySelector('.rival-video video').srcObject"),null);
+      assert.equal(await guest.evaluate("document.querySelector('.rival-video video').srcObject"),null);
+      await guest.click('Share video with opponent');
+      await Promise.all([host,guest].map(page=>page.until("document.querySelector('.rival-video video')?.videoWidth>0",110)));
+
+    }
     await host.available('Start duel');
     await Promise.all([host,guest].map(page=>page.evaluate("window.arcadeFixture.roundStart=performance.now()+3050")));
     await host.click('Start duel');
@@ -295,6 +306,18 @@ try {
     await Promise.all([host.capture('duel-game-1440',1440,900),guest.capture('duel-game-390',390,844)]);
     const confirmed = JSON.stringify(arcade ? "100,100" : "1,1");
     await Promise.all([host,guest].map(page=>page.until("[...document.querySelectorAll('.duel-board strong')].map(e=>e.textContent).join(',')==="+confirmed,120)));
+    if (rival) {
+      await Promise.all([host,guest].map(page=>page.until("document.querySelector('.rival-playing video')?.videoWidth>0")));
+      await Promise.all([host.capture('rival-live-1440',1440,900),guest.capture('rival-live-390',390,844)]);
+      await guest.evaluate("document.querySelector('.rival-actions details').open=true");
+      await guest.click('Hide opponent');
+      await guest.until("document.querySelector('.rival-video video').hidden");
+      await guest.click('Show opponent');
+      await guest.until("!document.querySelector('.rival-video video').hidden");
+      await guest.click('Stop sharing video');
+      await Promise.all([host,guest].map(page=>page.until("document.querySelector('.rival-video video').srcObject===null")));
+      console.log('PASS Live Rival: unilateral opt-in is silent; mutual consent delivers synthetic WebRTC video; hide/show and revocation work.');
+    }
     if (hosted) {
       const [a,b] = await Promise.all([host,guest].map(page=>page.evaluate('window.duelMarks')));
       for (const mark of [a,b]) assert.ok(mark.start && mark.claim && mark.opponentScore);

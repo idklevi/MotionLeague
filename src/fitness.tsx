@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
 import {MovementDiagnostics} from './movement-diagnostics';
 import {Camera} from './camera';
 import type {DuelGame} from './duel-client';
@@ -11,8 +11,9 @@ import {competition, fetchCategories, OnlineSolo, readPlayer, SQUAT_CATEGORY, ty
 import {SkeletonPreview} from './skeleton';
 import {JackArt, SquatArt} from './arena';
 import {Trophy} from './trophy';
+import {RivalVideo} from './rival-video';
 import {ArenaAudio} from './arena-audio';
-import {getAudioPreferences,updateAudioPreferences} from './audio-preferences';
+import {getAudioPreferences,subscribeAudioPreferences,updateAudioPreferences} from './audio-preferences';
 import {ScoreFeedback, ScoreValue, isNewRecord, useScoreFeedback} from './score-feedback';
 
 export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactNode; duel?: DuelGame; jacks?: boolean}) {
@@ -45,9 +46,9 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   const [metrics, setMetrics] = useState('');
   const [cue, setCue] = useState('');
   const [cpu, setCpu] = useState(false);
-  const audio = useRef(new ArenaAudio());
-  const sound = useRef(getAudioPreferences().enabled);
-  const [soundEnabled, setSoundEnabled] = useState(getAudioPreferences().enabled);
+  const audio = useRef<ArenaAudio>(null!);
+  audio.current ??= new ArenaAudio();
+  const soundEnabled=useSyncExternalStore(subscribeAudioPreferences,getAudioPreferences).enabled;
   const [audioError, setAudioError] = useState(false);
   const lastTick = useRef(0);
   const [count, setCount] = useState(0);
@@ -90,7 +91,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       if (result.state === 'confirmed') {
         const before = await run.solo.bestBefore;
         if (pending.current === run && before !== null && isNewRecord(result.score,before) &&
-            feedback.emit('online-record','record') && sound.current) audio.current.feedback('record',.23);
+            feedback.emit('online-record','record')) audio.current.feedback('record',.23);
       }
     } catch {
       if (pending.current === run) setReceiptError(true);
@@ -134,9 +135,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   async function toggleSound() {
     const enabled=!getAudioPreferences().enabled;
     updateAudioPreferences({enabled,...(enabled ? {muted:false} : {})});
-    sound.current=enabled && await audio.current.enable();
-    setAudioError(enabled && !sound.current);
-    setSoundEnabled(enabled);
+    setAudioError(enabled && !await audio.current.enable());
   }
 
   async function beginRound(ranked: boolean) {
@@ -168,7 +167,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     feedback.clear();
     setScore(0);
     lastTick.current = 3;
-    if (sound.current) audio.current.feedback('countdown');
+    audio.current.feedback('countdown');
     setSeconds(3);
     setPhase('countdown');
   }
@@ -200,7 +199,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       if (!current) return;
       const next = current.phase(now);
       const remaining = current.seconds(now);
-      if (next === 'countdown' && remaining !== lastTick.current && sound.current) audio.current.feedback('countdown');
+      if (next === 'countdown' && remaining !== lastTick.current) audio.current.feedback('countdown');
       if (next==='active' && remaining!==lastTick.current) {
         if (remaining===Math.ceil((current.end-current.start)/1000)) audio.current.feedback('start');
         if (remaining<=5 && remaining>0) audio.current.feedback('final');
@@ -213,11 +212,11 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
         const local = !duelRef.current && !online.current;
         finishOnline(false);
         validation.current.finish(now, 'Round complete', current.score);
-        if (sound.current) audio.current.feedback('finish');
+        audio.current.feedback('finish');
         setScore(current.score);
         if (local && isNewRecord(current.score,bestRef.current)) {
           setBest(current.score);
-          if (feedback.emit('local-record','record') && sound.current) audio.current.feedback('record',.23);
+          if (feedback.emit('local-record','record')) audio.current.feedback('record',.23);
           try {
             if (current.score > Number(localStorage.getItem(key))) localStorage.setItem(key, String(current.score));
           } catch { /* Current-tab best is still available. */ }
@@ -305,7 +304,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
           current.award(frame.time, now);
           const id = 'rep-'+current.score;
           const confirm = () => { if (round.current===current) feedback.confirm(id,'rep'); };
-          if (feedback.emit(id,'rep',!!(duelRef.current || online.current)) && sound.current)
+          if (feedback.emit(id,'rep',!!(duelRef.current || online.current)))
             audio.current.feedback('rep');
           if (detector.completedCycle) duelRef.current?.claim(detector.completedCycle.start-current.start,
             detector.completedCycle.end-current.start,undefined,undefined,confirm);
@@ -399,13 +398,16 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     return () => window.removeEventListener('keydown', escape);
   }, [playing]);
 
-  return <>{!playing && chrome}<main className={playing ? 'game-screen' : 'wrap challenge'} tabIndex={-1}>
+  return <>{!playing && chrome}<main className={playing ? 'game-screen'+(duel?.rival ? ' rival-fitness' : '') : 'wrap challenge'} tabIndex={-1}>
     {!playing && !finished && <section className="challenge-intro">
       <div><a href="#fitness">← Fitness Arena</a><h1>{jacks ? 'Jumping Jacks' : 'Squat Challenge'}</h1><p>{jacks ? 'Raise both arms and widen your stance, then return to arms down and feet close. Controlled step-jacks can qualify. The game scores open–close movement, without detecting flight.' : 'Stand tall, lower into a squat, then return to standing. Complete as many qualifying reps as you comfortably can in 45 seconds.'}</p></div>
       {jacks ? <JackArt/> : <SquatArt/>}
     </section>}
     {connection && !finished && <p className="connection-note" role="status">{connection}</p>}
     {playing && duel && <DuelBoard game={duel}/>}
+    {duel?.rival && <RivalVideo room={duel.snapshot.room} round={duel.snapshot.round}
+      camera={()=>video.current?.srcObject instanceof MediaStream ? video.current.srcObject : null}
+      playing={playing} exit={()=>{duel.cancel();location.hash='#home';}}/>}
 
     {playing && <div className="game-hud">
       <div><span>{duel || online.current ? 'DETECTED REPS' : 'REPS'}</span><ScoreValue value={score}/></div>

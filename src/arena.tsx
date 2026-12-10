@@ -2,6 +2,7 @@ import {lazy, Suspense, useEffect, useRef, useState} from 'react';
 import {AudioSettings} from './audio-settings';
 import {ArcadeCover} from './arcade-art';
 
+const LIVE_RIVAL=import.meta.env.VITE_LIVE_RIVAL_VALIDATION === 'true';
 const PRIVATE_DUEL = import.meta.env.VITE_PRIVATE_DUEL_VALIDATION === 'true';
 const Duel = lazy(() => import('./duel').then(module => ({default: module.Duel})));
 const Fitness = lazy(() => import('./fitness'));
@@ -64,10 +65,11 @@ export function JackArt() {
   </svg>;
 }
 
-export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'jacks' | 'rapid-dodge' | 'duel' | 'settings';
+export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'jacks' | 'rapid-dodge' | 'duel' | 'settings' | 'rival';
 function currentPage(): Page {
   const hash = location.hash.slice(1).split('?')[0];
   if (PRIVATE_DUEL && hash === 'duel') return 'duel';
+  if (PRIVATE_DUEL && LIVE_RIVAL && hash==='rival') return 'rival';
   if (hash === 'settings') return 'settings';
   return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' || hash === 'jacks' || hash === 'rapid-dodge' ? hash : 'home';
 }
@@ -98,7 +100,7 @@ export function Shell() {
   const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
 
   const loader = <main className="wrap"><p className="notice-panel" role="status">Loading arena…</p></main>;
-  if (PRIVATE_DUEL && page === 'duel') return <Suspense fallback={loader}><Duel chrome={header}/></Suspense>;
+  if (PRIVATE_DUEL && (page==='duel' || page==='rival')) return <Suspense fallback={loader}><Duel key={page} chrome={header} rival={page==='rival'}/></Suspense>;
   if (page === 'obstacles' || page === 'rapid-dodge' || page === 'squats' || page === 'jacks') return <Suspense fallback={<>{header}{loader}</>}>
     {page === 'obstacles' || page === 'rapid-dodge' ? <Arcade key={page} chrome={header} rapid={page === 'rapid-dodge'}/> :
       <Fitness key={page} chrome={header} jacks={page === 'jacks'}/>}
@@ -163,6 +165,7 @@ function Catalogue({title, arcade = false}: {title: string; arcade?: boolean; fi
         <div className="controls mode-links" aria-label={game.title+' modes'}>
           <a className="button primary" href={'#'+game.route}>Solo</a>
           {PRIVATE_DUEL && <a className="button" href={'#duel?activity='+game.rule}>Private Duel</a>}
+          {PRIVATE_DUEL && LIVE_RIVAL && <a className="button" href={'#rival?activity='+game.rule}>Live Rival</a>}
           {PRIVATE_DUEL && game.route==='obstacles' && <a className="button" href="#duel?activity=obstacle-duel-v1">Tactical Duel</a>}
         </div>
       </div>
