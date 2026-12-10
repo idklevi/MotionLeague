@@ -1,0 +1,64 @@
+import {expect, it} from 'vitest';
+import {kneeAngle, SquatProbe, type Joint} from './squat';
+
+function setup() {
+  const probe = new SquatProbe();
+  let time = 0;
+  let id = 0;
+  function hold(ms: number, pose: 'top' | 'bottom' | 'partial' | 'lost' | 'lean', stale = false) {
+    const coords = {
+      top: [[200, 80], [200, 180], [200, 280], [200, 380]],
+      bottom: [[150, 160], [140, 290], [235, 290], [200, 380]],
+      partial: [[165, 120], [165, 220], [223, 285], [200, 380]],
+      lean: [[95, 130], [200, 180], [200, 280], [200, 380]],
+      lost: [],
+    }[pose];
+    for (let elapsed = 0; elapsed < ms; elapsed += 50) {
+      time += 50;
+      const joints: Joint[] = [];
+      coords.forEach(([x, y], i) => { joints[[11, 23, 25, 27][i]] = {x: x / 640, y: y / 480, visibility: .99}; });
+      probe.observe({id: ++id, time, joints, width: 640, height: 480}, time + (stale ? 151 : 0));
+    }
+  }
+  return {probe, hold};
+}
+
+it('rejects degenerate angles', () => {
+  expect(kneeAngle({x: 0, y: 0}, {x: 0, y: 0}, {x: 1, y: 1})).toBeNaN();
+});
+
+it('counts one full rep and no duplicates at the top', () => {
+  const {probe, hold} = setup();
+  hold(2700, 'top');
+  hold(1700, 'bottom');
+  expect(probe.count).toBe(0);
+  hold(1400, 'top');
+  expect(probe.count).toBe(1);
+});
+
+it.each(['partial', 'lean', 'top'] as const)('rejects %s', pose => {
+  const {probe, hold} = setup();
+  hold(2700, 'top');
+  hold(1700, pose);
+  hold(1000, 'top');
+  expect(probe.count).toBe(0);
+});
+
+it('rejects starting at the bottom', () => {
+  const {probe, hold} = setup();
+  hold(1700, 'bottom');
+  hold(2700, 'top');
+  expect(probe.count).toBe(0);
+});
+
+it.each(['lost', 'stale'] as const)('discards a pending rep on %s observations and rearms', invalid => {
+  const {probe, hold} = setup();
+  hold(2700, 'top');
+  hold(1700, 'bottom');
+  hold(250, invalid === 'lost' ? 'lost' : 'bottom', invalid === 'stale');
+  hold(1200, 'top');
+  expect(probe.count).toBe(0);
+  hold(1700, 'bottom');
+  hold(900, 'top');
+  expect(probe.count).toBe(1);
+});

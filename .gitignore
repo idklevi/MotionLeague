@@ -11,3 +11,5 @@ coverage/
 *.key
 /references/gaming-landing-page.jpg
 /MotionLeague_Complete_Research_Archive/
+/public/pose/wasm/
+/public/pose/lite-v1.task

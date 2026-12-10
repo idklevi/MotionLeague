@@ -20,3 +20,17 @@ Codex should create `.env.example` with public browser settings when Goal 4 begi
 
 ## What is shipped
 Only specification files and the supplied reference image. No dependency lockfile, app scaffold, SQL migration, model weights, or completed implementation is included. Codex creates those after the event starts. All physical tracking thresholds and schedules are provisional until validated.
+
+## Goal 1 local probe
+
+Use Node 22.12+ and run `npm ci`. The install copies the matching MediaPipe 0.10.17 WASM files into the local public folder. Fetch the versioned Lite model from Google's distribution:
+
+```sh
+curl -fL https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o public/pose/lite-v1.task
+echo '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a  public/pose/lite-v1.task' | shasum -a 256 -c
+npm test
+npm run build
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open http://127.0.0.1:5173/ in Chrome. With the Android test phone connected and USB debugging authorized, run `adb reverse tcp:5173 tcp:5173` and open the same URL on the phone. Remove the mapping after testing with `adb reverse --remove tcp:5173`.
