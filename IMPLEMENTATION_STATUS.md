@@ -1,13 +1,14 @@
 # Implementation status
 
-Current goal: none | Goal 3 delivered; physical acceptance deferred to Goal 7 | Goal 4 not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: none | Goal 4 delivered on local Supabase; physical acceptance deferred to Goal 7 | Goal 5 not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
 | 1 | PARTIAL — stopped by operator; remaining physical validation deferred to Goal 2 | Build and 8 synthetic tests passed; preliminary Mac Chrome GPU observation | a05db5d |
 | 2 | PARTIAL overall; automated acceptance PASS | Build, 18 automated tests and headless Chrome smoke passed; physical acceptance deferred to Goal 7 | Goal 2 automated acceptance commit |
 | 3 | PASS for implementation and automated UI acceptance | Build, 18 regression tests and headless Chrome responsive checks passed | Goal 3 design commit |
-| 4–7 | NOT STARTED | — | — |
+| 4 | PASS on isolated local Supabase | Auth, database/RLS, persistence, duplicate submission, cross-client Realtime and browser checks passed | Goal 4 competition commit |
+| 5–7 | NOT STARTED | — | — |
 | E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
 
 ## Goal 1 acceptance
@@ -80,3 +81,11 @@ Build and 15 automated tests passed, including frame ID deduplication, diagnosti
 - PASS: `npm run build`, `npm test` (18/18), `git diff --check`. Headless Chrome passed keyboard branch navigation and focus, routes and unavailable messages, camera opt-in/denial and reset, disabled start until readiness, reduced motion, 44px controls, no horizontal overflow and no uncaught runtime exceptions. Command: `MOTIONLEAGUE_SCREENSHOTS=<output-directory> node scripts/squat-browser-smoke.mjs`.
 - Captured 15 viewport screenshots for home, fitness and squat setup at 1440, 1280, 768, 390 and 320 CSS px, plus a 390px permission denial screenshot. Inspected the requested widths and adjusted mobile sticker clearance, headline, intro and empty preview spacing. Screenshots are in the chat visualization directory under `goal-3`.
 - NOT TESTED: live camera-driven gameplay layout, physical tracking and cleanup across actual devices, and audio audibility. These are deferred to the combined Goal 7 session. No public deployment or ranking. Productive wall clock remains operator tracked. Goal 4 has not started.
+
+### Goal 4 — Supabase competition
+
+- Enabled in local stack: anonymous Auth and reusable profiles, versioned solo rules, owner-scoped session and score RPCs, committed results/history, category personal bests, and Realtime refresh of the public ranking projection. Production squat category remains **disabled** in the migration; Fitness Arena plays locally and unranked. No hosted project, secrets in frontend, private matches or Arcade integration. Protocol checks do not verify physical movement.
+- Actual local setup: Docker Desktop, Supabase CLI 3.6.0 and PostgreSQL 17. The first CLI config and first migration had startup errors, corrected before applying successfully. Browser SDK uses a public key only. Local connected preview ran on port 5174; original no-backend preview on 5173.
+- PASS: `node scripts/test-competition.mjs` with loopback CLI public key. Two independent anonymous clients, browser-style auth storage reuse, public empty/disabled category, invalid profile and unauthenticated mutation denial, ownership isolation, direct-write denial, start replay and active-session limit, invalid kind/timing/rep bounds, duplicate/conflicting claims, early and cross-user finish rejection, concurrent idempotent finalization, Realtime delivery to the second client, result fetch after reload, equal-score ties, non-improving result, cancellation and low-coverage unranked outcome. Fixture accounts and category were removed. No production scores inserted.
+- PASS: `npm run build`, `npm test` (18/18), headless Chrome on both configured and unconfigured previews, responsive UI captures in the chat visualization directory under `goal-4`, `git diff --check`.
+- NOT TESTED: hosted Supabase deployment, live physical/ranked exercise, and Realtime between physical devices. The Realtime integration used two actual authenticated SDK clients against localhost. Goal 7 retains physical validation. Goal 5 has not started. Local hosted release configuration is deferred to deployment.

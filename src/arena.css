@@ -168,3 +168,21 @@ button:disabled { opacity: .65; cursor: default; }
 @media (max-width: 360px) {
   .poster-bolt { top: 9%; }
 }
+.board { margin-top: 24px; }
+.board-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.board-header h1 { font-size: clamp(2.4rem, 7vw, 5.5rem); margin-block: 10px; }
+.trophy { width: clamp(64px, 12vw, 124px); flex: none; filter: drop-shadow(4px 4px 0 var(--ink)); }
+.board-paper { color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; padding: 16px; margin-top: 16px; display: grid; gap: 12px; }
+.board-paper > .button { justify-self: start; }
+.board-paper input, .board-paper select { min-height: 44px; font: inherit; color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 8px; padding: 6px 9px; max-width: 100%; }
+.profile-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.profile-form label { display: grid; gap: 4px; }
+.board-rows { min-width: 0; display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.board-rows li { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; border: 2px solid var(--ink); background: var(--white); border-radius: 8px; padding: 6px 9px; overflow-wrap: anywhere; }
+.board-rows strong, .podium strong { font: 900 1.5rem/1 ui-monospace, monospace; }
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.podium > div { display: grid; align-content: center; gap: 4px; min-height: 76px; background: var(--cyan); border: 2px solid var(--ink); box-shadow: 3px 3px var(--ink); padding: 8px; text-align: center; overflow-wrap: anywhere; }
+.podium > div:nth-child(2) { min-height: 100px; background: var(--yellow); }
+.podium > div:last-child { background: var(--lime); }
+.connection-note { background: var(--warning); padding: 8px 12px; color: var(--ink); border-radius: 8px; }
+.board-header h1 { color: var(--yellow); text-shadow: 3px 3px var(--ink); }

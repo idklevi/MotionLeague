@@ -34,3 +34,21 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 Open http://127.0.0.1:5173/ in Chrome. With the Android test phone connected and USB debugging authorized, run `adb reverse tcp:5173 tcp:5173` and open the same URL on the phone. Remove the mapping after testing with `adb reverse --remove tcp:5173`.
+
+## Local competition backend
+
+Run Docker Desktop, then start an isolated local Supabase stack from this workspace:
+
+```sh
+npx supabase@3.6.0 start --exclude storage-api,imgproxy,postgres-meta,studio,mailpit,edge-runtime,logflare,vector,supavisor
+```
+
+Copy `.env.example` to `.env.local` and set the local API URL and **publishable** key printed by the CLI, then restart Vite. Only use a publishable or legacy `anon` key. The migration keeps the squat category disabled until physical acceptance. The profile form creates a persistent anonymous identity on demand. Ranked results come from timing and event validation on the server, which cannot verify physical movement.
+
+Run the integration suite against the isolated localhost stack using its public key:
+
+```sh
+MOTIONLEAGUE_TEST_PUBLISHABLE_KEY='<local public key>' node scripts/test-competition.mjs
+```
+
+The suite creates a uniquely named local fixture category and two temporary users, exercises real Auth, PostgREST, PostgreSQL RLS and cross-client Realtime, and removes users and category on exit. It never enables the production squat category. Local-only practice works with no Supabase URL or when online session creation fails. Private multiplayer match history is deferred with rooms and matches.

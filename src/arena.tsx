@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
+import {Rankings} from './rankings';
 
 type ArtKind = 'controller' | 'bolt' | 'watch' | 'weight';
 function Sticker({kind, className = ''}: {kind: ArtKind; className?: string}) {
@@ -106,9 +107,10 @@ export function Shell({challenge}: {challenge: (chrome: ReactNode) => ReactNode}
       </section>
       <Catalogue title="Fitness challenges"/>
     </>}
-    {(page === 'arcade' || page === 'rankings') && <section className="notice-panel">
-      <h1>{page === 'arcade' ? 'Motion Arcade' : 'Rankings'}</h1>
-      <p>{page === 'arcade' ? 'Arcade gameplay is coming later. Fitness Arena is open for solo practice.' : 'Online rankings are unavailable. Squat sessions are unranked.'}</p>
+    {page === 'rankings' && <Rankings/>}
+    {page === 'arcade' && <section className="notice-panel">
+      <h1>Motion Arcade</h1>
+      <p>Arcade gameplay is coming later. Fitness Arena is open for solo practice.</p>
       <a className="button primary" href="#fitness">Go to Fitness Arena</a>
     </section>}
   </main>{footer}</>;

@@ -95,8 +95,12 @@ try {
   await until("document.querySelector('h1')?.textContent === 'Motion Arcade'");
   assert.equal(await evaluate("document.querySelector('video') === null"), true);
   await evaluate("document.querySelector('nav a[href=\"#rankings\"]').click()");
-  await until("document.querySelector('h1')?.textContent === 'Rankings'");
-  assert.equal(await evaluate("document.querySelector('main').textContent.includes('Online rankings are unavailable')"), true);
+  await until("document.querySelector('h1')?.textContent === 'Hall of Fame'");
+  await until("document.querySelector('main').textContent.includes(" +
+    JSON.stringify(process.env.MOTIONLEAGUE_CONNECTED ? 'Ranked categories are not enabled yet' : 'Online rankings are unavailable') + ")");
+  if (process.env.MOTIONLEAGUE_CONNECTED) {
+    assert.equal(await evaluate("document.querySelector('.profile-form input') !== null"), true);
+  }
   await call('Page.navigate', {url: origin + '/pose-diagnostic.html'});
   await until("document.querySelector('h1')?.textContent === 'Raw pose diagnostic'");
   assert.equal(await evaluate("document.querySelector('video').srcObject === null"), true);
@@ -104,7 +108,7 @@ try {
     await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
     for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 760]]) {
       await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
-      for (const [route, selector] of [['home', '.poster'], ['fitness', '.branch-hero'], ['squats', '.challenge-intro']]) {
+      for (const [route, selector] of [['home', '.poster'], ['fitness', '.branch-hero'], ['squats', '.challenge-intro'], ['rankings', '.board']]) {
         await call('Page.navigate', {url: origin + '/#' + route});
         await until("document.querySelector(" + JSON.stringify(selector) + ") !== null");
         assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, route + ' at ' + width);

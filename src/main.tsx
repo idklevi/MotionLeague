@@ -2,9 +2,11 @@ import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Camera} from './camera';
 import {SquatProbe} from './squat';
-import {SquatRound} from './round';
+import {COUNTDOWN_MS, ROUND_MS, SquatRound} from './round';
+import {competition, fetchCategories, OnlineSolo, readPlayer, SQUAT_CATEGORY, type Category, type OnlineResult} from './competition';
 import {SkeletonPreview} from './skeleton';
 import {Shell, SquatArt} from './arena';
+import {Trophy} from './rankings';
 import {ArenaAudio} from './arena-audio';
 import './style.css';
 import './arena.css';
@@ -34,6 +36,16 @@ function Challenge({chrome}: {chrome: ReactNode}) {
   const [seconds, setSeconds] = useState(45);
   const [ready, setReady] = useState(false);
   const [score, setScore] = useState(0);
+  const [enabledCategory, setEnabledCategory] = useState<Category | null>(null);
+  const [profileReady, setProfileReady] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [connection, setConnection] = useState('');
+  const [receipt, setReceipt] = useState<OnlineResult | null>(null);
+  const [sending, setSending] = useState(false);
+  const [receiptError, setReceiptError] = useState(false);
+  const online = useRef<OnlineSolo | null>(null);
+  const pending = useRef<{solo: OnlineSolo; cancelled: boolean; complete: boolean} | null>(null);
+  const startGeneration = useRef(0);
   const lastFrame = useRef(-Infinity);
 
   function clearPreview() {
@@ -42,7 +54,31 @@ function Challenge({chrome}: {chrome: ReactNode}) {
     setTracking(false);
   }
 
+  async function submitResult(run: NonNullable<typeof pending.current>) {
+    setSending(true);
+    setReceiptError(false);
+    try {
+      const result = await run.solo.finish(run.cancelled, run.complete);
+      if (pending.current === run) setReceipt(result);
+    } catch {
+      if (pending.current === run) setReceiptError(true);
+    } finally {
+      if (pending.current === run) setSending(false);
+    }
+  }
+
+  function finishOnline(cancelled: boolean) {
+    if (!online.current) return;
+    const run = {solo: online.current, cancelled, complete: probe.current.valid};
+    online.current = null;
+    pending.current = run;
+    void submitResult(run);
+  }
+
   function stop() {
+    startGeneration.current++;
+    setStarting(false);
+    finishOnline(true);
     clearPreview();
     if (round.current) {
       setScore(round.current.score);
@@ -67,16 +103,48 @@ function Challenge({chrome}: {chrome: ReactNode}) {
     setSoundEnabled(sound.current);
   }
 
-  function beginRound() {
+  async function beginRound() {
     const now = performance.now();
-    if (round.current || !probe.current.ready || now - lastFrame.current > 150) return;
-    round.current = new SquatRound(now);
+    if (starting || round.current || !probe.current.ready || now - lastFrame.current > 150) return;
+    const generation = ++startGeneration.current;
+    let start = now;
+    if (enabledCategory && profileReady) {
+      setStarting(true);
+      setConnection('');
+      try {
+        const session = await OnlineSolo.open(enabledCategory, ROUND_MS);
+        if (generation !== startGeneration.current || !probe.current.ready || performance.now() - lastFrame.current > 150) {
+          void session.finish(true, false).catch(() => {});
+          return;
+        }
+        online.current = session;
+        start = session.start - COUNTDOWN_MS;
+      } catch {
+        if (generation !== startGeneration.current || !probe.current.ready || performance.now() - lastFrame.current > 150) return;
+        start = performance.now();
+        setConnection('Online service unavailable. This round is unranked.');
+      } finally {
+        if (generation === startGeneration.current) setStarting(false);
+      }
+    }
+    round.current = new SquatRound(start);
     setScore(0);
     lastTick.current = 3;
     if (sound.current) audio.current.play(440);
     setSeconds(3);
     setPhase('countdown');
   }
+
+  useEffect(() => {
+    if (!competition) return;
+    let alive = true;
+    Promise.all([fetchCategories(), readPlayer()]).then(([categories, profile]) => {
+      if (!alive) return;
+      setEnabledCategory(categories.find(category => category.id === SQUAT_CATEGORY && category.version === 1 && category.kind === 'rep') ?? null);
+      setProfileReady(!!profile);
+    }).catch(() => { if (alive) setConnection('Online service unavailable. Local play is unranked.'); });
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     const clock = window.setInterval(() => {
@@ -97,6 +165,7 @@ function Challenge({chrome}: {chrome: ReactNode}) {
       setSeconds(remaining);
       setPhase(next);
       if (next === 'finished') {
+        finishOnline(false);
         if (sound.current) audio.current.play(330);
         setScore(current.score);
         round.current = null;
@@ -110,13 +179,24 @@ function Challenge({chrome}: {chrome: ReactNode}) {
       }
     }, 50);
     const hide = () => { if (document.hidden) stop(); };
+    const offline = () => {
+      if (!online.current) return;
+      online.current.connectionLost();
+      setConnection('Connection lost. Keep playing locally.');
+    };
+    window.addEventListener('offline', offline);
     document.addEventListener('visibilitychange', hide);
     window.addEventListener('orientationchange', stop);
     window.addEventListener('pagehide', stop);
     return () => {
+      startGeneration.current++;
+      const session = online.current;
+      online.current = null;
+      if (session) void session.finish(true, false).catch(() => {});
       audio.current.close();
       window.clearInterval(clock);
       camera.current?.stop();
+      window.removeEventListener('offline', offline);
       document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('orientationchange', stop);
       window.removeEventListener('pagehide', stop);
@@ -129,6 +209,10 @@ function Challenge({chrome}: {chrome: ReactNode}) {
     skeleton.current ??= new SkeletonPreview(overlay.current);
     camera.current ??= new Camera(element);
     stop();
+    pending.current = null;
+    setReceipt(null);
+    setReceiptError(false);
+    setSending(false);
     setPhase('practice');
     probe.current = new SquatProbe();
     lastFrame.current = -Infinity;
@@ -161,11 +245,13 @@ function Challenge({chrome}: {chrome: ReactNode}) {
       if (detector.observe(frame, now)) {
         if (current && activeFrame) {
           current.award(frame.time, now);
+          if (detector.completedCycle && current.phase(now) === 'active') online.current?.claim(detector.completedCycle);
           setScore(current.score);
           if (sound.current) audio.current.play(660);
         } else if (!current) setCount(n => n + 1);
         setCue(detector.cue);
       }
+      online.current?.observe(frame.time, detector.valid);
       setReady(detector.ready);
       setTracking(detector.valid);
       samples.push({time: frame.time, valid: detector.valid, pose: frame.joints.length > 0, age: now - frame.time, inference});
@@ -218,6 +304,7 @@ function Challenge({chrome}: {chrome: ReactNode}) {
       <div><a href="#fitness">← Fitness Arena</a><h1>Squat Challenge</h1><p>Stand tall, lower into a squat, then return to standing. Complete as many qualifying reps as you comfortably can in 45 seconds.</p></div>
       <SquatArt/>
     </section>}
+    {connection && !finished && <p className="connection-note" role="status">{connection}</p>}
     {playing && <div className="game-hud">
       <div><span>REPS</span><strong key={score}>{score}</strong></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
@@ -257,17 +344,25 @@ function Challenge({chrome}: {chrome: ReactNode}) {
     </div>
     {!playing && !finished && <section className="practice-panel">
       <div><h2>Unranked practice · {count} {count === 1 ? 'rep' : 'reps'}</h2>
-        <p role="status">{ready ? 'Ready to start' : cue || 'Enable the camera to begin setup.'}</p></div>
-      <button className="primary" disabled={!ready} onClick={beginRound}>Start 45-second challenge</button>
+        <p role="status">{ready ? 'Ready to start' : cue || 'Enable the camera to begin setup.'}</p>
+        {enabledCategory && !profileReady && <a href="#rankings">Set a display name for online scores</a>}</div>
+      <button className="primary" disabled={!ready || starting} onClick={() => void beginRound()}>{starting ? 'Connecting…' : 'Start 45-second challenge'}</button>
     </section>}
     {playing && <div className="game-controls">
       <p role="status" className={cue === 'Rep counted' ? 'rep-cue' : ''}>{phase === 'countdown' ? 'Stand tall' : cue === 'Rep counted' ? 'Rep counted +1' : cue}</p>
       <button onClick={stop}>Stop camera</button>
     </div>}
     {finished && <section className="results-frame" aria-label="Results">
-      <div className="score-ticket"><span className="chip">{phase === 'finished' ? 'Unranked' : 'Cancelled'}</span>
+      <div className="score-ticket"><span className="chip">{receipt?.state === 'confirmed' ? 'Confirmed' :
+          sending || receiptError ? 'Pending' : phase === 'finished' ? 'Unranked' : 'Cancelled'}</span>
+        {receipt?.state === 'confirmed' && <Trophy/>}
         <h1>{phase === 'finished' ? 'Round complete' : 'Round stopped'}</h1>
-        <p className="result-count">{score}</p><p>{score === 1 ? 'rep' : 'reps'} · Bodyweight squats · 45 sec challenge</p>
+        <p className="result-count">{receipt?.state === 'confirmed' ? receipt.score : score}</p>
+        <p>Bodyweight squats · 45 sec challenge</p>
+        {sending && <p role="status">Confirming score…</p>}
+        {receiptError && <p role="status">Score confirmation is unavailable. Your local count is shown.</p>}
+        {receiptError && <button onClick={() => { if (pending.current) void submitResult(pending.current); }}>Retry confirmation</button>}
+        {receipt?.state === 'confirmed' && <a href="#rankings">View rankings</a>}
         <div className="controls"><button className="primary" onClick={start}>Play again</button><a className="button" href="#fitness">Change activity</a></div>
       </div>
     </section>}

@@ -13,3 +13,5 @@ coverage/
 /MotionLeague_Complete_Research_Archive/
 /public/pose/wasm/
 /public/pose/lite-v1.task
+/supabase/.temp/
+/supabase/.branches/

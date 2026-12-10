@@ -13,6 +13,7 @@ export function kneeAngle(a: Point, b: Point, c: Point) {
 
 export class SquatProbe {
   count = 0;
+  completedCycle?: {start: number; end: number};
   cue = 'Stand tall and hold for calibration';
   valid = false;
   angle = NaN;
@@ -176,6 +177,7 @@ export class SquatProbe {
     }
     if (this.bottom && angle > 115) this.ascending = true;
     if (this.ascending && held(top, 200)) {
+      const startedAt = this.start.t;
       this.start = this.dwell = undefined;
       this.bottom = this.ascending = false;
       this.standingAngle = angle;
@@ -183,6 +185,7 @@ export class SquatProbe {
         this.cue = 'Cycle too short';
         return false;
       }
+      this.completedCycle = {start: startedAt, end: frame.time};
       this.count++;
       this.cue = 'Rep counted';
       return true;
