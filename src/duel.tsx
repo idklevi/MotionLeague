@@ -15,7 +15,10 @@ function invite() {
 export function Duel({chrome}: {chrome: ReactNode}) {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [name, setName] = useState('');
-  const [rules, setRules] = useState<DuelRules>('fitness-squat-standard-45s-solo-v1');
+  const [rules, setRules] = useState<DuelRules>(() => {
+    const selection = new URLSearchParams(location.hash.split('?')[1]).get('activity');
+    return selection && Object.hasOwn(DUEL_ACTIVITIES,selection) ? selection as DuelRules : 'fitness-squat-standard-45s-solo-v1';
+  });
   const [code, setCode] = useState('');
   const [snapshot, setSnapshot] = useState<DuelSnapshot | null>(null);
   const [link, setLink] = useState('');
