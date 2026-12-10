@@ -1,5 +1,7 @@
 # MotionLeague deployment
 
+Current release: [MotionLeague](https://motionleague.motionleague.workers.dev/). Cloudflare version `936da193-3ba7-4455-bba6-11ed1531ac12`. Hosted Supabase project `htmrjajuuucilfnhshkb` is in Mumbai. Both production ranking categories remain disabled.
+
 ## Prerequisites
 
 Use an authorized Cloudflare account and a Supabase Free organization with capacity for the project. Select South Asia (Mumbai, `ap-south-1`) if available. A hosted test project used for fixture writes must be isolated from the public app. Keep both game rules disabled until the Goal 7 physical gate is recorded.
@@ -38,6 +40,8 @@ Offline preview builds use `npm run build:release -- --offline-preview` and writ
 ## Verification and rollback
 
 - Verify the public HTTPS response and direct navigation fallback, then check the model URL returns binary data and both runtime binaries return `application/wasm`. Verify the model SHA-256 and compare the served CSS/JS hashes to the build. The HTML revalidates; content-hashed assets and pinned model/runtime assets are immutable. Offline reload remains unverified without a dedicated cache test.
-- Verify browser navigation, anonymous profile persistence, permissions and responsive layouts. Run the headless audit with `MOTIONLEAGUE_URL=<verified-origin> MOTIONLEAGUE_RELEASE=1 MOTIONLEAGUE_CONNECTED=1 node scripts/squat-browser-smoke.mjs`. Set `MOTIONLEAGUE_MODEL_BOOT=1` to check CPU initialization with no camera tracks. This does not verify physical capture or movement.
+- Verify browser navigation, anonymous profile persistence, permissions and responsive layouts. Run the headless audit with `MOTIONLEAGUE_URL=<verified-origin> MOTIONLEAGUE_SUPABASE_ORIGIN=<hosted-project-origin> MOTIONLEAGUE_RELEASE=1 MOTIONLEAGUE_CONNECTED=1 node scripts/squat-browser-smoke.mjs`. Set `MOTIONLEAGUE_MODEL_BOOT=1` to check CPU initialization with no camera tracks. This does not verify physical capture or movement.
 - The generated CSP permits connections only to the app and the exact hosted Supabase HTTPS/WSS origin. Camera is same-origin; microphone and geolocation are disabled. Inspect production requests while a real camera is running during Goal 7 before claiming a live network privacy pass. Score requests should carry timing/event receipts and summary values only.
 - Record the Cloudflare deployment version and Git checkpoint. For an app regression, use `npx wrangler@4.173.0 deployments list` then roll back to the last verified Worker version with `npx wrangler@4.173.0 rollback <version-id>`. Re-run browser and asset checks. Static rollback does not change PostgreSQL. Disable affected rules if needed and use a forward corrective migration for the database; preserve confirmed results.
+
+The hosted preflight script, `node scripts/test-hosted-supabase.mjs`, requires an authorized CLI and the ignored deployment public settings. It rolls back its scoring test and removes temporary Auth identities and its separately protected Realtime probe table. Run it with authorization to write those isolated fixtures.

@@ -214,10 +214,13 @@ try {
     assert.equal(await evaluate("window.arcadeFixture.stops"), 2);
     console.log('Synthetic arcade browser PASS: countdown, step cue, +100, stop, replay reset and Escape cleanup.');
   }
-  if (release && !process.env.MOTIONLEAGUE_CONNECTED) {
-    assert.ok(requests.length > 0 && requests.every(request =>
-      request.origin === new URL(origin).origin && request.method === 'GET' && !request.body));
-    console.log('Release request audit PASS: same-origin GETs only in the exercised offline flow.');
+  if (release) {
+    const remote = process.env.MOTIONLEAGUE_SUPABASE_ORIGIN;
+    assert.ok(requests.length > 0 && requests.every(request => !request.body &&
+      (request.origin === new URL(origin).origin && request.method === 'GET' ||
+        remote && request.origin === remote && request.path.startsWith('/rest/v1/') &&
+        ['GET', 'OPTIONS'].includes(request.method))));
+    console.log('Release request audit PASS: expected asset and read-only API requests, no request bodies in the exercised flow.');
   }
   assert.deepEqual(errors, []);
   console.log('Headless Chrome PASS: challenge and diagnostic load, opt-in camera, denial and stop, start gate, no uncaught exceptions.');

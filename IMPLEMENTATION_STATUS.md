@@ -1,6 +1,6 @@
 # Implementation status
 
-Current goal: 6 | Hosted deployment awaits provider authorization | Physical acceptance deferred to Goal 7 | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: none | Goal 6 public HTTPS and hosted infrastructure verified | Physical acceptance deferred to Goal 7 | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
@@ -9,7 +9,7 @@ Current goal: 6 | Hosted deployment awaits provider authorization | Physical acc
 | 3 | PASS for implementation and automated UI acceptance | Build, 18 regression tests and headless Chrome responsive checks passed | Goal 3 design commit |
 | 4 | PASS on isolated local Supabase | Auth, database/RLS, persistence, duplicate submission, cross-client Realtime and browser checks passed | Goal 4 competition commit |
 | 5 | PASS automated; physical acceptance NOT TESTED | Build, 37 tests, headless Chrome and localhost Supabase slot integration passed | Goal 5 arcade implementation commit |
-| 6 | PARTIAL — hosted deployment blocked on account authorization | Licensed release artifact and local Wrangler HTTPS verification passed; no public URL | Goal 6 deployment preparation commit |
+| 6 | PASS — public HTTPS and hosted integration | Worker HTTPS, production browser smoke, hosted Auth/RLS/scoring/Realtime and fixture cleanup passed | Goal 6 hosted deployment evidence commit |
 | 7 | NOT STARTED | — | — |
 | E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
 
@@ -108,3 +108,12 @@ Build and 15 automated tests passed, including frame ID deduplication, diagnosti
 - PASS local offline release: `npm run build:release -- --offline-preview`, `npm test` (37/37), `git diff --check`. Explicit release allowlist excludes the private JPEG, archive, diagnostics page, synthetic controls, source maps and local credentials. Build rejects non-hosted backend settings and non-public keys in production. WASM is version-pinned and all standard release files are below 25 MiB. The bundle produced a Vite chunk size warning; build succeeded.
 - PASS local Wrangler HTTPS at `https://127.0.0.1:8787` using a local dev certificate: app and direct SPA path served, expected CSP and camera-only permission policy, model binary and WASM MIME types and immutable cache headers. Chrome checked navigation and responsive views, denied-camera fallback, and CPU initialization under the actual CSP using a test-only empty MediaStream (zero tracks). Observed only same-origin GETs in that offline flow. This does not validate physical capture, hosted requests or data transmission during real camera use.
 - NOT TESTED: actual public HTTPS and production mobile camera, hosted migrations and anonymous Auth/persistence/RLS/Realtime, remote quotas, and live camera network audit. Both ranking rules remain disabled. Physical work remains in Goal 7. See docs/DEPLOYMENT.md for the authenticated release and rollback steps. Next action: authorize Supabase CLI and Wrangler in the intended free accounts. Goal 7 has not started.
+
+### Goal 6 — authenticated hosted release
+
+- Public URL: https://motionleague.motionleague.workers.dev. Wrangler 4.173.0 dry-run and deploy passed after provider login. Worker version `936da193-3ba7-4455-bba6-11ed1531ac12` serves 100% of traffic. The first TLS handshake failed during workers.dev provisioning; subsequent requests returned HTTP/2 200 and Chrome verified the public app without bypassing certificate checks. No paid add-ons or upgrades were requested.
+- Hosted Supabase project `htmrjajuuucilfnhshkb`, healthy in Mumbai (`ap-south-1)), new default Free organization. Applied migrations `202612100001` and `202612100002`. Verified the anonymous Auth flag and set the public Worker as Auth site URL. The leaderboard projection is in `supabase_realtime`. Only the project HTTPS URL and public key enter the bundle.
+- PASS: `npm run build:release`, production asset allowlist and 37/37 regression tests. Remote HTML matched the release, direct SPA navigation returned 200, model SHA-256 matched Google, both WASM responses had `application/wasm`, model had `application/octet-stream`, and versioned assets had immutable caching. Camera-only permission policy and exact Supabase HTTPS/WSS CSP served remotely.
+- PASS: production Chrome smoke for both arenas, rankings, permission refusal, responsive views and CPU model/WASM boot under the production CSP with zero camera tracks. The request audit saw only asset and read-only API requests to the expected origins, with no request bodies. This does not measure network behavior during live camera use. Screenshots are under `goal-6-public` in the chat visualization directory.
+- PASS: `node scripts/test-hosted-supabase.mjs` verified anonymous sign-in, reload persistence, owner-only profiles, direct write and unauthorized RPC denial, rollback-only scoring and retry deduplication, and two authenticated Realtime clients receiving one isolated RLS-protected change. First Realtime attempt timed out; retry with explicit authenticated JWTs and subscription settling passed, and the integrated test also passed. Final read-only check found zero test users, result rows, leaderboard rows and probe tables. No fixture scores were committed. Both production ranking categories remain disabled.
+- NOT TESTED until Goal 7: live camera capture on physical devices, movement acceptance, actual pose performance and live-camera network audit. Goal 7 has not started.
