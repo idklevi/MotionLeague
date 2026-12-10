@@ -119,6 +119,20 @@ try {
     await send('Page.addScriptToEvaluateOnNewDocument', {source: `
       window.duelMarks = {};
       window.feedbackEvents = [];
+      if (${tactical}) {
+        window.runnerArt = {positions:new Set(), crouched:false, incomingCrate:false};
+        const drawImage=CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+          if(this.canvas.parentElement?.classList.contains('arcade-stage') && image instanceof HTMLImageElement){
+            const [sx,sy,,,x,,width]=args;
+            if(sy===160) window.runnerArt.positions.add(Math.round(100*(x+width/2)/this.canvas.width));
+            if(sy===320) window.runnerArt.crouched=true;
+            if(sx===188 && sy===509) window.runnerArt.incomingCrate=true;
+          }
+          return drawImage.call(this,image,...args);
+        };
+      }
+
       const seenFeedback = new WeakSet();
       const originalFetch = window.fetch;
       window.fetch = function(input, init) {
@@ -259,7 +273,8 @@ try {
       await page.available('Enable camera');
       await page.click('Enable camera');
       if (tactical) await page.evaluate("window.arcadeFixture.mode='tactical';window.arcadeFixture.sender="+(page===host)+
-        ";window.arcadeFixture.skipCounter="+counterMiss);
+        ";window.arcadeFixture.skipCounter="+counterMiss+
+        ";const quality=document.querySelector('.arcade-quality select');quality.value='high';quality.dispatchEvent(new Event('change',{bubbles:true}))");
       if (!arcade) await page.evaluate("window.arcadeFixture.mode="+JSON.stringify(activity));
       await page.available('Confirm ready');
       await page.click('Confirm ready');
@@ -302,6 +317,10 @@ try {
       await host.until("window.arcadeFixture.attacks?.some(a=>a.state==="+JSON.stringify(state)+")",300);
       await Promise.all([host,guest].map((page,i)=>page.until("document.querySelector('.duel-result h2')?.textContent==="+
         JSON.stringify((i===1)!==counterMiss ? 'Victory!' : 'Defeat'),520)));
+      for (const page of [host,guest]) assert.equal(await page.evaluate(
+        'window.runnerArt.positions.size >= 5 && window.runnerArt.crouched'),true);
+      assert.equal(await guest.evaluate('window.runnerArt.incomingCrate'),true);
+      console.log('Synthetic tactical renderer PASS: lateral animation, crouch frames, and incoming crate artwork.');
       const scoresByPlayer = counterMiss ? ['1750,1600','1600,1750'] : ['1700,1750','1750,1700'];
       for (const [page,scores] of [[host,scoresByPlayer[0]],[guest,scoresByPlayer[1]]]) {
         assert.equal(await page.evaluate("[...document.querySelectorAll('.duel-result .duel-board strong')].map(e=>e.textContent).join(',')"),scores);
