@@ -40,9 +40,12 @@ trailer convention. Keep the private source history out of the public repository
 
 Check the GitHub Actions run, the preview build metadata and the reported Worker
 version after the push. A preview job needs the validation environment's
-`CLOUDFLARE_API_TOKEN` with Workers Scripts deployment permission and the
-existing account ID and Supabase publishable key. Store the token as a secret
-scoped to the validation environment.
+`CLOUDFLARE_API_TOKEN`, existing account ID and Supabase publishable key.
+Use a Cloudflare account-owned token with Editor access scoped to the single
+existing Worker `motionleague-duel-validation`. In the Cloudflare dashboard,
+choose **Specified Workers** to select this scope. Save the token only in the
+GitHub `validation` environment. The production workflow uses a separate
+environment and approval. See [Cloudflare Workers permissions](https://developers.cloudflare.com/workers/authorization/).
 
 ## Latest authorized production release
 
