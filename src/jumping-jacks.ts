@@ -35,11 +35,31 @@ export class JackProbe {
   private started = 0;
   private endpoint?: {time: number; count: number};
   private neutral = false;
+  private current?: Measurements;
+  private knees?: number[];
+  private confidence: (number|null)[] = [];
+
+  diagnostics() {
+    const now=this.current, base=this.baseline;
+    return {
+      calibration:base ? 'complete' : 'collecting',
+      classification:this.state,
+      readiness:this.ready ? 'ready' : this.cue,
+      kneeAngles:this.knees,
+      normalized:now && base ? {ankleSeparation:now.separation/base.width, hipX:(now.center-base.center)/base.width,
+        wristHeights:now.wrists.map(y=>y/base.torso)} : null,
+      requiredJointConfidence:this.confidence,
+      thresholds:{visibility:base ? .65 : .70, closedAnkles:1.1,openAnkles:1.6,
+        minimumIncrease:.5,coordinationMs:400,ageMs:FRESH_MS},
+    };
+  }
 
   get ready() { return this.valid && this.state === 'closed' && this.neutral; }
 
   lose(message = 'Tracking lost. Return to arms down and feet close.') {
     this.valid = false;
+    this.current = undefined;
+    this.knees = undefined;
     this.neutral = false;
     this.filtered = undefined;
     this.samples = [];
@@ -70,6 +90,7 @@ export class JackProbe {
     if (dt > FRESH_MS) this.lose();
     const raw = joints.map(index => frame.joints[index]);
     const confidence = this.baseline ? .65 : .70;
+    this.confidence = raw.map(joint=>Number.isFinite(joint?.visibility) ? joint.visibility : null);
     if (frame.time > now || now - frame.time > FRESH_MS || !(frame.width > 0 && frame.height > 0) ||
       raw.some(p => !p || !(p.visibility >= confidence && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1))) {
       this.lose('Show both shoulders, wrists, hips, knees and feet.');
@@ -77,26 +98,29 @@ export class JackProbe {
     }
     const points = raw.map(p => ({x: p.x * frame.width, y: p.y * frame.height}));
     const instant = measure(points);
+    this.current = instant;
+    this.knees = [kneeAngle(points[4],points[6],points[8]),kneeAngle(points[5],points[7],points[9])];
     if (!(instant.torso > 1 && instant.width >= instant.torso * .35)) {
       this.lose('Face the camera and stay fully in view.');
       return false;
     }
     if (!this.baseline) {
-      const upright = kneeAngle(points[4], points[6], points[8]) >= 155 &&
-        kneeAngle(points[5], points[7], points[9]) >= 155;
+      const upright = this.knees.every(angle=>angle>=155);
       if (!upright || instant.separation > instant.width * 1.1 || instant.wrists.some(y => y < instant.torso * .15)) {
         this.samples = [];
-        this.cue = 'Stand still with arms down and feet close.';
+        this.cue = !upright ? 'Stand comfortably upright.' : instant.separation > instant.width * 1.1 ?
+          'Bring your feet slightly closer together.' : 'Lower both arms beside you.';
         return false;
       }
       const first = this.samples[0];
       if (!first || Math.abs(instant.width / first.width - 1) > .12 ||
-          Math.abs(instant.center - first.center) > .12 * first.width ||
+          Math.abs(instant.center - first.center) > .15 * first.width ||
           Math.abs(instant.torso / first.torso - 1) > .12) {
         this.samples = [];
         this.calibrationStart = frame.time;
       }
       this.samples.push(instant);
+      this.cue = 'Calibrating. Keep both feet planted briefly.';
       if (this.samples.length < 20 || frame.time - this.calibrationStart < 2000) return false;
       const median = (key: 'width' | 'torso') => this.samples.map(p => p[key]).sort((a,b) => a-b)[Math.floor(this.samples.length/2)];
       this.baseline = {...instant, width: median('width'), torso: median('torso')};

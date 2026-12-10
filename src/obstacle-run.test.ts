@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {ArcadeTracking, COURSE, OBSTACLE_PROFILE, RAPID_PROFILE, ObstacleRun, entryLane} from './obstacle-run';
+import {ArcadePractice, ArcadeTracking, COURSE, OBSTACLE_PROFILE, RAPID_PROFILE, ObstacleRun, entryLane} from './obstacle-run';
 import type {Joint} from './squat';
 
 const leg = 180;
@@ -137,4 +137,65 @@ it('runs the distinct 30-second Rapid Dodge course with nine awards and a 900-po
   run.tick(run.end+1000);
   expect(run.results.map(result => result.success)).toEqual(Array(9).fill(true));
   expect(run.score).toBe(900);
+});
+
+it('reproduces valid poses with a closed readiness gate and identifies its cause', () => {
+  const {tracker} = setup();
+  for (let i=0;i<20;i++) expect(tracker.observe(fixture(2400+i*50,100+i,40),2400+i*50)).not.toBeNull();
+  expect(tracker.ready).toBe(false);
+  expect(tracker.diagnostics().readiness).toBe('right-of-center');
+  expect(tracker.message).toContain('Step slightly left');
+  for (let i=0;i<20;i++) tracker.observe(fixture(3400+i*50,120+i),3400+i*50);
+  expect(tracker.ready).toBe(true);
+  const obscured=fixture(4400,140);
+  obscured.joints[28].visibility=.5;
+  expect(tracker.observe(obscured,4400)).toBeNull();
+  expect(tracker.diagnostics().readiness).toBe('visibility-right ankle');
+  expect(tracker.ready).toBeFalsy();
+});
+
+it.each([.65,1,1.18])('calibrates a planted player at scale %d with slow sway and a tilted projection', scale=>{
+  const tracker=new ArcadeTracking();
+  let id=0;
+  for(let t=0;t<4500;t+=33){
+    const shifted = t<2450 ? 0 : Math.min(26,(t-2450)/35);
+    const frame=fixture(t,++id,shifted,0);
+    frame.joints=frame.joints.map((joint,i)=>({
+      x:.58+(joint.x-.5)*scale+(joint.y-.5)*.035,
+      y:.54+(joint.y-.5)*scale+(joint.x-.5)*.04+(i===11||i===12?Math.sin(t/300)*.009:0),
+      visibility:joint.visibility,
+    }));
+    tracker.observe(frame,t);
+  }
+  expect(tracker.ready).toBe(true);
+  expect(tracker.diagnostics().readiness).toBe('ready');
+});
+
+it('checks practice using scored displacement and rejects leaning, loss and planted feet',()=>{
+  const {tracker}=setup();
+  const practice=new ArcadePractice();
+  let now=2350,id=100;
+  function move(hip:number,feet:number,duck=0,lose=false) {
+    for(let i=0;i<14;i++){
+      now+=50;
+      const frame=fixture(now,++id,hip,feet,duck);
+      if(lose) frame.joints[28].visibility=.4;
+      practice.observe(tracker.observe(frame,now)??null,tracker.calibration);
+    }
+  }
+  move(0,0);
+  move(-63,0);
+  expect(practice.progress.left).toBe(false);
+  move(0,0);
+  move(-63,-63);
+  expect(practice.progress.left).toBe(true);
+  move(0,0);
+  move(63,63);
+  expect(practice.progress.right).toBe(true);
+  move(0,0);
+  move(0,0,1,true);
+  expect(practice.progress.duck).toBe(false);
+  move(0,0);
+  move(0,0,1);
+  expect(practice.progress.duck).toBe(true);
 });

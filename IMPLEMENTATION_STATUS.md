@@ -1,6 +1,6 @@
 # Implementation status
 
-Current goal: none | Goal 8 hosted and automated acceptance PASS; physical acceptance pending | Goal 7 stopped as PARTIAL | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: physical movement recognition and calibration repair, active pending live retest | Goal 8 hosted and automated acceptance PASS; physical acceptance pending | Goal 7 stopped as PARTIAL | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
@@ -13,6 +13,15 @@ Current goal: none | Goal 8 hosted and automated acceptance PASS; physical accep
 | 7 | PARTIAL — automated acceptance PASS; physical acceptance pending | Automated regression, visual QA, production browser and database integration | 3978234 |
 | 8 | PARTIAL overall; hosted and automated acceptance PASS | Local and hosted Supabase, restricted HTTPS, and two Chrome contexts for both games; physical acceptance NOT TESTED | Goal 8 hosted validation commit |
 | E, 9 | OPTIONAL / NOT STARTED | — | — |
+
+## Physical movement recognition repair
+
+- Previous isolated preview, Rapid Dodge on MacBook Chrome — **FAIL**. Valid tracking coverage measures accepted pose observations. Readiness also requires center, upright posture and settling after neutral calibration. The shared prompt concealed which readiness check failed. No per-check readings were captured for the original failure.
+- The arcade tracker now measures settling from foot stability, tolerates ordinary hip sway over centered feet and uses the player's upright knee baseline. Practice shares the scored step and duck checks. Fitness changes affect neutral calibration tolerance and feedback. Scored movement thresholds and ranking gates remain intact.
+- The preview mirrors horizontal coordinates once for arcade movement and preserves frame aspect ratio. Local **Movement diagnostics** captures gate state, confidence, normalized movement measures, thresholds and rejection details. It uploads no data.
+- `npm run build`, `npm test` and `git diff --check` passed. The regression suite ran 69 tests, including synthetic variation in scale, projection and standing sway and rejection of incomplete movements. Local Chrome fixtures passed Obstacle Run countdown, scoring and replay, and Squat Challenge countdown, repetition and results.
+- Isolated Worker `0086295b-4184-4f4e-a898-168b7b0c0224` served the matching HTTPS artifact. Hosted Chrome passed four activity routes, permission denial and cleanup, the ranking gate and the request audit. The optional hosted model-boot run did not complete. Production and database were untouched.
+- Revised-preview physical acceptance is **NOT TESTED** for calibration, movement recognition, start and scored gameplay. Natural posture, camera angle and distance, clothing, lighting and background variation require live evidence. See [Physical validation log](docs/PHYSICAL_VALIDATION_LOG.md).
 
 ## Goal 1 acceptance
 

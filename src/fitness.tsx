@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {MovementDiagnostics} from './movement-diagnostics';
 import {Camera} from './camera';
 import type {DuelGame} from './duel-client';
 import {DuelBoard} from './duel-board';
@@ -55,6 +56,8 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   const round = useRef<SquatRound | null>(null);
   const [phase, setPhase] = useState<'practice' | 'countdown' | 'active' | 'finished' | 'cancelled'>('practice');
   const [seconds, setSeconds] = useState(duration / 1000);
+  const movementTrail = useRef<{from:string;to:string}[]>([]);
+  const lastMovement = useRef('waiting');
   const [ready, setReady] = useState(false);
   const [score, setScore] = useState(0);
   const [enabledCategory, setEnabledCategory] = useState<Category | null>(null);
@@ -255,6 +258,8 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     camera.current ??= new Camera(element);
     stop();
     feedback.clear();
+    movementTrail.current = [];
+    lastMovement.current = 'waiting';
     pending.current = null;
     setReceipt(null);
     setReceiptError(false);
@@ -301,6 +306,10 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
           setScore(current.score);
         } else if (!current) setCount(n => n + 1);
         setCue(detector.cue);
+      }
+      if (detector.cue!==lastMovement.current) {
+        movementTrail.current = [...movementTrail.current.slice(-15),{from:lastMovement.current,to:detector.cue}];
+        lastMovement.current = detector.cue;
       }
       duelRef.current?.cameraReady(detector.ready);
       duelRef.current?.observe(frame.time, detector.valid);
@@ -411,6 +420,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
           <output>{metrics}</output>
           <ValidationControls capture={validation.current} label={categoryId} available={loaded && tracking}/>
         </details>
+        <MovementDiagnostics read={() => ({activity:categoryId,...probe.current.diagnostics(),transitions:movementTrail.current})}/>
       </section>}
     </div>
     {!playing && !finished && <section className="practice-panel">

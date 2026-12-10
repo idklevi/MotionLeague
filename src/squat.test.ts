@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
 import {kneeAngle, SquatProbe, type Joint} from './squat';
 
-function setup() {
+function setup(scale = 1, tilt = 0) {
   const probe = new SquatProbe();
   let time = 0;
   let id = 0;
@@ -16,7 +16,7 @@ function setup() {
     for (let elapsed = 0; elapsed < ms; elapsed += 50) {
       time += 50;
       const joints: Joint[] = [];
-      coords.forEach(([x, y], i) => { joints[[11, 23, 25, 27][i]] = {x: x / 640, y: y / 480, visibility: .99}; });
+      coords.forEach(([x, y], i) => { joints[[11, 23, 25, 27][i]] = {x: .47 + (x / 640 - .31) * scale + (y / 480 - .5) * tilt, y: .5 + (y / 480 - .5) * scale, visibility: .99}; });
       probe.observe({id: ++id, time, joints, width: 640, height: 480}, time + (stale ? 151 : 0));
     }
   }
@@ -163,4 +163,16 @@ it('rejects repeated and out-of-order observations without advancing calibration
   }
   expect(probe.ready).toBe(false);
   expect(probe.count).toBe(0);
+});
+
+it.each([[.65,.06],[1.13,-.06]])('keeps full-cycle scoring at scale %d and camera tilt %d',(scale,tilt)=>{
+  const {probe,hold}=setup(scale,tilt);
+  hold(2700,'top');
+  expect(probe.ready).toBe(true);
+  hold(1300,'partial');
+  hold(900,'top');
+  expect(probe.count).toBe(0);
+  hold(1700,'bottom');
+  hold(1200,'top');
+  expect(probe.count).toBe(1);
 });

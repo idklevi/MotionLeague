@@ -25,20 +25,29 @@ export const TACTICAL_PROFILE = {id: TACTICAL_RULES, duration: ROUND_MS, course:
 }))};
 export const SLOT_POINTS = 100;
 const FRESH_MS = 150;
+const SETTLE_MS = 150;
+const CENTER = .12;
+const PLANTED_CENTER_HIP = .16;
+const PLANTED_CENTER_FEET = .08;
+const STANCE_DRIFT = .06;
+const UPRIGHT_HIP = .09;
+const UPRIGHT_SHOULDER = .12;
+const STANDING_KNEE_CHANGE = 15;
+const jointNames = ['left shoulder','right shoulder','left hip','right hip','left knee','right knee','left ankle','right ankle'];
 const JOINTS = [11, 12, 23, 24, 25, 26, 27, 28] as const;
 type Point = {x: number; y: number};
 type Pose = {
   hip: Point; shoulder: Point; ankles: [number, number]; feet: number;
   knee: [number, number]; length: number; width: number;
 };
-type Observation = Pose & {time: number; lane: Lane | null; upright: boolean; settled: boolean};
+export type Observation = Pose & {time: number; lane: Lane | null; upright: boolean; settled: boolean};
 const mean = (a: number, b: number) => (a + b) / 2;
 const middle = (a: Point, b: Point) => ({x: mean(a.x, b.x), y: mean(a.y, b.y)});
 const length = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const median = (values: number[]) => [...values].sort((a,b) => a-b)[Math.floor(values.length / 2)];
 
 export function entryLane(x: number): Lane | null {
-  if (Math.abs(x) <= .12) return 0;
+  if (Math.abs(x) <= CENTER) return 0;
   if (Math.abs(x) >= .24 && Math.abs(x) <= .55) return x < 0 ? -1 : 1;
   return null;
 }
@@ -65,6 +74,33 @@ export class ArcadeTracking {
   private stableSince = 0;
   private stableOrigin?: Pose;
   private uprightSince?: number;
+  private confidence: Record<string,number | null> = {};
+  private reading: Record<string,unknown> = {};
+  private gate = 'waiting';
+  private transitions: {from:string; to:string}[] = [];
+
+  private setGate(gate: string, message: string) {
+    if (this.gate !== gate) {
+      this.transitions = [...this.transitions.slice(-15), {from:this.gate,to:gate}];
+      this.gate = gate;
+    }
+    this.message = message;
+  }
+
+  diagnostics() {
+    return {
+      calibration: this.calibration ? 'complete' : 'collecting',
+      readiness: this.gate,
+      instruction: this.message,
+      requiredJointConfidence: this.confidence,
+      normalized: this.reading,
+      thresholds: {centerHip: CENTER, plantedCenterHip: PLANTED_CENTER_HIP, plantedCenterFeet: PLANTED_CENTER_FEET, plantedAnkleDrift: STANCE_DRIFT, uprightHip: UPRIGHT_HIP,
+        uprightShoulder: UPRIGHT_SHOULDER, standingKneeChange: STANDING_KNEE_CHANGE, settleMs: SETTLE_MS,
+        observationAgeMs: FRESH_MS, calibrationVisibility: .70, liveVisibility: .65,
+        stepHip: .20, stepFeet: .14, stepAnkle: .16, duckHip: .15, duckShoulder: .18, duckKneeChange: 25},
+      transitions: this.transitions,
+    };
+  }
 
   get ready() { return this.latest?.lane === 0 && this.latest.settled && this.latest.upright; }
 
@@ -75,7 +111,8 @@ export class ArcadeTracking {
     this.neutral = [];
     this.stableOrigin = undefined;
     this.uprightSince = undefined;
-    this.message = message;
+    this.reading = {};
+    this.setGate('tracking-unavailable', message);
   }
 
   observe(frame: PoseFrame, now: number): Observation | null | undefined {
@@ -86,10 +123,18 @@ export class ArcadeTracking {
     if (elapsed > FRESH_MS) this.lose();
     const confidence = this.calibration ? .65 : .70;
     const points = JOINTS.map(id => frame.joints[id]);
-    if (now - frame.time > FRESH_MS || frame.time > now || frame.width <= 0 || frame.height <= 0 ||
-      points.some(joint => !joint || joint.x < 0 || joint.x > 1 || joint.y < 0 || joint.y > 1 ||
-        !Number.isFinite(joint.x) || !Number.isFinite(joint.y) || !(joint.visibility >= confidence))) {
-      this.lose('Show both shoulders, hips, knees and feet. Step back or improve lighting.');
+    this.confidence = Object.fromEntries(points.map((joint,i) =>
+      [jointNames[i], Number.isFinite(joint?.visibility) ? joint.visibility : null]));
+    if (now - frame.time > FRESH_MS || frame.time > now || frame.width <= 0 || frame.height <= 0) {
+      this.lose('Camera frames are delayed. Hold still while tracking recovers.');
+      return null;
+    }
+    const missing = points.findIndex(joint => !joint || !(joint.x >= 0 && joint.x <= 1 &&
+      joint.y >= 0 && joint.y <= 1 && joint.visibility >= confidence));
+    if (missing >= 0) {
+      this.lose(missing >= 6 ? 'Keep both feet visible. Step back or tilt the camera down slightly.' :
+        'Keep your ' + jointNames[missing] + ' visible. Face the camera and improve the light if needed.');
+      this.setGate('visibility-' + jointNames[missing],this.message);
       return null;
     }
     const alpha = this.filtered ? -Math.expm1(-elapsed / 55) : 1;
@@ -106,16 +151,23 @@ export class ArcadeTracking {
     }
     const time = frame.time;
     if (!this.calibration) {
-      this.message = 'Stand upright, facing forward, and hold still.';
+      this.setGate('calibrating','Calibrating. Face forward and hold briefly.');
       const first = this.neutral[0];
-      if (Math.min(...pose.knee) < 155 || pose.width < .16 * pose.length) {
+      if (Math.min(...pose.knee) < 150 || pose.width < .16 * pose.length) {
         this.neutral = [];
+        this.setGate(Math.min(...pose.knee)<150 ? 'calibration-knee' : 'calibration-facing',
+          Math.min(...pose.knee)<150 ? 'Stand comfortably upright to calibrate.' : 'Face the camera squarely.');
+        this.reading = {kneeAngles:pose.knee,shoulderWidth:pose.width/pose.length};
         return null;
       }
-      if (first && (length(first.hip, pose.hip) > .04 * first.length ||
-        Math.max(...pose.ankles.map((x, i) => Math.abs(x - first.ankles[i]))) > .04 * first.length ||
-        Math.abs(pose.width / first.width - 1) > .12)) this.neutral = [];
+      if (first && (length(first.hip, pose.hip) > .065 * first.length ||
+        Math.max(...pose.ankles.map((x, i) => Math.abs(x - first.ankles[i]))) > STANCE_DRIFT * first.length ||
+        Math.abs(pose.width / first.width - 1) > .16)) {
+        this.neutral = [];
+        this.setGate('calibration-stillness','Keep both feet planted and hold briefly.');
+      }
       this.neutral.push({...pose, time});
+      this.reading = {kneeAngles:pose.knee,standingSamples:this.neutral.length,standingMs:time-this.neutral[0].time};
       if (this.neutral.length < 20 || time - this.neutral[0].time < 2000) return null;
       const samples = this.neutral;
       this.calibration = {
@@ -129,29 +181,99 @@ export class ArcadeTracking {
     }
     const base = this.calibration;
     if (Math.abs(pose.width / base.width - 1) > .26 || Math.abs(pose.length / base.length - 1) > .28) {
-      this.lose('Framing changed. Face forward or reset the camera to recalibrate.');
+      this.lose('Framing changed. Return to your original spot or choose Recalibrate stance.');
+      this.setGate('scale-changed',this.message);
       return null;
     }
     const x = (pose.hip.x - base.hip.x) / base.length;
-    const lane = entryLane(x);
+    const feet = (pose.feet-base.feet)/base.length;
+    const lane = Math.abs(x)<=PLANTED_CENTER_HIP && Math.abs(feet)<=PLANTED_CENTER_FEET ? 0 : entryLane(x);
     if (lane !== null) this.visualLane = lane;
     else if ((this.visualLane === -1 && x > -.16) || (this.visualLane === 1 && x < .16) ||
       (this.visualLane === 0 && Math.abs(x) >= .20) || Math.abs(x) > .65) this.visualLane = null;
 
-    const neutral = Math.abs(pose.hip.y - base.hip.y) <= .07 * base.length &&
-      Math.abs(pose.shoulder.y - base.shoulder.y) <= .10 * base.length;
+    const hipDrop = (pose.hip.y-base.hip.y)/base.length;
+    const shoulderDrop = (pose.shoulder.y-base.shoulder.y)/base.length;
+    const ankles = pose.ankles.map((ankle,i)=>(ankle-base.ankles[i])/base.length);
+    const neutral = Math.abs(hipDrop)<=UPRIGHT_HIP && Math.abs(shoulderDrop)<=UPRIGHT_SHOULDER &&
+      pose.knee.every((angle,i)=>angle>=base.knee[i]-STANDING_KNEE_CHANGE);
     this.uprightSince = neutral ? this.uprightSince ?? time : undefined;
     if (!this.stableOrigin || lane !== this.latest?.lane || lane === null ||
-      Math.abs(pose.hip.x - this.stableOrigin.hip.x) > .05 * base.length ||
-      Math.max(...pose.ankles.map((x, i) => Math.abs(x - this.stableOrigin!.ankles[i]))) > .05 * base.length) {
+      Math.max(...pose.ankles.map((ankle,i)=>Math.abs(ankle-this.stableOrigin!.ankles[i]))) > STANCE_DRIFT*base.length) {
       this.stableSince = time;
       this.stableOrigin = pose;
     }
-    this.latest = {...pose, time, lane,
-      settled: lane !== null && time - this.stableSince >= 150,
-      upright: this.uprightSince !== undefined && time - this.uprightSince >= 150};
-    this.message = this.ready ? 'Ready in center.' : 'Return to center and stand upright to get ready.';
+    const settled = lane !== null && time-this.stableSince>=SETTLE_MS;
+    const upright = this.uprightSince !== undefined && time-this.uprightSince>=SETTLE_MS;
+    this.latest = {...pose,time,lane,settled,upright};
+    this.reading = {classification:lane===null?'between lanes':lane===-1?'left':lane===1?'right':'center',
+      hipX:x,hipDrop,shoulderDrop,feetX:feet,ankles,kneeAngles:pose.knee,baselineKneeAngles:base.knee,settled,upright};
+    if (lane!==0) this.setGate(x<0?'left-of-center':'right-of-center',
+      x<0?'Step slightly right toward your starting spot.':'Step slightly left toward your starting spot.');
+    else if (!neutral) this.setGate('not-upright','Stand up comfortably with your shoulders above your hips.');
+    else if (!this.ready) this.setGate('settling','Keep both feet planted and hold briefly.');
+    else this.setGate('ready','Calibration complete. Ready in center.');
     return this.latest;
+  }
+}
+
+export function stepChecks(now: Observation, origin: Observation, base: Pose, lane: Lane) {
+  const scale = base.length;
+  const direction = lane-origin.lane!;
+  return {
+    adjacent: Math.abs(direction)===1 && now.lane===lane,
+    hipRelocated: (now.hip.x-origin.hip.x)/scale*direction>=.20,
+    feetRelocated: (now.feet-origin.feet)/scale*direction>=.14,
+    ankleRelocated: now.ankles.some((ankle,i)=>(ankle-origin.ankles[i])/scale*direction>=.16),
+    feetInLane: Math.abs((now.feet-base.feet)/scale-lane*.35)<=.20,
+    balanced: Math.abs(now.hip.x-now.feet)<=.25*scale,
+  };
+}
+
+export function duckChecks(now: Observation, origin: Observation, base: Pose, lane: Lane) {
+  return {
+    inLane: now.lane===lane,
+    hipLowered: (now.hip.y-base.hip.y)/base.length>=.15,
+    shouldersLowered: (now.shoulder.y-base.shoulder.y)/base.length>=.18,
+    feetPlanted: Math.abs(now.feet-origin.feet)/base.length<.12,
+    kneeBent: now.knee.some((angle,i)=>base.knee[i]-angle>=25),
+  };
+}
+
+export class ArcadePractice {
+  progress = {left:false,right:false,duck:false};
+  private origin?: Observation;
+  private hold?: {movement:keyof ArcadePractice['progress']; since:number};
+  private last = -Infinity;
+  diagnostic: Record<string,unknown> = {movement:'waiting for center'};
+
+  observe(now: Observation | null, base: Pose | null) {
+    if (!now || !base || now.time-this.last>FRESH_MS) {
+      this.origin = this.hold = undefined;
+      this.diagnostic = {movement:'waiting for a fresh centered stance'};
+    }
+    if (!now || !base) return;
+    this.last = now.time;
+    if (now.lane===0 && now.settled && now.upright) {
+      this.origin = now;
+      this.hold = undefined;
+      this.diagnostic = {movement:'ready in center'};
+      return;
+    }
+    if (!this.origin) return;
+    const movement = now.lane===-1 ? 'left' : now.lane===1 ? 'right' : 'duck';
+    const checks = movement==='duck' ? duckChecks(now,this.origin,base,0) :
+      stepChecks(now,this.origin,base,movement==='left'?-1:1);
+    this.diagnostic = {movement,checks};
+    if (!Object.values(checks).every(Boolean)) {
+      this.hold = undefined;
+      return;
+    }
+    if (this.hold?.movement!==movement) this.hold = {movement,since:now.time};
+    if (now.time-this.hold.since<100) return;
+    if (!this.progress[movement]) this.progress = {...this.progress,[movement]:true};
+    this.origin = this.hold = undefined;
+    this.diagnostic = {movement:'accepted '+movement};
   }
 }
 
@@ -168,6 +290,8 @@ export class ObstacleRun {
   private qualified = false;
   private opened = false;
   private windowObserved = false;
+  private movement?: {action:Action;lane:Lane;checks:Record<string,boolean>};
+  diagnostics() { return {slot:this.next?.id ?? null, movement:this.movement, heldSince:this.heldSince ?? null, qualified:this.qualified}; }
   private replacements = new Map<number,{id:string; lane:Lane}>();
 
   constructor(now: number, private base: Pose, readonly profile = OBSTACLE_PROFILE) {
@@ -199,6 +323,7 @@ export class ObstacleRun {
     this.advance(time, false);
     if (!observation) {
       this.windowObserved = false;
+      this.movement = undefined;
       this.last = undefined;
       this.origin = undefined;
       this.qualified = false;
@@ -221,23 +346,14 @@ export class ObstacleRun {
     const base = this.base;
     const scale = base.length;
     const h = (now.hip.y - base.hip.y) / scale;
-    const s = (now.shoulder.y - base.shoulder.y) / scale;
     const dx = (now.hip.x - origin.hip.x) / scale;
-    const feet = (now.feet - origin.feet) / scale;
-    let qualifies = false;
     if (slot.action === 'step') {
       const direction = slot.lane - origin.lane!;
       if (Math.abs(direction) === 1 && dx * direction > .05) this.began ??= time;
-      qualifies = Math.abs(direction) === 1 && now.lane === slot.lane &&
-        dx * direction >= .20 && feet * direction >= .14 &&
-        now.ankles.some((ankle, i) => (ankle - origin.ankles[i]) / scale * direction >= .16) &&
-        Math.abs((now.feet - base.feet) / scale - slot.lane * .35) <= .20 &&
-        Math.abs(now.hip.x - now.feet) <= .25 * scale;
-    } else {
-      if (h > .08) this.began ??= time;
-      qualifies = now.lane === slot.lane && h >= .15 && s >= .18 && Math.abs(feet) < .12 &&
-        now.knee.some((angle, i) => base.knee[i] - angle >= 25);
-    }
+    } else if (h > .08) this.began ??= time;
+    const checks = slot.action === 'step' ? stepChecks(now,origin,base,slot.lane) : duckChecks(now,origin,base,slot.lane);
+    const qualifies = Object.values(checks).every(Boolean);
+    this.movement = {action:slot.action,lane:slot.lane,checks};
     if (qualifies && this.began !== undefined) {
       this.heldSince ??= time;
       this.qualified = time - this.heldSince >= 100;
@@ -270,6 +386,7 @@ export class ObstacleRun {
       this.results.push({slot, success, startedAt: success ? this.began : undefined, attack, observed});
       if (success) this.score += attack ? 150 : SLOT_POINTS;
       this.origin = undefined;
+      this.movement = undefined;
       this.heldSince = this.began = undefined;
       this.qualified = this.opened = false;
     }

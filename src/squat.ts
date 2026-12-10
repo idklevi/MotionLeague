@@ -30,6 +30,23 @@ export class SquatProbe {
   private armed = false;
   private dwell?: number;
   private fresh = 0;
+  private confidence: number[] = [];
+
+  diagnostics() {
+    const base = this.baseline, points = this.filter;
+    return {
+      calibration: base ? 'complete' : 'collecting',
+      classification: this.start ? this.ascending ? 'ascending' : this.bottom ? 'bottom' : 'descending' :
+        this.armed ? 'armed' : 'neutral',
+      readiness: this.ready ? 'ready' : this.cue,
+      kneeAngles: {visible:this.angle,standing:this.standingAngle},
+      normalized: base && points ? {hipDrop:(points[1].y-base.hip)/base.length,
+        ankleDisplacement:distance(points[3],base.ankle)/base.length} : null,
+      requiredJointConfidence: this.confidence,
+      thresholds: {visibility:this.baseline ? .65 : .70,standingKnee:160,departureKnee:145,
+        bottomKnee:105,excursion:50,hipDrop:.15,anchorRadius:.12,ageMs:150},
+    };
+  }
 
   get ready() {
     return this.valid && this.armed && !this.start && this.angle >= 160 &&
@@ -71,6 +88,7 @@ export class SquatProbe {
       inFrame(joint) && Number.isFinite(joint.visibility) ? joint.visibility : 0)));
     const best = confidence[1] > confidence[0] ? 1 : 0;
     let side = this.side ?? best;
+    this.confidence = confidence;
     if (!this.baseline && confidence[side] < threshold && confidence[best] >= threshold) {
       this.lose();
       side = best;
@@ -109,7 +127,7 @@ export class SquatProbe {
       if (angle < 160) {
         this.samples = [];
         this.cue = 'Stand tall to calibrate. Keep your visible leg straight.';
-      } else if (origin && (Math.abs(hip.y - origin.hip) > .04 * origin.length ||
+      } else if (origin && (Math.abs(hip.y - origin.hip) > .055 * origin.length ||
         distance(ankle, origin.ankle) > .04 * origin.length ||
         Math.abs(length / origin.length - 1) > .1)) {
         this.samples = [];

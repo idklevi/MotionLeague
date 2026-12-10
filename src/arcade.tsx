@@ -6,10 +6,11 @@ import {ValidationCapture, ValidationControls} from './validation';
 import {SkeletonPreview} from './skeleton';
 import {ArenaAudio} from './arena-audio';
 import {drawCourse, type StagePose} from './arcade-canvas';
-import {OBSTACLE_PROFILE, RAPID_PROFILE, TACTICAL_PROFILE, ArcadeTracking, ObstacleRun, type Slot} from './obstacle-run';
+import {OBSTACLE_PROFILE, RAPID_PROFILE, TACTICAL_PROFILE, ArcadePractice, ArcadeTracking, ObstacleRun, type Slot} from './obstacle-run';
 import {COUNTDOWN_MS} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, type Category, type OnlineResult} from './competition';
 import {ArcadeCover} from './arcade-art';
+import {MovementDiagnostics} from './movement-diagnostics';
 import {AttackGesture} from './tactical';
 import {ScoreFeedback, ScoreValue, isNewRecord, useScoreFeedback} from './score-feedback';
 
@@ -49,9 +50,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const soundRef = useRef(false);
   const lastPose = useRef(-Infinity);
   const posted = useRef(0);
-  const practiceStart = useRef(false);
-  const practiceDuck = useRef(false);
-  const practiceOrigin = useRef<{lane: number; hip: number; feet: number} | null>(null);
+  const practice = useRef(new ArcadePractice());
   const [phase, setPhase] = useState<'setup' | 'countdown' | 'active' | 'result' | 'stopped'>('setup');
   const [status, setStatus] = useState('Camera off');
   const [message, setMessage] = useState('Enable the camera to begin.');
@@ -306,9 +305,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     setDiag('');
     setCalibrated(false);
     setSteps({left: false, right: false, duck: false});
-    practiceStart.current = false;
-    practiceDuck.current = false;
-    practiceOrigin.current = null;
+    practice.current = new ArcadePractice();
     tracker.current = new ArcadeTracking();
     camera.current ??= new Camera(video.current);
     preview.current ??= new SkeletonPreview(overlay.current);
@@ -348,30 +345,10 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
         current.observe(observation, frame.time);
         flush(run.current);
         network.current?.observe(frame.time, !!observation);
-      } else if (observation && detector.calibration) {
-        const base = detector.calibration;
-        if (detector.ready) practiceStart.current = true;
-        if (observation.upright && observation.settled && observation.lane !== null) {
-          const previous = practiceOrigin.current;
-          if (previous && practiceStart.current && Math.abs(observation.lane - previous.lane) === 1 &&
-            Math.abs(observation.hip.x - previous.hip) >= .20 * base.length &&
-            Math.abs(observation.feet - previous.feet) >= .14 * base.length) {
-            if (observation.lane === -1) setSteps(s => s.left ? s : {...s, left: true});
-            if (observation.lane === 1) setSteps(s => s.right ? s : {...s, right: true});
-          }
-          practiceOrigin.current = {lane: observation.lane, hip: observation.hip.x, feet: observation.feet};
-          practiceDuck.current = true;
-        }
-        if (practiceDuck.current && observation.lane === 0 && observation.hip.y - base.hip.y >= .15 * base.length &&
-          observation.shoulder.y - base.shoulder.y >= .18 * base.length &&
-          Math.abs(observation.feet - base.feet) < .12 * base.length &&
-          observation.knee.some((angle, i) => base.knee[i] - angle >= 25)) {
-          practiceDuck.current = false;
-          setSteps(s => s.duck ? s : {...s, duck: true});
-        }
       } else {
-        practiceOrigin.current = null;
-        practiceDuck.current = false;
+        const previous = practice.current.progress;
+        practice.current.observe(observation,detector.calibration);
+        if (previous!==practice.current.progress) setSteps(practice.current.progress);
       }
       const sample = {time: frame.time, valid: !!observation, delay: performance.now() - frame.time};
       validation.current.sample({time: sample.time, valid: sample.valid, pose: frame.joints.length > 0,
@@ -483,18 +460,32 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
           ? /denied|notallowed/i.test(status) ? 'Camera permission denied. Allow access in Chrome, then retry.'
           : status + ' Check the camera and retry.' : loaded ? status + ' · ' + message : status}</p>
         <div className="controls"><button className="primary" disabled={busy} onClick={enable}>{error ? 'Retry camera' : loaded ? 'Reset camera' : 'Enable camera'}</button>
+          {loaded && <button onClick={() => {
+            tracker.current = new ArcadeTracking();
+            practice.current = new ArcadePractice();
+            setSteps(practice.current.progress);
+            setReady(false);
+            setCalibrated(false);
+            setMessage('Recalibrating. Face forward and hold briefly.');
+          }}>Recalibrate stance</button>}
           <button onClick={stop}>Stop camera</button><button aria-pressed={sound} onClick={() => void toggleSound()}>Sound {sound ? 'on' : 'off'}</button></div>
         <details className="diagnostics"><summary>Camera diagnostics</summary>
           <label><input type="checkbox" checked={cpu} onChange={e => setCpu(e.target.checked)}/> Force CPU on next start</label>
           <output>{diag}</output>
           <ValidationControls capture={validation.current} label={activity.id} available={loaded && tracking}/>
         </details>
+        <MovementDiagnostics read={() => ({activity:activity.id,...tracker.current.diagnostics(),
+          practice:practice.current.diagnostic, gameplay:run.current?.diagnostics()})}/>
       </section>
     </div>
     {!playing && !done && <section className="practice-panel">
       <div><h2>Practice the controls</h2>
-        <p>{!calibrated ? 'Calibrate in the center first.' : 'Try a step left, a step right, and a duck in center. Return to center to start.'}</p>
-        <p aria-live="polite">Left {steps.left ? 'seen' : 'waiting'} · Right {steps.right ? 'seen' : 'waiting'} · Duck {steps.duck ? 'seen' : 'waiting'}</p>
+        <p>{!calibrated ? 'Calibrate in the center first.' : 'From center, try a left step, a right step and a duck. Return to center between moves. Practice is optional.'}</p>
+        <div className="controls" aria-live="polite">
+          <span className={'chip '+(steps.left?'tracking':'')}>Left {steps.left ? '✓ done' : 'waiting'}</span>
+          <span className={'chip '+(steps.right?'tracking':'')}>Right {steps.right ? '✓ done' : 'waiting'}</span>
+          <span className={'chip '+(steps.duck?'tracking':'')}>Duck {steps.duck ? '✓ done' : 'waiting'}</span>
+        </div>
         {networkError && <p role="status">{networkError}</p>}
       </div>
       {!duel && <div className="controls">

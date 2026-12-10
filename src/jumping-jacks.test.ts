@@ -23,7 +23,7 @@ function fixture(id: number, time: number, pose: Pose) {
   return {id,time,width:640,height:480,joints};
 }
 
-function sequence(interval = 50) {
+function sequence(interval = 50, scale = 1, tilt = 0) {
   const probe = new JackProbe();
   let id = 0;
   let time = 0;
@@ -32,7 +32,12 @@ function sequence(interval = 50) {
     const end = time+duration;
     while (time < end) {
       time += interval;
-      if (probe.observe(fixture(++id,time,pose),time+age)) points++;
+      const frame = fixture(++id,time,pose);
+      frame.joints = frame.joints.map(joint=>({...joint,
+        x:.54+(joint.x-.5)*scale+(joint.y-.5)*tilt,
+        y:.52+(joint.y-.5)*scale+(joint.x-.5)*.04,
+      }));
+      if (probe.observe(frame,time+age)) points++;
     }
   }
   observe('closed',2500);
@@ -94,4 +99,14 @@ it('uses a 30-second deadline and ignores awards outside the round', () => {
   round.award(33000,33000);
   round.award(33100,33100);
   expect(round.score).toBe(1);
+});
+
+it.each([[.64,.04],[1.1,-.04]])('keeps complete jacks and rejects arm-only at scale %d and tilt %d',(scale,tilt)=>{
+  const test=sequence(33,scale,tilt);
+  test.observe('arms',850);
+  test.observe('closed',700);
+  expect(test.points()).toBe(0);
+  test.observe('open',950);
+  test.observe('closed',650);
+  expect(test.points()).toBe(1);
 });
