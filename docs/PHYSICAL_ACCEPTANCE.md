@@ -13,3 +13,8 @@ Use the [isolated HTTPS preview](https://motionleague-duel-validation.motionleag
 - [ ] **PhysTris solo and private pilot.** The previous MacBook Chrome hand-gesture check is FAILED pending retest. Check camera startup and neutral readiness, seated and full-body gesture controls, left and right repeats, rotation, hold, soft and hard drop, accidental gestures and automatic loss recovery. Compare gesture response and stability with the standalone web reference on the same machine. Check music and piece sounds at playing distance. Run a private MacBook–OnePlus match through line-clear attacks, a brief disconnect and rematch.
 
 - [ ] **Obstacle Run 3D motion.** Check the imported endless game on the MacBook and OnePlus with live camera. Try calibrated side steps, a planted duck and a two-hand jump without leaving the ground. Record action and warning latency, false triggers, camera placement and visibility, pause/recovery, revive, sustained graphics performance, audio audibility and the fallback.
+
+### Obstacle Run 3D native controls (NOT TESTED)
+
+- With MacBook Chrome and OnePlus Chrome, verify automatic setup with both shoes visible and adequate clear space and headroom. Check natural lateral steps, planted crouches, small hops, repeated hops after landing, and hands-only rejection in standard motion.
+- Check warning lead time, real obstacle clearance, tracking-loss recovery, low-impact mode, graphics fallback, sustained frame cadence, camera cleanup, and audio audibility from normal playing distance.

@@ -1,5 +1,28 @@
 # Implementation status
 
+## Obstacle Run 3D native interface and physical controls
+
+- Added native MotionLeague menus, setup and practice, a 3D-first HUD, camera picture-in-picture, pause, revive, progression and results. The imported MIT engine still owns the scene, collisions and casual progression.
+- Standard motion now requires a coordinated hop. Knee bending with planted feet qualifies a slide. A low-impact hand gesture is available as a separate input. Local bests are separated by input type. Motion obstacle schedules and speed are distinct from keyboard and touch.
+- Automated evidence: `npm test` passed 103 tests and `npm run build` passed. The Chromium synthetic landmark fixture drove real character lane transitions, slide and jump, rejected hands-only jumping in standard motion and verified pause, recovery and camera cleanup.
+- Physical acceptance remains **NOT TESTED** for the new controls. Prior evidence and failures still apply. Keep the production release, ranking gates and competitive renderer unchanged.
+
+
+Current goal: autonomous homepage, gameplay, arcade, audio and isolated Live Rival release | Physical acceptance deferred by operator | Production authorization separate | Starting checkpoint: 89241b2
+
+| Goal | Status | Evidence | Checkpoint |
+|---|---|---|---|
+| 1 | PARTIAL — stopped by operator; remaining physical validation deferred to Goal 2 | Build and 8 synthetic tests passed; preliminary Mac Chrome GPU observation | a05db5d |
+| 2 | PARTIAL overall; automated acceptance PASS | Build, 18 automated tests and headless Chrome smoke passed; physical acceptance deferred to Goal 7 | Goal 2 automated acceptance commit |
+| 3 | PASS for implementation and automated UI acceptance | Build, 18 regression tests and headless Chrome responsive checks passed | Goal 3 design commit |
+| 4 | PASS on isolated local Supabase | Auth, database/RLS, persistence, duplicate submission, cross-client Realtime and browser checks passed | Goal 4 competition commit |
+| 5 | PASS automated; physical acceptance NOT TESTED | Build, 37 tests, headless Chrome and localhost Supabase slot integration passed | Goal 5 arcade implementation commit |
+| 6 | PASS — public HTTPS and hosted integration | Worker HTTPS, production browser smoke, hosted Auth/RLS/scoring/Realtime and fixture cleanup passed | Goal 6 hosted deployment evidence commit |
+| 7 | PARTIAL — automated acceptance PASS; physical acceptance pending | Automated regression, visual QA, production browser and database integration | 3978234 |
+| 8 | PARTIAL overall; hosted and automated acceptance PASS | Local and hosted Supabase, restricted HTTPS, and two Chrome contexts for both games; physical acceptance NOT TESTED | Goal 8 hosted validation commit |
+| E, 9 | OPTIONAL / NOT STARTED | — | — |
+
+
 Current goal: autonomous homepage, gameplay, arcade, audio and isolated Live Rival release | Physical acceptance deferred by operator | Production authorization separate | Starting checkpoint: 89241b2
 
 | Goal | Status | Evidence | Checkpoint |

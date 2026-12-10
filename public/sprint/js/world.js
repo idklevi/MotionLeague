@@ -2042,6 +2042,19 @@ class WorldManager {
   }
 
   populateObstacles(chunk, chunkZ) {
+    if (this.bodyControls) {
+      // One stationary, readable hazard per 45 m chunk, with two clear lanes.
+      const index = Math.max(0, Math.round((15 - chunkZ) / this.CHUNK_LENGTH));
+      const lane = [1, 0, 1, 2, 1, 0, 2][index % 7];
+      const z = chunkZ - 24;
+      const x = this.LANES[lane];
+      if (index % 3 === 0) this.spawnTrain(x, z, false, false);
+      else if (index % 3 === 1) this.spawnLowBarrier(x, z);
+      else this.spawnHighGirder(x, z);
+      this.collectibles.spawnCoinArc(this.LANES[(lane + 1) % 3], z + 10, 5);
+      if (index % 4 === 0) this.collectibles.spawnPowerUp('magnet', this.LANES[(lane + 2) % 3], 0, z);
+      return;
+    }
     const patterns = [
       'ONCOMING_EXPRESS',
       'TRAIN_LANE',
@@ -2204,7 +2217,7 @@ class WorldManager {
     }
 
     // 2. Keep Theme & Sky Colors constant from start to end (Sunny Metro Skyline)
-    this.currentThemeIndex = 0;
+    this.currentThemeIndex = this.selectedTheme || 0;
 
     // 3. Update Moving Trains
     for (let i = 0; i < this.movingTrains.length; i++) {
@@ -2339,7 +2352,7 @@ class WorldManager {
     }
     this.movingTrains = [];
     this.nextChunkZ = 0;
-    this.currentThemeIndex = 0;
+    this.currentThemeIndex = this.selectedTheme || 0;
     this.initEnvironment();
   }
 }
