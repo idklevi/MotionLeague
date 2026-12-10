@@ -132,7 +132,12 @@ export function Duel({chrome,rival=false}: {chrome: ReactNode;rival?:boolean}) {
       running = true;
       try {
         const current = latest.current;
-        if (current?.state === 'lobby' && current.meReady && readyRef.current) await send('ready', {ready: true}, room);
+        if (current?.state==='lobby'&&current.rules==='pushups-v1'&&current.meReady!==readyRef.current) {
+          await send('ready',{ready:readyRef.current},room);
+        } else if(current?.state==='lobby'&&current.rules==='pushups-v1'&&current.host&&
+          current.meReady&&readyRef.current&&current.otherReady&&current.connected) {
+          await send('start',{},room);
+        } else if (current?.state === 'lobby' && current.meReady && readyRef.current) await send('ready', {ready: true}, room);
         else await send('snapshot', {}, room);
       } catch { if (alive) setNetwork('Connection interrupted. Recovering match…'); }
       finally { running = false; }
@@ -256,9 +261,11 @@ export function Duel({chrome,rival=false}: {chrome: ReactNode;rival?:boolean}) {
             <button onClick={() => void navigator.clipboard.writeText(link).catch(() => setError('Select and copy the invitation link.'))}>Copy invitation</button></>}
         </div>}
         <div className="controls">
-          <button disabled={!ready || snapshot!.meReady} onClick={() => perform('ready', {ready:true})}>Confirm ready</button>
-          {snapshot!.host && <button className="primary" disabled={!snapshot!.meReady || !snapshot!.otherReady || !snapshot!.connected}
-            onClick={() => perform('start')}>Start duel</button>}
+          {snapshot!.rules==='pushups-v1'?<p>Starts when both players hold the raised push-up position.</p>:<>
+            <button disabled={!ready || snapshot!.meReady} onClick={() => perform('ready', {ready:true})}>Confirm ready</button>
+            {snapshot!.host && <button className="primary" disabled={!snapshot!.meReady || !snapshot!.otherReady || !snapshot!.connected}
+              onClick={() => perform('start')}>Start duel</button>}
+          </>}
           <button onClick={() => perform('cancel')}>Cancel match</button>
         </div>
       </>}
@@ -286,5 +293,5 @@ export function Duel({chrome,rival=false}: {chrome: ReactNode;rival?:boolean}) {
   if (!game || snapshot?.state === 'complete' || snapshot?.state === 'cancelled') return lobby;
   return <Suspense fallback={lobby}>{activity.slots > 0
     ? <Arcade key={snapshot?.round} chrome={lobby} duel={game} rapid={snapshot?.rules === 'rapid-dodge-v1'} tactical={snapshot?.rules === 'obstacle-duel-v1'}/>
-    : <Fitness key={snapshot?.round} chrome={lobby} duel={game} jacks={snapshot?.rules === 'jumping-jacks-v1'}/>}</Suspense>;
+    : <Fitness key={snapshot?.round} chrome={lobby} duel={game} jacks={snapshot?.rules === 'jumping-jacks-v1'} pushups={snapshot?.rules === 'pushups-v1'}/>}</Suspense>;
 }

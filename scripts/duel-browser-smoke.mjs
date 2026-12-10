@@ -15,6 +15,7 @@ const settings = {
   squat: ['Squat Duel','fitness-squat-standard-45s-solo-v1',45],
   obstacle: ['Obstacle Duel','obstacle-run-v1',45],
   tactical: ['Tactical Obstacle Duel','obstacle-duel-v1',45],
+  pushups: ['Push-up Battle Duel','pushups-v1',45],
   jacks: ['Jumping Jacks Duel','jumping-jacks-v1',30],
   rapid: ['Rapid Dodge Duel','rapid-dodge-v1',30],
 }[activity];
@@ -22,7 +23,7 @@ assert.ok(settings);
 const [title, rule, seconds] = settings;
 const solo = process.env.MOTIONLEAGUE_TEST_SOLO === '1';
 const offline = process.env.MOTIONLEAGUE_TEST_OFFLINE === '1';
-const route = {squat:'squats',obstacle:'obstacles',jacks:'jacks',rapid:'rapid-dodge'}[activity];
+const route = {squat:'squats',obstacle:'obstacles',jacks:'jacks',pushups:'pushups',rapid:'rapid-dodge'}[activity];
 assert.ok(!(solo || offline) || !hosted, 'Solo browser fixtures require loopback Supabase');
 const tactical = activity === 'tactical';
 const rival = process.env.MOTIONLEAGUE_TEST_RIVAL === '1';
@@ -272,11 +273,14 @@ try {
       if (tactical) await page.evaluate("window.arcadeFixture.mode='tactical';window.arcadeFixture.sender="+(page===host)+
         ";window.arcadeFixture.skipCounter="+counterMiss+
         ";const quality=document.querySelector('.arcade-quality select');quality.value='high';quality.dispatchEvent(new Event('change',{bubbles:true}))");
-      if (!arcade) await page.evaluate("window.arcadeFixture.mode="+JSON.stringify(activity));
+      if (!arcade) await page.evaluate("window.arcadeFixture.mode="+JSON.stringify(activity)+
+        (activity==='pushups'?";window.arcadeFixture.followCountdown=true":""));
       await page.click('Play');
-      await page.available('Confirm ready');
-      assert.equal(await page.evaluate("document.querySelector('.countdown')===null"),true);
-      await page.click('Confirm ready');
+      if(activity!=='pushups'){
+        await page.available('Confirm ready');
+        assert.equal(await page.evaluate("document.querySelector('.countdown')===null"),true);
+        await page.click('Confirm ready');
+      }
     }));
     if (rival) {
       await host.click('Share video with opponent');
@@ -287,11 +291,13 @@ try {
       await Promise.all([host,guest].map(page=>page.until("document.querySelector('.rival-video video')?.videoWidth>0",110)));
 
     }
-    await host.available('Start duel');
-    for(const page of [host,guest])
-      assert.equal(await page.evaluate("document.querySelector('.countdown')===null"),true);
-    await Promise.all([host,guest].map(page=>page.evaluate("window.arcadeFixture.roundStart=performance.now()+3050")));
-    await host.click('Start duel');
+    if(activity!=='pushups'){
+      await host.available('Start duel');
+      for(const page of [host,guest])
+        assert.equal(await page.evaluate("document.querySelector('.countdown')===null"),true);
+      await Promise.all([host,guest].map(page=>page.evaluate("window.arcadeFixture.roundStart=performance.now()+3050")));
+      await host.click('Start duel');
+    }
     await Promise.all([host,guest].map(page=>page.until("document.querySelector('.countdown')!==null")));
     if (process.env.MOTIONLEAGUE_DUEL_TRACKING_RECOVERY === '1') {
       await guest.evaluate('window.arcadeFixture.occluded = true');
@@ -378,8 +384,10 @@ try {
     await guest.available('Play');
     await guest.click('Play');
     await guest.evaluate('window.arcadeFixture.roundStart=Infinity');
-    await guest.available('Confirm ready');
-    await guest.click('Confirm ready');
+    if(activity!=='pushups'){
+      await guest.available('Confirm ready');
+      await guest.click('Confirm ready');
+    }
     await guest.until("document.querySelector('.duel-players > div p')?.textContent==='Ready'");
     await guest.evaluate("[...document.querySelectorAll('.preparation-panel button')].find(b=>b.textContent==='Back').click()");
     await Promise.all([host,guest].map(page=>page.until("document.querySelector('.duel-result h2')?.textContent==='Match cancelled'")));

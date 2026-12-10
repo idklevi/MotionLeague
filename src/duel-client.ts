@@ -5,6 +5,7 @@ export const DUEL_ACTIVITIES = {
   'fitness-squat-standard-45s-solo-v1': {title:'Squat Duel', duration:45000, slots:0},
   'obstacle-duel-v1': {title:'Tactical Obstacle Duel', duration:45000, slots:17},
   'obstacle-run-v1': {title:'Obstacle Duel', duration:45000, slots:17},
+  'pushups-v1': {title:'Push-up Battle Duel', duration:45000, slots:0},
   'jumping-jacks-v1': {title:'Jumping Jacks Duel', duration:30000, slots:0},
   'rapid-dodge-v1': {title:'Rapid Dodge Duel', duration:30000, slots:9},
 } as const;

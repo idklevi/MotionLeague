@@ -6,8 +6,8 @@ export class SquatRound {
   readonly end: number;
   score = 0;
 
-  constructor(now: number, duration = ROUND_MS) {
-    this.start = now + COUNTDOWN_MS;
+  constructor(now: number, duration = ROUND_MS, countdown = COUNTDOWN_MS) {
+    this.start = now + countdown;
     this.end = this.start + duration;
   }
 

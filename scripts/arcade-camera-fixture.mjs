@@ -30,7 +30,8 @@ export class Camera {
       }
       const time = performance.now();
       if (window.arcadeFixture.followCountdown && window.arcadeFixture.roundStart===Infinity &&
-          document.querySelector('.countdown')?.textContent==='3') window.arcadeFixture.roundStart=time+3000;
+          document.querySelector('.countdown')?.textContent===(window.arcadeFixture.mode==='pushups'?'5':'3'))
+        window.arcadeFixture.roundStart=time+(window.arcadeFixture.mode==='pushups'?5000:3000);
       const t = time - window.arcadeFixture.roundStart;
       const x = t > 1700 ? -63 * Math.min(1, (t - 1700) / 400) : 0;
       const joints = Array.from({length: 33}, () => ({x: .5, y: .5, visibility: 0}));
@@ -52,6 +53,21 @@ export class Camera {
             joints[index+i]={x:1-(320+hip+side*px)/640,y:y/480,visibility:.99};
           }
         }
+      } else if (location.hash === '#pushups' || window.arcadeFixture.mode === 'pushups') {
+        const progress = Math.max(0, Math.min(1, (t - 750) / 550, (2450 - t) / 550));
+        const tilt = (6 + 36 * progress) * Math.PI / 180;
+        const upperY = 280 - 160 * Math.cos(tilt);
+        const hipY = window.arcadeFixture.upright ? 360 : upperY + 34;
+        for (let i=0; i<2; i++) {
+          const side=i ? 1 : -1;
+          const x=320+side*96;
+          for (const [index,px,y] of [[11,x,upperY],[13,x+side*80*Math.sin(tilt),280-80*Math.cos(tilt)],
+            [15,x,280],[23,320+side*66,hipY]]) {
+            joints[index+i]={x:px/640,y:y/480,visibility:.97};
+          }
+        }
+        for (const index of [0,1,2,5,7,8]) joints[index]={x:.5,y:(upperY-22)/480,visibility:.97};
+        if (window.arcadeFixture.occluded) for (const index of [13,14]) joints[index].visibility=0;
       } else if (location.hash === '#jacks' || window.arcadeFixture.mode === 'jacks') {
         const opened = t >= 650 && t < 2400;
         for (let i = 0; i < 2; i++) {

@@ -29,7 +29,7 @@ try{
   const [host,guest,outsider,unlisted]=await Promise.all([
     player('Rival host',true),player('Rival guest',true),player('Rival outsider',true),player('Rival unlisted',false),
   ]);
-  const rules=['fitness-squat-standard-45s-solo-v1','jumping-jacks-v1','obstacle-run-v1','rapid-dodge-v1'];
+  const rules=['fitness-squat-standard-45s-solo-v1','jumping-jacks-v1','obstacle-run-v1','rapid-dodge-v1','pushups-v1'];
   let room;
   for(const rule of rules){
     room=await ok(host.rpc('live_rival_duel',{p_action:'create',p_data:{rules:rule}}));
@@ -73,7 +73,7 @@ try{
   await ok(video(guest,'block'));
   await denied(video(host,'consent'));
   await denied(host.rpc('live_rival_duel',{...params,p_action:'snapshot'}));
-  console.log('PASS four Rival rules, invite-only rooms, member and pilot authorization, mutual consent, video-only SDP, revocation, report and block.');
+  console.log('PASS five Rival rules, invite-only rooms, member and pilot authorization, mutual consent, video-only SDP, revocation, report and block.');
 }finally{
   if(ids.length) admin('delete from auth.users where id in ('+ids.map(id=>"'"+id+"'").join(',')+')');
 }

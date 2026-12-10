@@ -6,31 +6,33 @@ import type {DuelGame} from './duel-client';
 import {DuelBoard} from './duel-board';
 import {ValidationCapture, ValidationControls} from './validation';
 import {SquatProbe} from './squat';
+import {PushupProbe,PUSHUPS_CAMERA,PUSHUPS_COUNTDOWN_MS,PUSHUPS_RULES} from './pushups';
 import {JackProbe, JACKS_RULES} from './jumping-jacks';
 import {COUNTDOWN_MS, ROUND_MS, SquatRound} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, SQUAT_CATEGORY, type Category, type OnlineResult} from './competition';
 import {SkeletonPreview} from './skeleton';
-import {JackArt, SquatArt} from './arena';
+import {JackArt, PushupArt, SquatArt} from './arena';
 import {Trophy} from './trophy';
 import {RivalVideo} from './rival-video';
 import {ArenaAudio} from './arena-audio';
 import {getAudioPreferences,subscribeAudioPreferences,updateAudioPreferences} from './audio-preferences';
 import {ScoreFeedback, ScoreValue, isNewRecord, useScoreFeedback} from './score-feedback';
 
-export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactNode; duel?: DuelGame; jacks?: boolean}) {
+export default function Challenge({chrome, duel, jacks = false, pushups=false}: {chrome: ReactNode; duel?: DuelGame; jacks?: boolean; pushups?:boolean}) {
   const duration = jacks ? 30000 : ROUND_MS;
-  const categoryId = jacks ? JACKS_RULES : SQUAT_CATEGORY;
+  const countdownMs=pushups?PUSHUPS_COUNTDOWN_MS:COUNTDOWN_MS;
+  const categoryId = pushups?PUSHUPS_RULES:jacks ? JACKS_RULES : SQUAT_CATEGORY;
   const key = 'motionleague.' + categoryId + '.best';
   const [best, setBest] = useState(() => {
     try {
       const value = Number(localStorage.getItem(key));
-      return Number.isInteger(value) && value >= 0 && value <= (jacks ? 37 : 30) ? value : 0;
+      return Number.isInteger(value) && value >= 0 && value <= (pushups?150:jacks ? 37 : 30) ? value : 0;
     } catch { return 0; }
   });
   const feedback = useScoreFeedback();
   const bestRef = useRef(best);
   bestRef.current = best;
-  const createProbe = () => jacks ? new JackProbe() : new SquatProbe();
+  const createProbe = () => pushups?new PushupProbe():jacks ? new JackProbe() : new SquatProbe();
   const duelRef = useRef(duel);
   duelRef.current = duel;
   const duelStarted = useRef(false);
@@ -52,7 +54,8 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   const [cpu, setCpu] = useState(cameraCpu);
   const audio = useRef<ArenaAudio>(null!);
   audio.current ??= new ArenaAudio();
-  const soundEnabled=useSyncExternalStore(subscribeAudioPreferences,getAudioPreferences).enabled;
+  const audioPreferences=useSyncExternalStore(subscribeAudioPreferences,getAudioPreferences);
+  const soundEnabled=audioPreferences.enabled&&(!pushups||!audioPreferences.muted);
   const [audioError, setAudioError] = useState(false);
   const lastTick = useRef(0);
   const [count, setCount] = useState(0);
@@ -138,7 +141,8 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   }
 
   async function toggleSound() {
-    const enabled=!getAudioPreferences().enabled;
+    const prefs=getAudioPreferences();
+    const enabled=!prefs.enabled||pushups&&prefs.muted;
     updateAudioPreferences({enabled,...(enabled ? {muted:false} : {})});
     setAudioError(enabled && !await audio.current.enable());
   }
@@ -168,17 +172,17 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
         if (generation === startGeneration.current) setStarting(false);
       }
     }
-    round.current = new SquatRound(start, duration);
+    round.current = new SquatRound(start,pushups&&entry==='practice'?Infinity:duration,countdownMs);
     feedback.clear();
     setScore(0);
-    lastTick.current = 3;
+    lastTick.current = countdownMs/1000;
     audio.current.feedback('countdown');
-    setSeconds(3);
+    setSeconds(lastTick.current);
     setPhase('countdown');
   }
 
   useEffect(() => {
-    if (!competition) return;
+    if (!competition || pushups) return;
     let alive = true;
     Promise.all([fetchCategories(), readPlayer()]).then(([categories, profile]) => {
       if (!alive) return;
@@ -191,7 +195,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   useEffect(() => {
     const clock = window.setInterval(() => {
       const now = performance.now();
-      if (lastFrame.current !== -Infinity && now - lastFrame.current > 150) {
+      if (lastFrame.current !== -Infinity && now - lastFrame.current > (pushups?600:150)) {
         lastFrame.current = -Infinity;
         clearPreview();
         probe.current.lose();
@@ -202,6 +206,16 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       }
       const current = round.current;
       if (!current) return;
+      if(probe.current instanceof PushupProbe && current.phase(now)==='countdown' &&
+          (probe.current.leftPosition||now-lastFrame.current>600)) {
+        if(duelRef.current){stop();return;}
+        round.current=null;
+        probe.current.lose('Return to the raised push-up position to restart the countdown.');
+        setReady(false);
+        setPhase('practice');
+        setCue(probe.current.cue);
+        return;
+      }
       const next = current.phase(now);
       const remaining = current.seconds(now);
       if (next === 'countdown' && remaining !== lastTick.current) audio.current.feedback('countdown');
@@ -266,7 +280,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     const element = video.current;
     if (!element || !overlay.current) return;
     skeleton.current ??= new SkeletonPreview(overlay.current);
-    camera.current ??= new Camera(element);
+    camera.current ??= new Camera(element,pushups?PUSHUPS_CAMERA:undefined);
     stop();
     opening.current=true;
     setEntry(mode);
@@ -306,9 +320,15 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       const current = round.current;
       const activeFrame = current?.phase(now) === 'active' && frame.time >= current.start;
       const detector = probe.current;
-      if (activeFrame && !roundWasActive) detector.lose();
+      if (activeFrame && !roundWasActive) {
+        if(detector instanceof PushupProbe)detector.resetRep();
+        else detector.lose();
+      }
       roundWasActive = activeFrame;
-      if (detector.observe(frame, now)) {
+      const wasReady=detector.ready;
+      const rep=detector instanceof PushupProbe?detector.observe(frame,now,!!activeFrame):detector.observe(frame,now);
+      if(pushups&&detector.ready&&!wasReady&&!current)audio.current.feedback('ready');
+      if (rep) {
         if (current && activeFrame) {
           current.award(frame.time, now);
           const id = 'rep-'+current.score;
@@ -364,9 +384,9 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     if (duel?.localStart == null || duelStarted.current) return;
     duelStarted.current = true;
     feedback.clear();
-    round.current = new SquatRound(duel.localStart - COUNTDOWN_MS, duration);
+    round.current = new SquatRound(duel.localStart - countdownMs, duration,countdownMs);
     setScore(0);
-    setSeconds(3);
+    setSeconds(countdownMs/1000);
     setPhase('countdown');
   }, [duel?.localStart]);
 
@@ -388,12 +408,24 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     if (playing && tracking!==previousTracking.current) audio.current.feedback(tracking?'recovered':'lost');
     previousTracking.current=tracking;
   },[playing,tracking]);
-  const finished = phase === 'finished' || phase === 'cancelled';
   const loaded = status === 'GPU' || status === 'CPU';
+  const [spoken,setSpoken]=useState(false);
+  const [showForm,setShowForm]=useState(false);
+  useEffect(()=>{
+    if(!pushups||!spoken||!soundEnabled||audioPreferences.muted||!window.speechSynthesis||!entry||!loaded)return;
+    const phrase=phase==='countdown'?'Hold the raised position.':phase==='active'?'Lower, then press back up.':
+      phase==='practice'?'Face the low camera and hold the top of a push-up.':'';
+    if(!phrase)return;
+    const line=new SpeechSynthesisUtterance(phrase);
+    line.volume=audioPreferences.effects;
+    if(!getAudioPreferences().muted)window.speechSynthesis.speak(line);
+    return ()=>window.speechSynthesis.cancel();
+  },[pushups,spoken,soundEnabled,audioPreferences.muted,audioPreferences.effects,phase,entry,loaded]);
+  const finished = phase === 'finished' || phase === 'cancelled';
   const busy = status.startsWith('Loading') || status.startsWith('Waiting') || status.startsWith('GPU failed');
   const trouble = !loaded && !busy && status !== 'Camera off';
   const preparing=!!entry && !finished && phase!=='active';
-  useAutoCountdown(!!entry && entry!=='practice' && !duel && loaded && ready && !playing && !finished && !starting,
+  useAutoCountdown(!!entry && (pushups||entry!=='practice') && !duel && loaded && ready && !playing && !finished && !starting,
     ()=>void beginRound(entry==='ranked'));
   function backFromCamera() {
     stop();
@@ -416,14 +448,16 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     return () => window.removeEventListener('keydown', escape);
   }, [playing]);
 
-  return <>{!playing && (!entry || !!duel || finished) && chrome}<main className={preparing ? 'game-preparing' :
-    playing ? 'game-screen'+(duel?.rival ? ' rival-fitness' : '') : 'wrap challenge'} tabIndex={-1}>
+  return <>{(pushups&&!duel || !playing && (!entry || !!duel || finished)) && chrome}<main className={preparing ? 'game-preparing' :
+    playing ? 'game-screen'+(pushups?' pushup-screen':'')+(duel?.rival ? ' rival-fitness' : '') : 'wrap challenge'} tabIndex={-1}>
     {!entry && !finished && <section className="challenge-intro">
-      <div><a href="#fitness">← Fitness Arena</a><h1>{jacks ? 'Jumping Jacks' : 'Squat Challenge'}</h1>
-        <p>{jacks ? 'Open your arms and stance together, then close. Step-jacks count.' :
+      <div><a href="#fitness">← Fitness Arena</a><h1>{pushups?'Push-up Battle':jacks ? 'Jumping Jacks' : 'Squat Challenge'}</h1>
+        <p>{pushups?'Set the camera low in front of you. Face it, hold the raised position, then lower and press back up.':jacks ? 'Open your arms and stance together, then close. Step-jacks count.' :
           'Stand sideways or slightly diagonal. Lower into a squat, then stand tall.'}</p>
-        <EntryActions activity={categoryId} duel={!!duel} ranked={!!enabledCategory && profileReady} start={start}/>
-      </div>{jacks ? <JackArt/> : <SquatArt/>}
+        <EntryActions activity={categoryId} duel={!!duel} ranked={!!enabledCategory && profileReady} start={start}
+          options={pushups&&<><label><input type="checkbox" checked={spoken} onChange={event=>setSpoken(event.target.checked)}/> Spoken movement guidance</label>
+            <label><input type="checkbox" checked={showForm} onChange={event=>setShowForm(event.target.checked)}/> Show form tips</label></>}/>
+      </div>{pushups?<PushupArt/>:jacks ? <JackArt/> : <SquatArt/>}
     </section>}
     {connection && !finished && <p className="connection-note" role="status">{connection}</p>}
     {phase==='active' && duel && <DuelBoard game={duel}/>}
@@ -434,7 +468,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     {phase==='active' && <div className="game-hud">
       <div><span>{duel || online.current ? 'DETECTED REPS' : 'REPS'}</span><ScoreValue value={score}/></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Body detected' : 'Tracking unavailable'}</span>
-      <div><span>SECONDS</span><strong>{seconds}</strong></div>
+      <div><span>{pushups&&entry==='practice'?'UNTIMED':'SECONDS'}</span><strong>{pushups&&entry==='practice'?'Practice':seconds}</strong></div>
     </div>}
     {playing && <ScoreFeedback events={feedback.events}/>}
     <div className="preview-set game-entry-preview" hidden={!entry || finished || trouble}>
@@ -442,16 +476,16 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
         <video ref={video} muted playsInline />
         <canvas ref={overlay} aria-hidden="true" />
         {!loaded && <p className="preview-placeholder">Camera preview</p>}
-        {loaded && preparing && <div className="framing-guide" aria-hidden="true"/>}
+        {loaded && preparing && !pushups && <div className="framing-guide" aria-hidden="true"/>}
         {phase === 'countdown' && <div className="countdown" role="status" aria-label={'Starting in ' + seconds}>{seconds}</div>}
       </div>
       {entry && preparing && <Preparation loaded={loaded} waiting={status.startsWith('Waiting')}
-        tracking={poseSeen} ready={ready} guide={jacks?'Face the camera. Keep both feet visible.':'Stand sideways with both feet visible.'}
-        cue={phase==='countdown'?'Stand tall.':loaded ? cue : ''} mode={entry} busy={starting} duel={!!duel}
+        tracking={poseSeen} ready={ready} guide={pushups?'Place the camera low in front of you with both hands and shoulders visible.':jacks?'Face the camera. Keep both feet visible.':'Stand sideways with both feet visible.'}
+        cue={phase==='countdown'?(pushups?'Hold the raised position.':'Stand tall.'):loaded ? cue : ''} mode={entry} busy={starting} duel={!!duel&&!pushups}
         back={backFromCamera} cancelCountdown={phase==='countdown'} sound={soundEnabled} toggleSound={()=>void toggleSound()}>
         {phase==='countdown' && <p>Starting in {seconds}</p>}
         {audioError && <p role="status">Sound unavailable. Visual cues are still on.</p>}
-        {entry==='practice' && <p role="status">{count} {count===1?'rep':'reps'}</p>}
+        {entry==='practice' && !pushups && <p role="status">{count} {count===1?'rep':'reps'}</p>}
         {advanced && <details className="diagnostics"><summary>Advanced camera tools</summary>
           <p>{status}</p><output>{metrics}</output>
           <label><input type="checkbox" checked={cpu} onChange={event=>setCpu(event.target.checked)}/> Force CPU on next start</label>
@@ -464,6 +498,8 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     {entry && trouble && <CameraRecovery error={status} retry={()=>start(entry)} back={backFromCamera}/>}
     {phase==='active' && <div className="game-controls">
       <p role="status" className={cue === 'Rep counted' ? 'rep-cue' : ''}>{cue === 'Rep counted' ? 'Ready for the next rep' : cue}</p>
+      {showForm&&probe.current instanceof PushupProbe&&probe.current.formTip&&<p>{probe.current.formTip}</p>}
+      {pushups&&!duel&&<p>Local personal best: <strong>{best}</strong></p>}
       <button aria-pressed={soundEnabled} onClick={()=>void toggleSound()}>Sound {soundEnabled?'on':'off'}</button><button onClick={stop}>Exit</button>
     </div>}
     {finished && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
@@ -474,7 +510,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
         <h1>{phase === 'finished' ? 'Round complete' : 'Round stopped'}</h1>
         <ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/>
         <p className="result-count">{receipt?.state === 'confirmed' ? receipt.score : score}</p>
-        <p>{jacks ? 'Jumping Jacks · 30 sec challenge' : 'Bodyweight squats · 45 sec challenge'}</p>
+        <p>{pushups?(entry==='practice'?'Push-up Battle · Practice':'Push-up Battle · 45 sec challenge'):jacks ? 'Jumping Jacks · 30 sec challenge' : 'Bodyweight squats · 45 sec challenge'}</p>
         <p>Local personal best: <strong>{best}</strong></p>
         {advanced && <ValidationControls capture={validation.current} label={categoryId} available={false}/>}
         {sending && <p role="status">Confirming score…</p>}

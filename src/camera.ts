@@ -13,7 +13,7 @@ function resolveVisionFiles() {
 
 export type CameraProfile = {
   width: number; height: number; frameRate: number; maxFrameRate?: number;
-  detectionConfidence?: number; trackingConfidence?: number;
+  detectionConfidence?: number; presenceConfidence?: number; trackingConfidence?: number;
   minIntervalMs?: number; inferenceRatio?: number;
 };
 
@@ -73,6 +73,7 @@ export class Camera {
           baseOptions: { modelAssetPath: POSE_MODEL_PATH, delegate },
           runningMode: 'VIDEO', numPoses: 1, outputSegmentationMasks: false,
           minPoseDetectionConfidence: profile?.detectionConfidence,
+          minPosePresenceConfidence: profile?.presenceConfidence,
           minTrackingConfidence: profile?.trackingConfidence,
         });
         if (current()) this.model = model;

@@ -1,5 +1,13 @@
 # Implementation status
 
+## Push-up Battle
+
+- Added the native 45-second fitness challenge, untimed practice, Standard Duel and consent-gated Live Rival. Front-only raised-plank setup and countdown are automatic. One complete down-and-up cycle earns one point. Local form tips and optional browser speech are separate from scoring.
+- Inspected and locally ran the unlicensed upstream reference at `15d9842c6bbd2dce8073f9e797364c086fe3f750`. No upstream code or assets were imported. Six identical, independently authored synthetic sequences agreed with the upstream counter. The shared camera uses the same Lite model fingerprint.
+- `npm test` passed 110 tests. TypeScript and Vite build passed. The new rule is disabled for ranking. The additive migration ran only on local and isolated validation Supabase.
+- Physical push-up recognition, usable framing and feedback remain **NOT TESTED**. Previous physical evidence remains in this file. Details and rollback are in [the Push-up Battle implementation notes](docs/PUSHUP_BATTLE.md).
+
+
 ## Obstacle Run 3D native interface and physical controls
 
 - Added native MotionLeague menus, setup and practice, a 3D-first HUD, camera picture-in-picture, pause, revive, progression and results. The imported MIT engine still owns the scene, collisions and casual progression.

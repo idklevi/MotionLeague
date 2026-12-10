@@ -18,3 +18,9 @@ Use the [isolated HTTPS preview](https://motionleague-duel-validation.motionleag
 
 - With MacBook Chrome and OnePlus Chrome, verify automatic setup with both shoes visible and adequate clear space and headroom. Check natural lateral steps, planted crouches, small hops, repeated hops after landing, and hands-only rejection in standard motion.
 - Check warning lead time, real obstacle clearance, tracking-loss recovery, low-impact mode, graphics fallback, sustained frame cadence, camera cleanup, and audio audibility from normal playing distance.
+
+### Push-up Battle (NOT TESTED)
+
+- On MacBook Chrome and OnePlus Chrome, check low head-on setup, hands and shoulder visibility, automatic ready and countdown restart on leaving the position. Include both landscape and portrait.
+- Check natural complete and incomplete push-ups, one-arm occlusion, recovery after leaving the frame, and one point per complete repetition. Compare actual starts and scoring to the original Head-on experience where practical.
+- Check camera/skeleton alignment, timing and audibility from the floor, local best, private sync and mutual video revocation on independent physical devices. Include Safari opt-in audio and browser speech where supported.

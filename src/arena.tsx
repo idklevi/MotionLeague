@@ -29,6 +29,19 @@ function Sticker({kind, className = ''}: {kind: ArtKind; className?: string}) {
   </svg>;
 }
 
+export function PushupArt() {
+  return <svg className="squat-art" viewBox="0 0 320 240" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
+    <rect width="320" height="240" fill="#6900c8"/>
+    <circle cx="214" cy="108" r="70" fill="#ffd900" stroke="#18151b" strokeWidth="4"/>
+    <path d="M22 192h276" stroke="#18151b" strokeWidth="7"/>
+    <path d="M72 182l31-47 59-14 73-13 32 14-10 64" fill="none" stroke="#18151b" strokeWidth="30"/>
+    <path d="M72 182l31-47 60-14" fill="none" stroke="#b7ed2f" strokeWidth="20"/>
+    <path d="M163 121l72-13 32 14-10 64" fill="none" stroke="#fff9ed" strokeWidth="20"/>
+    <circle cx="257" cy="93" r="22" fill="#b7ed2f" stroke="#18151b" strokeWidth="5"/>
+    <path d="M255 92h9M50 51h22M61 40v22M110 75h19M119 66v19" fill="none" stroke="#fff9ed" strokeWidth="4"/>
+  </svg>;
+}
+
 export function SquatArt() {
   return <svg className="squat-art" viewBox="0 0 320 240" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
     <rect width="320" height="240" fill="#a7d82e"/>
@@ -68,14 +81,14 @@ export function JackArt() {
   </svg>;
 }
 
-export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'jacks' | 'rapid-dodge' | 'duel' | 'settings' | 'rival' | 'phystris';
+export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'jacks' | 'pushups' | 'rapid-dodge' | 'duel' | 'settings' | 'rival' | 'phystris';
 function currentPage(): Page {
   const hash = location.hash.slice(1).split('?')[0];
   if (PRIVATE_DUEL && hash === 'duel') return 'duel';
   if (PRIVATE_DUEL && LIVE_RIVAL && hash==='rival') return 'rival';
   if (hash === 'settings') return 'settings';
   if (hash === 'phystris') return 'phystris';
-  return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' || hash === 'jacks' || hash === 'rapid-dodge' ? hash : 'home';
+  return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' || hash === 'jacks' || hash === 'pushups' || hash === 'rapid-dodge' ? hash : 'home';
 }
 
 export function Shell() {
@@ -107,9 +120,9 @@ export function Shell() {
   if (page==='obstacles' && import.meta.env.VITE_SPRINT_VALIDATION==='true') return <Suspense fallback={<>{header}{loader}</>}><Sprint chrome={header}/></Suspense>;
   if (page==='phystris') return <Suspense fallback={<>{header}{loader}</>}><PhysTris chrome={header}/></Suspense>;
   if (PRIVATE_DUEL && (page==='duel' || page==='rival')) return <Suspense fallback={loader}><Duel key={page} chrome={header} rival={page==='rival'}/></Suspense>;
-  if (page === 'obstacles' || page === 'rapid-dodge' || page === 'squats' || page === 'jacks') return <Suspense fallback={<>{header}{loader}</>}>
+  if (page === 'obstacles' || page === 'rapid-dodge' || page === 'squats' || page === 'jacks' || page === 'pushups') return <Suspense fallback={<>{header}{loader}</>}>
     {page === 'obstacles' || page === 'rapid-dodge' ? <Arcade key={page} chrome={header} rapid={page === 'rapid-dodge'}/> :
-      <Fitness key={page} chrome={header} jacks={page === 'jacks'}/>}
+      <Fitness key={page} chrome={header} jacks={page === 'jacks'} pushups={page === 'pushups'}/>}
   </Suspense>;
   return <>{header}<main className={page==='home' ? "wrap home-arena" : "wrap"} tabIndex={-1}>
     {page === 'home' && <>
@@ -134,7 +147,7 @@ export function Shell() {
     </>}
     {page === 'fitness' && <>
       <section className="branch-hero">
-        <div><span className="chip">Fitness Arena</span><h1>Make every<br/>rep count.</h1><p>Choose squats or jumping jacks and move at your own pace.</p></div>
+        <div><span className="chip">Fitness Arena</span><h1>Make every<br/>rep count.</h1><p>Choose an exercise and move at your own pace.</p></div>
         <SquatArt/>
       </section>
       <Catalogue title="Fitness challenges"/>
@@ -156,6 +169,7 @@ export function Shell() {
 const fitnessGames = [
   {route:'squats', title:'Squat Challenge', time:45, cue:'Lower into a squat, then return to standing.', rule:'fitness-squat-standard-45s-solo-v1', art:<SquatArt/>},
   {route:'jacks', title:'Jumping Jacks', time:30, cue:'Open your arms and stance together, then close.', rule:'jumping-jacks-v1', art:<JackArt/>},
+  {route:'pushups', title:'Push-up Battle', time:45, cue:'Face a low camera. Lower from a raised push-up and press back up.', rule:'pushups-v1', art:<PushupArt/>},
 ];
 const arcadeGames = [
   {route:'obstacles', title:'Obstacle Run', time:45, cue:'Step between three lanes and duck under overhead barriers.', rule:'obstacle-run-v1', art:<ArcadeCover/>},
