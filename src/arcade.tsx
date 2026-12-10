@@ -1,0 +1,430 @@
+import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {Camera} from './camera';
+import {SkeletonPreview} from './skeleton';
+import {ArenaAudio} from './arena-audio';
+import {drawCourse, type StagePose} from './arcade-canvas';
+import {ARCADE_RULES, ArcadeTracking, ObstacleRun, type Slot} from './obstacle-run';
+import {COUNTDOWN_MS, ROUND_MS} from './round';
+import {competition, fetchCategories, OnlineSolo, readPlayer, type Category, type OnlineResult} from './competition';
+import './arcade.css';
+
+export function ArcadeCover() {
+  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" aria-hidden="true" stroke="#18151b" strokeWidth="4" strokeLinejoin="round">
+    <rect width="320" height="240" fill="#6900c8"/>
+    <circle cx="234" cy="63" r="40" fill="#ffd900"/>
+    <path fill="#30205b" d="M0 99 41 82l25 12 28-32 31 43 31-24 20 21 26-26 26 28 42-28 50 29v135H0Z"/>
+    <path fill="#7564b3" d="M139 103h43l126 137H12Z"/>
+    <path fill="none" stroke="#fff9ed" d="m153 103-44 137m59-137 44 137M91 157h137M50 200h218"/>
+    <path fill="#f50092" d="M42 166h57v38H42Zm171-15h53v35h-53Z"/>
+    <path fill="none" d="m57 176 27 18m0-18-27 18m169-33 27 16m0-16-27 16"/>
+    <path fill="#00d4e8" d="M128 147h62v-28h-62Z"/>
+    <path fill="none" d="m159 123 0 19m-8-8 8 8 8-8"/>
+    <path fill="#ffd900" d="M148 214v-24h-11v-13l18-16h18l14 17v11h-10v25h-10v-17h-9v17Z"/>
+    <path fill="#f50092" d="M150 172h30v10h-30Z"/>
+    <path stroke="#00d4e8" d="m35 129 17-11m226 7 19 16M86 55l12-8m-38-5 10-5"/>
+  </svg>;
+}
+
+const label = (slot: Slot) => slot.action === 'duck' ? '↓ Duck' :
+  slot.lane === -1 ? '← Step left' : slot.lane === 1 ? 'Step right →' : '↑ Step to center';
+const bestKey = 'motionleague.obstacle-run-v1.best';
+function localBest() {
+  try {
+    const n = Number(localStorage.getItem(bestKey));
+    return Number.isInteger(n) && n >= 0 && n <= 1700 && n % 100 === 0 ? n : 0;
+  } catch { return 0; }
+}
+
+export function Arcade({chrome}: {chrome: ReactNode}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const overlay = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<HTMLCanvasElement>(null);
+  const camera = useRef<Camera | null>(null);
+  const preview = useRef<SkeletonPreview | null>(null);
+  const tracker = useRef(new ArcadeTracking());
+  const run = useRef<ObstacleRun | null>(null);
+  const network = useRef<OnlineSolo | null>(null);
+  const pending = useRef<{session: OnlineSolo; cancel: boolean; complete: boolean} | null>(null);
+  const generation = useRef(0);
+  const audio = useRef(new ArenaAudio());
+  const soundRef = useRef(false);
+  const lastPose = useRef(-Infinity);
+  const posted = useRef(0);
+  const practiceStart = useRef(false);
+  const practiceDuck = useRef(false);
+  const practiceOrigin = useRef<{lane: number; hip: number; feet: number} | null>(null);
+  const [phase, setPhase] = useState<'setup' | 'countdown' | 'active' | 'result' | 'stopped'>('setup');
+  const [status, setStatus] = useState('Camera off');
+  const [message, setMessage] = useState('Enable the camera to begin.');
+  const [tracking, setTracking] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [aspect, setAspect] = useState(4/3);
+  const [calibrated, setCalibrated] = useState(false);
+  const [steps, setSteps] = useState({left: false, right: false, duck: false});
+  const [diag, setDiag] = useState('');
+  const [cpu, setCpu] = useState(false);
+  const [sound, setSound] = useState(false);
+  const [score, setScore] = useState(0);
+  const [best, setBest] = useState(localBest);
+  const [seconds, setSeconds] = useState(45);
+  const [cue, setCue] = useState('Stand upright in center');
+  const [index, setIndex] = useState(0);
+  const [category, setCategory] = useState<Category | null>(null);
+  const [profile, setProfile] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [result, setResult] = useState<OnlineResult | null>(null);
+  const [sending, setSending] = useState(false);
+  const [networkError, setNetworkError] = useState('');
+  const playing = phase === 'countdown' || phase === 'active';
+  const done = phase === 'result' || phase === 'stopped';
+
+  async function send(record: NonNullable<typeof pending.current>) {
+    setSending(true);
+    setNetworkError('');
+    try {
+      const receipt = await record.session.finish(record.cancel, record.complete);
+      if (pending.current === record) setResult(receipt);
+    } catch {
+      if (pending.current === record) setNetworkError('Score confirmation unavailable. Your local score is shown.');
+    } finally {
+      if (pending.current === record) setSending(false);
+    }
+  }
+
+  function dispose(cancel: boolean) {
+    generation.current++;
+    setStarting(false);
+    camera.current?.stop();
+    preview.current?.clear();
+    const session = network.current;
+    network.current = null;
+    if (session) {
+      const record = {session, cancel, complete: !!tracker.current.latest};
+      pending.current = record;
+      void send(record);
+    }
+    tracker.current.lose();
+    setTracking(false);
+    setReady(false);
+    setStatus('Camera off');
+  }
+
+  function stop() {
+    if (run.current) {
+      setScore(run.current.score);
+      run.current = null;
+      setPhase('stopped');
+    }
+    dispose(true);
+    setMessage('Camera stopped. Enable it to recalibrate.');
+  }
+
+  useEffect(() => {
+    let alive = true;
+    if (competition) Promise.all([fetchCategories(), readPlayer()]).then(([categories, player]) => {
+      if (!alive) return;
+      setCategory(categories.find(c => c.id === ARCADE_RULES && c.version === 1 && c.kind === 'slot') ?? null);
+      setProfile(!!player);
+    }).catch(() => { if (alive) setNetworkError('Online service unavailable. Local play is unranked.'); });
+    const hide = () => { if (document.hidden) stop(); };
+    const offline = () => { network.current?.connectionLost(); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') stop(); };
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('orientationchange', stop);
+    window.addEventListener('pagehide', stop);
+    window.addEventListener('offline', offline);
+    window.addEventListener('keydown', escape);
+    return () => {
+      alive = false;
+      generation.current++;
+      camera.current?.stop();
+      audio.current.close();
+      if (network.current) void network.current.finish(true, false).catch(() => {});
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('orientationchange', stop);
+      window.removeEventListener('pagehide', stop);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('keydown', escape);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!playing && !done) return;
+    window.scrollTo(0, 0);
+    document.querySelector('main')?.focus({preventScroll: true});
+  }, [playing, done]);
+
+  function flush(active: ObstacleRun) {
+    while (posted.current < active.results.length) {
+      const event = active.results[posted.current++];
+      if (event.success && event.startedAt !== undefined) {
+        network.current?.claim({start: event.startedAt, end: active.start + event.slot.impact}, event.slot.id);
+        if (soundRef.current) audio.current.play(640);
+      } else if (soundRef.current) audio.current.play(180);
+    }
+  }
+
+  useEffect(() => {
+    let handle = 0;
+    let lastUi = -Infinity;
+    let cueId = -1;
+    let countdown = -1;
+    const prefersMotion = matchMedia('(prefers-reduced-motion: no-preference)');
+    const draw = (now: number) => {
+      const active = run.current;
+      const detector = tracker.current;
+      if (detector.latest && now - lastPose.current > 150) {
+        detector.lose();
+        active?.observe(null, now);
+        preview.current?.clear();
+        setTracking(false);
+        setReady(false);
+        setMessage(detector.message);
+      }
+      if (active) {
+        active.tick(now);
+        flush(active);
+        const slot = active.next;
+        const elapsed = now - active.start;
+        const warned = slot && elapsed >= slot.cue && elapsed < slot.impact;
+        if (warned && cueId !== slot.id) {
+          cueId = slot.id;
+          if (soundRef.current) audio.current.play(400);
+        }
+        if (elapsed < 0) {
+          const remaining = Math.ceil(-elapsed / 1000);
+          if (remaining !== countdown && soundRef.current) audio.current.play(440);
+          countdown = remaining;
+        } else countdown = -1;
+        if (now - lastUi >= 45) {
+          lastUi = now;
+          setPhase(elapsed < 0 ? 'countdown' : 'active');
+          setSeconds(Math.max(0, Math.ceil((elapsed < 0 ? -elapsed : active.end - now) / 1000)));
+          setScore(active.score);
+          setIndex(active.results.length);
+          const lane = detector.latest?.lane;
+          const tooFar = warned && lane != null && (slot.action === 'duck' ? lane !== slot.lane : Math.abs(lane - slot.lane) > 1);
+          setCue(elapsed < 0 ? 'Stand upright in center' : !detector.latest ? 'Tracking lost. Stand upright in view.' :
+            tooFar ? 'Skip this obstacle. Reset to center safely.' : warned ? label(slot) : slot ? 'Get ready for the next cue' : 'Finish line');
+        }
+        if (now >= active.end) {
+          run.current = null;
+          setScore(active.score);
+          try {
+            const previous = localBest();
+            if (active.score > previous) localStorage.setItem(bestKey, String(active.score));
+            setBest(Math.max(previous, active.score));
+          } catch { setBest(n => Math.max(n, active.score)); }
+          dispose(false);
+          setPhase('result');
+        }
+      } else { cueId = -1; countdown = -1; }
+      if (stage.current && active) {
+        const canvas = stage.current;
+        const bounds = canvas.getBoundingClientRect();
+        const ratio = Math.min(devicePixelRatio || 1, 1.5);
+        const width = Math.max(1, Math.floor(bounds.width * ratio));
+        const height = Math.max(1, Math.floor(bounds.height * ratio));
+        if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+        const pose: StagePose = {lane: detector.visualLane,
+          duck: !!(detector.latest && detector.calibration &&
+            detector.latest.hip.y - detector.calibration.hip.y >= .15 * detector.calibration.length)};
+        drawCourse(canvas, now, active, pose, prefersMotion.matches);
+      }
+      handle = requestAnimationFrame(draw);
+    };
+    handle = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(handle);
+  }, []);
+
+  function enable() {
+    if (!video.current || !overlay.current) return;
+    dispose(true);
+    pending.current = null;
+    setResult(null);
+    setSending(false);
+    setNetworkError('');
+    setPhase('setup');
+    setMessage('Face the camera with both feet visible.');
+    setDiag('');
+    setCalibrated(false);
+    setSteps({left: false, right: false, duck: false});
+    practiceStart.current = false;
+    practiceDuck.current = false;
+    practiceOrigin.current = null;
+    tracker.current = new ArcadeTracking();
+    camera.current ??= new Camera(video.current);
+    preview.current ??= new SkeletonPreview(overlay.current);
+    let size = '';
+    let samples: {time: number; valid: boolean; delay: number}[] = [];
+    let report = -Infinity;
+    void camera.current.start(cpu, (frame, inference) => {
+      const dimensions = frame.width + ' × ' + frame.height;
+      if (size && size !== dimensions) {
+        stop();
+        setMessage('Camera framing changed. Enable it again to recalibrate.');
+        return;
+      }
+      if (!size) setAspect(frame.width / frame.height);
+      size = dimensions;
+      const now = performance.now();
+      if (now - frame.time <= 150) preview.current?.draw(frame);
+      else preview.current?.clear();
+      const detector = tracker.current;
+      const observation = detector.observe(frame, now);
+      if (observation === undefined) return;
+      if (observation) lastPose.current = frame.time;
+      if (run.current) {
+        run.current.observe(observation, frame.time);
+        flush(run.current);
+        network.current?.observe(frame.time, !!observation);
+      } else if (observation && detector.calibration) {
+        const base = detector.calibration;
+        if (detector.ready) practiceStart.current = true;
+        if (observation.upright && observation.settled && observation.lane !== null) {
+          const previous = practiceOrigin.current;
+          if (previous && practiceStart.current && Math.abs(observation.lane - previous.lane) === 1 &&
+            Math.abs(observation.hip.x - previous.hip) >= .20 * base.length &&
+            Math.abs(observation.feet - previous.feet) >= .14 * base.length) {
+            if (observation.lane === -1) setSteps(s => s.left ? s : {...s, left: true});
+            if (observation.lane === 1) setSteps(s => s.right ? s : {...s, right: true});
+          }
+          practiceOrigin.current = {lane: observation.lane, hip: observation.hip.x, feet: observation.feet};
+          practiceDuck.current = true;
+        }
+        if (practiceDuck.current && observation.lane === 0 && observation.hip.y - base.hip.y >= .15 * base.length &&
+          observation.shoulder.y - base.shoulder.y >= .18 * base.length &&
+          Math.abs(observation.feet - base.feet) < .12 * base.length &&
+          observation.knee.some((angle, i) => base.knee[i] - angle >= 25)) {
+          practiceDuck.current = false;
+          setSteps(s => s.duck ? s : {...s, duck: true});
+        }
+      } else {
+        practiceOrigin.current = null;
+        practiceDuck.current = false;
+      }
+      samples.push({time: frame.time, valid: !!observation, delay: now - frame.time});
+      while (samples[0].time < frame.time - 5000) samples.shift();
+      if (frame.time - report < 200) return;
+      report = frame.time;
+      setTracking(!!observation);
+      setCalibrated(!!detector.calibration);
+      setReady(!!detector.ready);
+      setMessage(detector.message);
+      const duration = frame.time - samples[0].time;
+      if (duration < 1000) return;
+      let validTime = 0, observed = 0;
+      for (let i = 1; i < samples.length; i++) {
+        const gap = samples[i].time - samples[i-1].time;
+        if (samples[i].valid) observed++;
+        if (gap <= 150 && samples[i].valid && samples[i-1].valid) validTime += gap;
+      }
+      const p95 = samples.map(s => s.delay).sort((a,b) => a-b)[Math.ceil(samples.length*.95)-1];
+      setDiag(size + ' · ' + (observed*1000/duration).toFixed(1) + ' valid pose Hz · ' +
+        (validTime/duration*100).toFixed(1) + '% coverage · ' + p95.toFixed(1) +
+        ' ms p95 callback-to-result proxy · ' + inference.toFixed(1) + ' ms latest inference');
+    }, value => {
+      if (!['GPU','CPU','Waiting for camera permission','Loading pose model','GPU failed. Loading CPU fallback'].includes(value)) stop();
+      setStatus(value);
+    });
+  }
+
+  async function begin(ranked: boolean) {
+    const detector = tracker.current;
+    if (starting || run.current || !detector.ready || !detector.calibration || performance.now() - lastPose.current > 150) return;
+    const serial = ++generation.current;
+    let now = performance.now();
+    if (ranked && category && profile) {
+      setStarting(true);
+      try {
+        const session = await OnlineSolo.open(category, ROUND_MS);
+        if (serial !== generation.current || !detector.ready || performance.now() - lastPose.current > 150) {
+          void session.finish(true, false).catch(() => {});
+          return;
+        }
+        network.current = session;
+        now = session.start - COUNTDOWN_MS;
+      } catch {
+        if (serial !== generation.current || !detector.ready || performance.now() - lastPose.current > 150) return;
+        setNetworkError('Online service unavailable. This round is unranked.');
+        now = performance.now();
+      } finally { if (serial === generation.current) setStarting(false); }
+    }
+    run.current = new ObstacleRun(now, detector.calibration);
+    posted.current = 0;
+    setScore(0);
+    setIndex(0);
+    setSeconds(3);
+    setCue('Stand upright in center');
+    setPhase('countdown');
+  }
+
+  async function toggleSound() {
+    soundRef.current = !soundRef.current && await audio.current.enable();
+    setSound(soundRef.current);
+  }
+
+  const loaded = status === 'GPU' || status === 'CPU';
+  const busy = /waiting|loading/i.test(status);
+  const error = !loaded && !busy && status !== 'Camera off';
+  return <>{!playing && chrome}<main className={playing ? 'game-screen arcade-game' : 'wrap challenge arcade-challenge'} tabIndex={-1}>
+    {!playing && !done && <section className="challenge-intro arcade-intro">
+      <div><a href="#arcade">← Motion Arcade</a><h1>Obstacle Run</h1>
+        <p>Step between three lanes and duck under overhead blocks. Follow the cue, then hold your position as the obstacle arrives.</p></div><ArcadeCover/>
+    </section>}
+    {playing && <div className="game-hud">
+      <div><span>POINTS</span><strong key={score}>{score}</strong></div>
+      <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
+      <div><span>SECONDS</span><strong>{phase === 'countdown' ? 45 : seconds}</strong></div>
+    </div>}
+    <div className={'preview-set' + (done ? ' hidden' : playing ? ' arcade-live' : '')}>
+      <div className="squat-preview" style={playing ? {aspectRatio: aspect} : undefined}>
+        <video ref={video} muted playsInline/><canvas ref={overlay} aria-hidden="true"/>
+        {!loaded && <p className="preview-placeholder">{busy ? status : 'Camera preview'}</p>}
+        {loaded && !playing && <div className="framing-guide" aria-hidden="true"/>}
+      </div>
+      <section className="setup-panel">
+        <h2>Set up your camera</h2><p>Face the camera with both feet visible. Stand in the center with space on both sides. Move comfortably; no jumping needed.</p>
+        <p>Video is processed in your browser. No microphone is requested.</p>
+        <p className={'setup-status' + (error ? ' warning' : '')} role="status">{error
+          ? /denied|notallowed/i.test(status) ? 'Camera permission denied. Allow access in Chrome, then retry.'
+          : status + ' Check the camera and retry.' : loaded ? status + ' · ' + message : status}</p>
+        <div className="controls"><button className="primary" disabled={busy} onClick={enable}>{error ? 'Retry camera' : loaded ? 'Reset camera' : 'Enable camera'}</button>
+          <button onClick={stop}>Stop camera</button><button aria-pressed={sound} onClick={() => void toggleSound()}>Sound {sound ? 'on' : 'off'}</button></div>
+        <details className="diagnostics"><summary>Camera diagnostics</summary>
+          <label><input type="checkbox" checked={cpu} onChange={e => setCpu(e.target.checked)}/> Force CPU on next start</label>
+          <output>{diag}</output>
+        </details>
+      </section>
+    </div>
+    {!playing && !done && <section className="practice-panel">
+      <div><h2>Practice the controls</h2>
+        <p>{!calibrated ? 'Calibrate in the center first.' : 'Try a step left, a step right, and a duck in center. Return to center to start.'}</p>
+        <p aria-live="polite">Left {steps.left ? 'seen' : 'waiting'} · Right {steps.right ? 'seen' : 'waiting'} · Duck {steps.duck ? 'seen' : 'waiting'}</p>
+        {networkError && <p role="status">{networkError}</p>}
+      </div>
+      <div className="controls">
+        <button disabled={!ready || starting} className="primary" onClick={() => void begin(false)}>Start unranked run</button>
+        {category && profile && <button disabled={!ready || starting} onClick={() => void begin(true)}>{starting ? 'Connecting…' : 'Start ranked run'}</button>}
+        {category && !profile && <a href="#rankings">Set a display name for ranked play</a>}
+      </div>
+    </section>}
+    {playing && <>
+      <div className="arcade-stage">
+        <canvas ref={stage} aria-hidden="true"/><span className="stage-index">OBSTACLES {index} / 17</span>
+        {phase === 'countdown' && <div className="countdown" role="status" aria-label={'Starting in ' + seconds}>{seconds}</div>}
+      </div>
+      <div className="game-controls"><p role="status">{cue}</p><button onClick={stop}>Stop camera</button></div>
+    </>}
+    {done && <section className="results-frame" aria-label="Results"><div className="score-ticket">
+      <span className="chip">{result?.state === 'confirmed' ? 'Confirmed' : sending || pending.current && networkError ? 'Pending' : phase === 'stopped' ? 'Cancelled' : 'Unranked'}</span>
+      <h1>{phase === 'stopped' ? 'Run stopped' : 'Run complete'}</h1><p className="result-count">{result?.state === 'confirmed' ? result.score : score}</p>
+      <p>Points out of 1700 · Obstacle Run</p><p>Local personal best: <strong>{best}</strong></p>
+      {sending && <p role="status">Confirming score…</p>}
+      {networkError && <p role="status">{networkError}</p>}
+      <div className="controls"><button className="primary" onClick={enable}>Play again</button>
+        {pending.current && networkError && <button onClick={() => { if (pending.current) void send(pending.current); }}>Retry confirmation</button>}
+        <a className="button" href={result?.state === 'confirmed' ? '#rankings' : '#arcade'}>{result?.state === 'confirmed' ? 'View rankings' : 'Back to Arcade'}</a></div>
+    </div></section>}
+  </main></>;
+}

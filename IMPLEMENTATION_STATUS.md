@@ -1,6 +1,6 @@
 # Implementation status
 
-Current goal: none | Goal 4 delivered on local Supabase; physical acceptance deferred to Goal 7 | Goal 5 not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: none | Goal 5 implementation and automated acceptance complete; physical acceptance deferred to Goal 7 | Goal 6 not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
@@ -8,7 +8,8 @@ Current goal: none | Goal 4 delivered on local Supabase; physical acceptance def
 | 2 | PARTIAL overall; automated acceptance PASS | Build, 18 automated tests and headless Chrome smoke passed; physical acceptance deferred to Goal 7 | Goal 2 automated acceptance commit |
 | 3 | PASS for implementation and automated UI acceptance | Build, 18 regression tests and headless Chrome responsive checks passed | Goal 3 design commit |
 | 4 | PASS on isolated local Supabase | Auth, database/RLS, persistence, duplicate submission, cross-client Realtime and browser checks passed | Goal 4 competition commit |
-| 5–7 | NOT STARTED | — | — |
+| 5 | PASS automated; physical acceptance NOT TESTED | Build, 37 tests, headless Chrome and localhost Supabase slot integration passed | Goal 5 arcade implementation commit |
+| 6–7 | NOT STARTED | — | — |
 | E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
 
 ## Goal 1 acceptance
@@ -89,3 +90,12 @@ Build and 15 automated tests passed, including frame ID deduplication, diagnosti
 - PASS: `node scripts/test-competition.mjs` with loopback CLI public key. Two independent anonymous clients, browser-style auth storage reuse, public empty/disabled category, invalid profile and unauthenticated mutation denial, ownership isolation, direct-write denial, start replay and active-session limit, invalid kind/timing/rep bounds, duplicate/conflicting claims, early and cross-user finish rejection, concurrent idempotent finalization, Realtime delivery to the second client, result fetch after reload, equal-score ties, non-improving result, cancellation and low-coverage unranked outcome. Fixture accounts and category were removed. No production scores inserted.
 - PASS: `npm run build`, `npm test` (18/18), headless Chrome on both configured and unconfigured previews, responsive UI captures in the chat visualization directory under `goal-4`, `git diff --check`.
 - NOT TESTED: hosted Supabase deployment, live physical/ranked exercise, and Realtime between physical devices. The Realtime integration used two actual authenticated SDK clients against localhost. Goal 7 retains physical validation. Goal 5 has not started. Local hosted release configuration is deferred to deployment.
+
+### Goal 5 — Motion Arcade Obstacle Run
+
+- Delivered unranked camera-only arcade play: stable front calibration, both-side visibility, step and duck practice, 3-second countdown, 45-second run, exact 17 scheduled impacts, advance cues, 100 points per slot and maximum 1700. Steps require a new adjacent-lane entry with hip and foot displacement; ducks require an upright origin and a maintained lowering with knee flexion. Misses, stale observations, invalid tracking and prepositioning cannot award points. Original art, Canvas 2D animation, tracking preview, sound off by default, score feedback, Stop, replay and local personal best are included.
+- Preserved existing MediaPipe, frame scheduler, preview smoothing, Fitness Arena detector/scoring and competition client. Added a distinct disabled `obstacle-run-v1` slot category. Arcade results use shared Auth, score receipt and leaderboard services if the category is enabled after validation. No production rankings, multiplayer, counterplay, extra game or fallback enabled.
+- PASS: `npm run build`, `npm test` (37/37), `git diff --check`. Synthetic coverage includes all 17 successes and max score at three render cadences, lane boundaries, misses, stationary/hand/lean rejection, expired/stale/invalid-at-impact samples, no direct skips or prepositioning, duck negatives and camera release/stale callback cleanup. Fitness regressions passed.
+- PASS: `node scripts/test-competition.mjs` on loopback Supabase with the test public key. Applied migration locally using Supabase CLI 3.6.0, verified all 17 SQL timings and the disabled production arcade category, then exercised actual slot award, exact retry, duplicate rejection and a separate test leaderboard. Existing fitness Auth, RLS, idempotency, persistence and Realtime regressions passed. Isolated fixtures were removed.
+- PASS: `MOTIONLEAGUE_ARCADE_FIXTURE=1 MOTIONLEAGUE_SCREENSHOTS=<output-directory> node scripts/squat-browser-smoke.mjs`. Actual headless browser verified both branches, permission denial, readiness gating, responsive layout and reduced motion. Browser-only synthetic landmarks separately exercised the arcade countdown, cue, +100, stop, replay and Escape cleanup. Captured and inspected desktop and mobile screens in the chat visualization directory under `goal-5`, including labelled synthetic stage captures. Corrected hero contrast and preview sizing after inspection. The full 45-second browser fixture also passed normal expiry, result display and local personal best persistence with `MOTIONLEAGUE_FULL_ARCADE=1`.
+- NOT TESTED until Goal 7: physical MacBook and OnePlus front-facing setup, actual foot and duck response, perception latency, ≥15 unique pose Hz, ≥95% required coverage and ≥4/5 valid step/duck outcomes with zero false awards on five negatives each, tracking loss/recovery, long-run/device camera and audio checks. Arcade remains unranked. No Goal 6 work started.

@@ -1,0 +1,23 @@
+.choice-arcade .chip { background: var(--yellow); }
+.branch-hero.arcade-hero { background: var(--purple); color: var(--white); }
+.branch-hero.arcade-hero h1 { color: var(--yellow); text-shadow: 3px 3px var(--ink); }
+.arcade-cover { background: var(--purple); }
+.catalogue-cards { display: flex; flex-wrap: wrap; gap: 16px; }
+.arcade-intro .arcade-cover { background: var(--purple); }
+.arcade-game .game-hud > div:first-child strong { color: var(--yellow); }
+.arcade-stage { position: relative; width: min(100%, 960px); min-height: 160px; height: min(52dvh, 515px); border: 3px solid var(--cyan); border-radius: 18px; overflow: hidden; background: #30205b; }
+.arcade-stage canvas { display: block; width: 100%; height: 100%; transform: none; }
+.stage-index { position: absolute; top: 10px; left: 12px; background: var(--ink); padding: 4px 8px; border-radius: 6px; font: 800 .75rem ui-monospace, monospace; }
+.arcade-game .game-controls p { color: var(--yellow); }
+.arcade-game { position: relative; }
+.game-screen.arcade-game .arcade-live { position: absolute; z-index: 2; right: max(20px, calc((100% - 930px) / 2)); top: 23%; width: clamp(62px, 13vw, 120px); padding: 0; border: 2px solid var(--cyan); border-radius: 9px; }
+.arcade-game .arcade-live .setup-panel { display: none; }
+.arcade-game .arcade-live .squat-preview { width: 100%; }
+.arcade-game .arcade-live video { width: 100%; height: 100%; object-fit: fill; }
+
+.arcade-challenge .squat-preview { background: #30205b; }
+.arcade-challenge .squat-preview video { background: #30205b; }
+@media (max-width: 640px) {
+  .arcade-stage { height: min(49dvh, 350px); }
+}
+.arcade-game .arcade-live video { position: absolute; inset: 0; }

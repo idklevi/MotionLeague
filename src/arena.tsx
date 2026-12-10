@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {Rankings} from './rankings';
+import {Arcade, ArcadeCover} from './arcade';
 
 type ArtKind = 'controller' | 'bolt' | 'watch' | 'weight';
 function Sticker({kind, className = ''}: {kind: ArtKind; className?: string}) {
@@ -45,10 +46,10 @@ export function SquatArt() {
   </svg>;
 }
 
-export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings';
+export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles';
 function currentPage(): Page {
   const hash = location.hash.slice(1);
-  return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' ? hash : 'home';
+  return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' ? hash : 'home';
 }
 
 export function Shell({challenge}: {challenge: (chrome: ReactNode) => ReactNode}) {
@@ -71,11 +72,12 @@ export function Shell({challenge}: {challenge: (chrome: ReactNode) => ReactNode}
     <a className="brand" href="#home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="m6 28 7-16 5 10 8-10-2 15h10" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"/></svg>MotionLeague</a>
     <nav aria-label="Main navigation">
       {([['home','Home'],['fitness','Fitness'],['arcade','Arcade'],['rankings','Rankings']] as const).map(([id, label]) =>
-        <a key={id} href={'#' + id} aria-current={page === id || (page === 'squats' && id === 'fitness') ? 'page' : undefined}>{label}</a>)}
+        <a key={id} href={'#' + id} aria-current={page === id || (page === 'squats' && id === 'fitness') || (page === 'obstacles' && id === 'arcade') ? 'page' : undefined}>{label}</a>)}
     </nav>
   </header>;
   const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
 
+  if (page === 'obstacles') return <Arcade chrome={header}/>;
   if (page === 'squats') return <>{challenge(header)}</>;
   return <>{header}<main className="wrap" tabIndex={-1}>
     {page === 'home' && <>
@@ -92,13 +94,13 @@ export function Shell({challenge}: {challenge: (chrome: ReactNode) => ReactNode}
       </section>
       <section className="choices" aria-label="Choose your arena">
         <a className="choice choice-arcade" href="#arcade">
-          <div><span className="chip">Coming later</span><h2>Yes, I’m lazy!</h2><p>Motion Arcade</p><small>Play. Dodge. Have fun.</small></div><Sticker kind="controller"/>
+          <div><span className="chip">Unranked practice</span><h2>Yes, I’m lazy!</h2><p>Motion Arcade</p><small>Play. Dodge. Have fun.</small></div><Sticker kind="controller"/>
         </a>
         <a className="choice choice-fitness" href="#fitness">
           <div><span className="chip">Solo practice</span><h2>No, let’s move!</h2><p>Fitness Arena</p><small>Make every rep count.</small></div><Sticker kind="weight"/>
         </a>
       </section>
-      <Catalogue title="Pick your challenge"/>
+      <Catalogue title="Pick your challenge" arcade/>
     </>}
     {page === 'fitness' && <>
       <section className="branch-hero">
@@ -108,20 +110,24 @@ export function Shell({challenge}: {challenge: (chrome: ReactNode) => ReactNode}
       <Catalogue title="Fitness challenges"/>
     </>}
     {page === 'rankings' && <Rankings/>}
-    {page === 'arcade' && <section className="notice-panel">
-      <h1>Motion Arcade</h1>
-      <p>Arcade gameplay is coming later. Fitness Arena is open for solo practice.</p>
-      <a className="button primary" href="#fitness">Go to Fitness Arena</a>
-    </section>}
+    {page === 'arcade' && <>
+      <section className="branch-hero arcade-hero">
+        <div><span className="chip">Motion Arcade</span><h1>You are the controller.</h1><p>Move between lanes and duck beneath the blocks.</p></div><ArcadeCover/>
+      </section>
+      <Catalogue title="Arcade challenges" arcade fitness={false}/>
+    </>}
   </main>{footer}</>;
 }
 
-function Catalogue({title}: {title: string}) {
+function Catalogue({title, arcade = false, fitness = true}: {title: string; arcade?: boolean; fitness?: boolean}) {
   return <section className="catalogue">
     <h2>{title}</h2>
-    <article className="activity-card">
+    <div className="catalogue-cards">{fitness && <article className="activity-card">
       <SquatArt/>
       <div><h3>Squat Challenge</h3><p>45 sec · Bodyweight · Solo</p><a className="button primary" href="#squats">Play unranked <span aria-hidden="true">↗</span></a></div>
-    </article>
+    </article>}
+    {arcade && <article className="activity-card"><ArcadeCover/>
+      <div><h3>Obstacle Run</h3><p>45 sec · Step and duck · Solo</p><a className="button primary" href="#obstacles">Play unranked <span aria-hidden="true">↗</span></a></div>
+    </article>}</div>
   </section>;
 }

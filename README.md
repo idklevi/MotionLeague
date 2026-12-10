@@ -52,3 +52,16 @@ MOTIONLEAGUE_TEST_PUBLISHABLE_KEY='<local public key>' node scripts/test-competi
 ```
 
 The suite creates a uniquely named local fixture category and two temporary users, exercises real Auth, PostgREST, PostgreSQL RLS and cross-client Realtime, and removes users and category on exit. It never enables the production squat category. Local-only practice works with no Supabase URL or when online session creation fails. Private multiplayer match history is deferred with rooms and matches.
+
+## Obstacle Run
+
+Open Motion Arcade → Obstacle Run. Face the camera with your full body in view, calibrate upright in the middle, and try the movement controls in practice. Start the 45-second unranked course from center. Step or duck when cued, remain in position through impact, and skip any movement you cannot make comfortably. The local personal best is stored in this browser. The separate `obstacle-run-v1` Supabase category ships disabled pending physical acceptance.
+
+The headless UI fixture runs only when explicitly requested by the smoke script. It intercepts the development camera module inside the test browser and supplies deterministic landmarks without opening a camera. It is not included in the production bundle.
+
+```sh
+MOTIONLEAGUE_ARCADE_FIXTURE=1 node scripts/squat-browser-smoke.mjs
+MOTIONLEAGUE_ARCADE_FIXTURE=1 MOTIONLEAGUE_FULL_ARCADE=1 node scripts/squat-browser-smoke.mjs
+```
+
+Set `MOTIONLEAGUE_SCREENSHOTS` to capture labelled fixture gameplay and responsive setup screenshots.

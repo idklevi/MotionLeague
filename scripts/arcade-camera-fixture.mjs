@@ -1,0 +1,31 @@
+// Used only by the headless smoke script's intercepted dev module.
+// Deterministic landmarks drive the UI without a stream or a real camera.
+window.arcadeFixture ??= {starts: 0, stops: 0, roundStart: Infinity};
+
+export class Camera {
+  timer;
+  start(_cpu, onFrame, status) {
+    this.stop();
+    status('GPU');
+    window.arcadeFixture.starts++;
+    let id = 0;
+    this.timer = setInterval(() => {
+      const time = performance.now();
+      const t = time - window.arcadeFixture.roundStart;
+      const x = t > 1700 ? -63 * Math.min(1, (t - 1700) / 400) : 0;
+      const joints = Array.from({length: 33}, () => ({x: .5, y: .5, visibility: 0}));
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        for (const [index, px, y] of [[11,35,100],[23,22,200],[25,22,290],[27,22,380]]) {
+          joints[index+i] = {x: 1-(320 + x + side*px)/640, y: y/480, visibility: .99};
+        }
+      }
+      onFrame({id: ++id, time, joints, width: 640, height: 480}, 0);
+    }, 50);
+  }
+  stop() {
+    if (this.timer) window.arcadeFixture.stops++;
+    clearInterval(this.timer);
+    this.timer = undefined;
+  }
+}

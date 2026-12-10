@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -33,9 +33,15 @@ try {
   const pending = new Map();
   const errors = [];
   let id = 0;
+  let fixtureModule;
   socket.addEventListener('message', event => {
     const message = JSON.parse(event.data);
-    if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text);
+    if (message.method === 'Fetch.requestPaused' && fixtureModule) {
+      void call('Fetch.fulfillRequest', {requestId: message.params.requestId, responseCode: 200,
+        responseHeaders: [{name: 'content-type', value: 'text/javascript'}], body: fixtureModule})
+        .catch(error => errors.push(String(error)));
+    }
+    if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
     pending.get(message.id)?.(message);
   });
   function call(method, params = {}) {
@@ -56,12 +62,12 @@ try {
     assert.equal(result.exceptionDetails, undefined, expression);
     return result.result.value;
   }
-  async function until(expression) {
-    for (let i = 0; i < 50; i++) {
+  async function until(expression, attempts = 50) {
+    for (let i = 0; i < attempts; i++) {
       if (await evaluate(expression)) return;
       await delay(100);
     }
-    assert.fail('Browser condition timed out: ' + expression);
+    assert.fail('Browser condition timed out: ' + expression + '; ' + await evaluate("JSON.stringify({status:document.querySelector('.setup-status')?.textContent, fixture:window.arcadeFixture})") + '; ' + [...new Set(errors)].slice(0, 3).join(', '));
   }
 
   await call('Runtime.enable');
@@ -92,8 +98,17 @@ try {
   await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Stop camera').click()");
   await until("document.querySelector('[role=status]')?.textContent === 'Camera off'");
   await evaluate("document.querySelector('nav a[href=\"#arcade\"]').click()");
-  await until("document.querySelector('h1')?.textContent === 'Motion Arcade'");
-  assert.equal(await evaluate("document.querySelector('video') === null"), true);
+  await until("document.querySelector('.arcade-hero h1')?.textContent === 'You are the controller.'");
+  await evaluate("document.querySelector('.activity-card a').click()");
+  await until("document.querySelector('h1')?.textContent === 'Obstacle Run'");
+  assert.equal(await evaluate("document.querySelector('video').srcObject === null"), true);
+  assert.equal(await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run').disabled"), true);
+  assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b => b.textContent === 'Start ranked run')"), false);
+  await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Enable camera').click()");
+  await until("document.querySelector('.setup-status').textContent.includes('permission denied')");
+  await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Stop camera').click()");
+  await until("document.querySelector('.setup-status').textContent === 'Camera off'");
+  assert.equal(await evaluate("document.querySelector('video').srcObject === null"), true);
   await evaluate("document.querySelector('nav a[href=\"#rankings\"]').click()");
   await until("document.querySelector('h1')?.textContent === 'Hall of Fame'");
   await until("document.querySelector('main').textContent.includes(" +
@@ -108,7 +123,7 @@ try {
     await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
     for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 760]]) {
       await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
-      for (const [route, selector] of [['home', '.poster'], ['fitness', '.branch-hero'], ['squats', '.challenge-intro'], ['rankings', '.board']]) {
+      for (const [route, selector] of [['home', '.poster'], ['fitness', '.branch-hero'], ['squats', '.challenge-intro'], ['rankings', '.board'], ['arcade', '.arcade-hero'], ['obstacles', '.arcade-intro']]) {
         await call('Page.navigate', {url: origin + '/#' + route});
         await until("document.querySelector(" + JSON.stringify(selector) + ") !== null");
         assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, route + ' at ' + width);
@@ -118,6 +133,49 @@ try {
         await writeFile(join(screenshots, route + '-' + width + '.png'), Buffer.from(capture.data, 'base64'));
       }
     }
+  }
+  if (process.env.MOTIONLEAGUE_ARCADE_FIXTURE) {
+    fixtureModule = (await readFile(new URL('./arcade-camera-fixture.mjs', import.meta.url))).toString('base64');
+    await call('Network.enable');
+    await call('Network.setCacheDisabled', {cacheDisabled: true});
+    await call('Fetch.enable', {patterns: [{urlPattern: '*/src/camera.ts*'}]});
+    await call('Page.navigate', {url: origin + '/?arcade-fixture-preview#obstacles'});
+    await until("location.search === '?arcade-fixture-preview' && !!window.arcadeFixture && document.querySelector('h1')?.textContent === 'Obstacle Run'");
+    await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Enable camera').click()");
+    await until("[...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run')?.disabled === false");
+    await evaluate("window.arcadeFixture.roundStart = performance.now() + 3000; [...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run').click()");
+    await until("document.querySelector('.countdown') !== null");
+    await until("document.querySelector('.game-controls p')?.textContent.includes('Step left')");
+    if (screenshots) {
+      await evaluate("document.body.insertAdjacentHTML('afterbegin', '<div style=\"position:fixed;z-index:9;bottom:0;left:0;background:#fff9ed;color:#18151b;padding:4px\">Synthetic browser fixture</div>')");
+      for (const [width, height] of [[1440,900],[390,844]]) {
+        await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+        assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+        const capture = await call('Page.captureScreenshot', {format: 'png'});
+        await writeFile(join(screenshots, 'game-fixture-' + width + '.png'), Buffer.from(capture.data, 'base64'));
+      }
+    }
+    await until("document.querySelector('.game-hud strong')?.textContent === '100'");
+    if (process.env.MOTIONLEAGUE_FULL_ARCADE) {
+      await until("document.querySelector('h1')?.textContent === 'Run complete'", 470);
+      assert.equal(await evaluate("document.querySelector('.result-count').textContent"), '100');
+      assert.equal(await evaluate("localStorage.getItem('motionleague.obstacle-run-v1.best')"), '100');
+      console.log('Synthetic full arcade browser PASS: actual round expiry, result and local personal best.');
+    } else {
+      await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Stop camera' && b.getBoundingClientRect().height > 0).click()");
+      await until("document.querySelector('h1')?.textContent === 'Run stopped'");
+    }
+    assert.equal(await evaluate("window.arcadeFixture.stops"), 1);
+    await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Play again').click()");
+    await until("window.arcadeFixture.starts === 2");
+    assert.equal(await evaluate("document.querySelector('.result-count') === null"), true);
+    await until("[...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run')?.disabled === false");
+    await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run').click()");
+    await until("document.querySelector('.game-hud strong')?.textContent === '0'");
+    await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+    await until("document.querySelector('h1')?.textContent === 'Run stopped'");
+    assert.equal(await evaluate("window.arcadeFixture.stops"), 2);
+    console.log('Synthetic arcade browser PASS: countdown, step cue, +100, stop, replay reset and Escape cleanup.');
   }
   assert.deepEqual(errors, []);
   console.log('Headless Chrome PASS: challenge and diagnostic load, opt-in camera, denial and stop, start gate, no uncaught exceptions.');

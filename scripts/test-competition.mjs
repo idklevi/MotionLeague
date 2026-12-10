@@ -10,6 +10,8 @@ assert.ok(['127.0.0.1', 'localhost'].includes(new URL(url).hostname), 'Use a loc
 assert.ok(key, 'Set the local publishable or anon key');
 const category = 'test-squat-' + randomUUID();
 const locked = 'fitness-squat-standard-45s-solo-v1';
+const arcade = 'obstacle-run-v1';
+const slotFixture = 'test-arcade-' + randomUUID();
 const container = 'supabase_db_motionleague-local';
 const admin = sql => execFileSync('docker', ['exec', '-i', container, 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'],
   {input: sql, stdio: ['pipe', 'pipe', 'pipe']});
@@ -58,6 +60,12 @@ async function at(s, offset) {
 try {
   admin("insert into public.competition_rules (id,label,version,kind,duration_ms,max_claims,points,min_cycle_ms,max_cycle_ms,enabled) values ('" +
     category + "','Local fixture only',1,'rep',6500,4,1,1500,6500,true);");
+  admin("insert into public.competition_rules (id,label,version,kind,duration_ms,max_claims,points,enabled) values ('" +
+    slotFixture + "','Local arcade fixture',1,'slot',3500,1,100,true); insert into public.challenge_slots values ('" +
+    slotFixture + "',0,200,1700);");
+  const slotSchedule = admin("select slot_id || ':' || cue_ms || ':' || impact_ms from public.challenge_slots where rules_id = 'obstacle-run-v1' order by slot_id;");
+  assert.equal((slotSchedule.toString().match(/\d+:\d+:\d+/g) ?? []).join(','), Array.from({length: 17},
+    (_, i) => i + ':' + (1500 + 2500*i) + ':' + (3000 + 2500*i)).join(','));
   const storage = {
     values: new Map(),
     getItem(k) { return this.values.get(k) ?? null; },
@@ -74,6 +82,8 @@ try {
   await rejected(a.rpc('set_player_name', {p_name: 'x'}), /invalid display name/);
   await rejected(a.rpc('start_solo', {p_request: randomUUID(), p_rules: locked}), /category unavailable/);
   assert.deepEqual(await checked(visitor.from('competition_rules').select('id').eq('id', locked)), []);
+  await rejected(a.rpc('start_solo', {p_request: randomUUID(), p_rules: arcade}), /category unavailable/);
+  assert.deepEqual(await checked(visitor.from('challenge_slots').select('slot_id').eq('rules_id', arcade)), []);
   console.log('PASS anonymous identities, persistence, profile validation, public empty board, production category disabled');
 
   let received;
@@ -139,8 +149,25 @@ try {
   assert.equal((await finish(b, unranked, 0, {p_coverage: 9000})).state, 'unranked');
   assert.deepEqual((await board(visitor)).map(r => [r.position, r.score]), [[1, 1], [1, 1]]);
   console.log('PASS results persist after reload, ties, lower score preserves best, cancellation and insufficient coverage stay unranked');
+  const slots = await begin(a, randomUUID(), slotFixture);
+  const claim = {...event(slots, 0, 400, 1700), p_kind: 'slot'};
+  await rejected(a.rpc('claim_solo', {...claim, p_objective: 1}), /invalid slot/);
+  await rejected(a.rpc('claim_solo', {...claim, p_start_ms: 199}), /invalid slot/);
+  await rejected(a.rpc('claim_solo', {...claim, p_end_ms: 1699}), /invalid slot/);
+  await rejected(a.rpc('claim_solo', claim), /receipt window/);
+  await at(slots, 1730);
+  assert.deepEqual(await Promise.all([checked(a.rpc('claim_solo', claim)), checked(a.rpc('claim_solo', claim))]), [100, 100]);
+  await rejected(a.rpc('claim_solo', {...claim, p_event: randomUUID()}), /duplicate|unique/i);
+  await at(slots, 3520);
+  const arcadeResult = await finish(a, slots, 1);
+  assert.equal(arcadeResult.score, 100);
+  assert.equal((await checked(visitor.rpc('get_leaderboard', {p_rules: slotFixture})))[0].score, 100);
+  assert.equal((await board(visitor))[0].score, 1);
+  assert.deepEqual(await checked(visitor.rpc('get_leaderboard', {p_rules: arcade})), []);
+  console.log('PASS disabled production arcade, exact SQL cue windows, slot receipt timing, duplicate prevention and separate leaderboard');
 } finally {
   await Promise.all(clients.map(c => c.removeAllChannels()));
   if (createdUsers.length) admin("delete from auth.users where id in (" + createdUsers.map(id => "'" + id + "'").join(',') + ");");
-  admin("delete from public.competition_rules where id = '" + category + "';");
+  admin("delete from public.challenge_slots where rules_id = '" + slotFixture + "';");
+  admin("delete from public.competition_rules where id in ('" + category + "','" + slotFixture + "');");
 }
