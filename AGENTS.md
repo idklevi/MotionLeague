@@ -13,6 +13,10 @@
 - Reference image is for visual study only. Create original SVG/CSS illustrations; no screenshot as background, no copying game art, brand logos, unrelated mockup collage or unlicensed assets. Reference folder not in public output.
 - Prefer small, auditable vertical slices. Keep a stable checkpoint; verify build and targeted tests after each meaningful change. On failure, make bounded fixes, then mark PARTIAL/FAIL/BLOCKED, preserve working functionality. Never advance automatically. User controls wall clock. Final 80 min reserved for QA/demo.
 
+## Validation workflow
+- Run automated checks, deterministic landmark fixtures, and headless browser checks independently whenever practical. Synthetic and headless results never satisfy physical gates.
+- Consolidate outstanding live device tests into one Goal 7 session. Mark deferred cases NOT TESTED and keep unvalidated activities unranked. Interrupt the operator only for a critical blocker that cannot be resolved independently. This timing supersedes earlier per-goal live testing instructions.
+
 ## Reporting contract
 At the end of each goal, record actual commands/results, enabled feature flags, PASS/FAIL/NOT TESTED acceptance matrix, physical tests vs synthetic, elapsed time (ask if unknown), changes/decisions, blockers, next human action, Git commit or equivalent rollback point. Explicitly note what was not delivered. Stop; wait for next goal. No claims of complete Scope A until all P0 gates pass.
 

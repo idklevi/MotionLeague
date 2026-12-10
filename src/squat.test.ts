@@ -128,3 +128,39 @@ it('can move calibration to a reliable side while retaining the strict visibilit
   expect(probe.ready).toBe(false);
   expect(probe.cue).toContain('right ankle');
 });
+
+it('expires a bottom hold and requires a new complete cycle', () => {
+  const {probe, hold} = setup();
+  hold(2700, 'top');
+  hold(15100, 'bottom');
+  hold(1000, 'top');
+  expect(probe.count).toBe(0);
+  hold(1700, 'bottom');
+  hold(1000, 'top');
+  expect(probe.count).toBe(1);
+});
+
+it('rejects a fast cycle even when it reaches both endpoints', () => {
+  const {probe, hold} = setup();
+  hold(2700, 'top');
+  hold(500, 'bottom');
+  hold(800, 'top');
+  expect(probe.count).toBe(0);
+  expect(probe.cue).toBe('Cycle too short');
+});
+
+it('rejects repeated and out-of-order observations without advancing calibration', () => {
+  const probe = new SquatProbe();
+  const joints: Joint[] = [];
+  for (const [i, index] of [11, 23, 25, 27].entries()) {
+    joints[index] = {x: .5, y: .2 * (i + 1), visibility: .99};
+  }
+  const frame = {id: 2, time: 50, width: 640, height: 480, joints};
+  probe.observe(frame, 50);
+  for (let i = 1; i <= 60; i++) {
+    expect(probe.observe({...frame, time: 50 + i * 50}, 50 + i * 50)).toBe(false);
+    expect(probe.observe({...frame, id: 2 + i, time: 49}, 50 + i * 50)).toBe(false);
+  }
+  expect(probe.ready).toBe(false);
+  expect(probe.count).toBe(0);
+});

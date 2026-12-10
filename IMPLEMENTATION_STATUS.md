@@ -1,11 +1,11 @@
 # Implementation status
 
-Current goal: 2 | Awaiting combined physical validation | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: none | Goal 2 automated acceptance complete; physical acceptance deferred to Goal 7 | Goal 3 conditionally authorized, not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
 | 1 | PARTIAL — stopped by operator; remaining physical validation deferred to Goal 2 | Build and 8 synthetic tests passed; preliminary Mac Chrome GPU observation | a05db5d |
-| 2 | PARTIAL | Build and 12 automated tests passed; physical acceptance pending | Goal 2 implementation commit |
+| 2 | PARTIAL overall; automated acceptance PASS | Build, 18 automated tests and headless Chrome smoke passed; physical acceptance deferred to Goal 7 | Goal 2 automated acceptance commit |
 | 3–7 | NOT STARTED | — | — |
 | E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
 
@@ -43,7 +43,7 @@ The operator conditionally authorized Goal 2 with the existing camera pipeline a
 | MacBook and OnePlus physical acceptance | NOT TESTED | Combined Goal 1/2 checks in GOALS.md pending operator |
 | Supported camera profile and ranked eligibility | NOT TESTED | Requires physical evidence; challenge is local and unranked |
 
-No physical result was inferred from synthetic cases. Productive elapsed time is awaiting the operator clock. Next human action: run the combined device protocol after opening the challenge. Goal 3 has not started.
+No physical result was inferred from synthetic cases. Productive elapsed time is awaiting the operator clock. Remaining device checks are deferred to Goal 7. Goal 3 has not started.
 
 ### Critical Goal 2 blocker — raw pose output unconfirmed
 
@@ -63,4 +63,11 @@ Both pages now gate inference on presented frame IDs. The fallback uses the vide
 
 Visual skeleton uses a separate timestamp-aware 30 ms EMA and clears on missing poses or stalled input. Scoring retains its independent 55 ms EMA, confidence gates, rep rules and tracking-loss reset. Camera ownership and MediaPipe Lite are preserved. GPU fallback is driven by inference errors rather than downstream overlay or exercise errors.
 
-Build and 15 automated tests passed, including frame ID deduplication, diagnostic reasons and side selection without lowering confidence. Updated live challenge alignment, readiness, pose Hz, coverage, reps, recovery, replay, CPU and OnePlus checks remain NOT TESTED. Goal 2 stays PARTIAL. Retest the challenge on both devices per GOALS.md, starting with the same Mac GPU framing that produced the live diagnostic result. No Goal 3 work started.
+Build and 15 automated tests passed, including frame ID deduplication, diagnostic reasons and side selection without lowering confidence. Updated live challenge alignment, readiness, pose Hz, coverage, reps, recovery, replay, CPU and OnePlus checks remain NOT TESTED. Goal 2 stays PARTIAL. The later operator confirmation and updated test schedule are recorded below. No Goal 3 work started.
+
+### Goal 2 closeout — automated acceptance PASS, physical acceptance deferred
+
+- Operator confirmed the updated challenge skeleton works and follows their movements. This is a live overlay observation. Delegate, device metrics and scored-movement acceptance were not reported for this observation.
+- `npm test` passed 18/18 across three suites. Deterministic landmarks cover calibration, complete and incomplete reps, posture negatives, bounce/duplicate suppression, too-fast and timed-out cycles, repeated/out-of-order/stale observations and tracking recovery. Separate automated checks cover presented frame deduplication and round clock/scoring boundaries.
+- `npm run build` passed. `node scripts/squat-browser-smoke.mjs` passed against local Vite in Chrome with camera permission denied. It checks both pages, initial camera opt-in, the disabled start gate before calibration and after denial, Stop resetting the denial state, and uncaught exceptions. Initial DevTools permission descriptor was rejected; the corrected descriptor passed. No camera feed was simulated.
+- NOT TESTED until Goal 7: supported-framing pose Hz and coverage by device/view, physical latency, physical valid/invalid rep counts, live recovery, GPU/CPU and stop/replay checks not already observed, and OnePlus physical validation. Preserve local unranked status. Goal 3 is conditionally authorized and has not started.
