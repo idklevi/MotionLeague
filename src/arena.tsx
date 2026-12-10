@@ -3,6 +3,7 @@ import {AdvancedCameraSettings} from './game-entry';
 import {AudioSettings} from './audio-settings';
 import {ArcadeCover} from './arcade-art';
 
+const PhysTris=lazy(()=>import('./phystris'));
 const LIVE_RIVAL=import.meta.env.VITE_LIVE_RIVAL_VALIDATION === 'true';
 const PRIVATE_DUEL = import.meta.env.VITE_PRIVATE_DUEL_VALIDATION === 'true';
 const Duel = lazy(() => import('./duel').then(module => ({default: module.Duel})));
@@ -66,12 +67,13 @@ export function JackArt() {
   </svg>;
 }
 
-export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'jacks' | 'rapid-dodge' | 'duel' | 'settings' | 'rival';
+export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'jacks' | 'rapid-dodge' | 'duel' | 'settings' | 'rival' | 'phystris';
 function currentPage(): Page {
   const hash = location.hash.slice(1).split('?')[0];
   if (PRIVATE_DUEL && hash === 'duel') return 'duel';
   if (PRIVATE_DUEL && LIVE_RIVAL && hash==='rival') return 'rival';
   if (hash === 'settings') return 'settings';
+  if (hash === 'phystris') return 'phystris';
   return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' || hash === 'jacks' || hash === 'rapid-dodge' ? hash : 'home';
 }
 
@@ -101,6 +103,7 @@ export function Shell() {
   const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
 
   const loader = <main className="wrap"><p className="notice-panel" role="status">Loading arena…</p></main>;
+  if (page==='phystris') return <Suspense fallback={<>{header}{loader}</>}><PhysTris/></Suspense>;
   if (PRIVATE_DUEL && (page==='duel' || page==='rival')) return <Suspense fallback={loader}><Duel key={page} chrome={header} rival={page==='rival'}/></Suspense>;
   if (page === 'obstacles' || page === 'rapid-dodge' || page === 'squats' || page === 'jacks') return <Suspense fallback={<>{header}{loader}</>}>
     {page === 'obstacles' || page === 'rapid-dodge' ? <Arcade key={page} chrome={header} rapid={page === 'rapid-dodge'}/> :
@@ -170,6 +173,11 @@ function Catalogue({title, arcade = false}: {title: string; arcade?: boolean; fi
           {PRIVATE_DUEL && game.route==='obstacles' && <a className="button" href="#duel?activity=obstacle-duel-v1">Tactical Duel</a>}
         </div>
       </div>
-    </article>)}</div>
+    </article>)}{arcade && <article className="activity-card">
+      <div className="phystris-cover" aria-hidden="true"><span>▦</span><i/><i/><i/><i/><i/></div>
+      <div><h3>PhysTris</h3><p>Stack falling blocks with motion, keyboard or touch controls.</p>
+        <div className="controls mode-links"><a className="button primary" href="#phystris">Play PhysTris</a></div>
+      </div>
+    </article>}</div>
   </section>;
 }

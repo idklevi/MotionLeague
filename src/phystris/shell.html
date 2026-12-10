@@ -1,0 +1,22 @@
+
+<header class="top"><div class="shell nav"><a class="brand" href="#arcade" aria-label="Back to Motion Arcade"><i aria-hidden="true">▦</i> PHYSTRIS<span>.</span></a><nav aria-label="Main"><button data-dialog="modes">Modes</button><button data-dialog="scores">Scores</button><button data-dialog="help">How to play</button></nav><button class="settings" data-dialog="settings" aria-label="Settings">⚙ <span>Settings</span></button></div></header>
+<main class="shell">
+<section class="intro"><div><div class="kicker">● &nbsp; MOTION ARCADE</div><h1>PhysTris<span>.</span></h1><p>A falling-block arcade game that moves with you.</p></div><button class="mode-select" data-dialog="modes"><span>GAME MODE</span><strong id="phystris-mode-name">Classic Motion</strong><b aria-hidden="true">⌄</b></button></section>
+<section class="station" aria-label="Game station">
+<aside class="left">
+<section class="card score-card"><h2>Score</h2><strong id="phystris-score">000000</strong><div class="best">BEST <b id="phystris-best">0</b></div></section>
+<section class="card meter"><div><h2>Level</h2><strong id="phystris-level">01</strong></div><div><h2>Lines</h2><strong id="phystris-lines">00</strong></div></section>
+<section class="card hold-card"><h2>Hold <kbd>C</kbd></h2><canvas id="phystris-hold" width="100" height="50" aria-label="Held piece"></canvas></section>
+<section class="card runtime"><h2>Run time</h2><strong id="phystris-time">00:00</strong><p id="phystris-combo"></p></section>
+</aside>
+<div class="center"><div class="board-top"><span><i></i> PLAYFIELD</span><div><button id="phystris-restart" aria-label="Restart game" title="Restart">↻</button><button id="phystris-pause" aria-label="Pause game" title="Pause">Ⅱ</button></div></div>
+<div class="board-wrap"><canvas id="phystris-board" width="260" height="520" aria-label="Falling-block game board"></canvas><div id="phystris-overlay" class="overlay"><div class="ready-icon" aria-hidden="true">▦</div><div class="kicker" id="phystris-overlay-label">CLASSIC MOTION</div><h2 id="phystris-overlay-title">Ready to play?</h2><p id="phystris-overlay-info">Move your body or use the keys.<br>Stack blocks and clear complete rows.</p><button id="phystris-play" class="primary">▶ &nbsp; Play now</button><button id="phystris-camera-play" class="secondary">Use camera</button></div></div>
+<div class="touch" aria-label="Game controls"><button data-action="left" aria-label="Move left">←</button><button data-action="right" aria-label="Move right">→</button><button data-action="ccw" aria-label="Rotate counterclockwise">↶</button><button data-action="cw" aria-label="Rotate clockwise">↷</button><button data-action="down" aria-label="Soft drop">↓</button><button data-action="drop" aria-label="Hard drop">⤓</button><button data-action="hold" aria-label="Hold piece">C</button></div></div>
+<aside class="right">
+<section class="card"><h2>Next pieces</h2><div class="previews"><canvas width="90" height="43" aria-label="Next piece"></canvas><canvas width="90" height="43" aria-label="Second upcoming piece"></canvas><canvas width="90" height="43" aria-label="Third upcoming piece"></canvas></div></section>
+<section class="card camera-card"><h2>Motion camera</h2><div class="camera-feed"><video id="phystris-video" autoplay muted playsinline hidden></video><div id="phystris-camera-placeholder" aria-hidden="true"><span>◎</span></div></div><p id="phystris-tracking" role="status">Camera off</p><p id="phystris-gesture" class="gesture-label" aria-label="Latest recognized gesture"></p><button id="phystris-camera-toggle" class="secondary">Enable camera</button></section>
+<section class="card hints"><h2>Quick controls</h2><dl><div><dt>Move</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Rotate</dt><dd><kbd>Z</kbd> <kbd>↑</kbd></dd></div><div><dt>Soft drop</dt><dd><kbd>↓</kbd></dd></div><div><dt>Hard drop</dt><dd><kbd>Space</kbd></dd></div></dl></section>
+</aside></section>
+</main>
+<footer class="shell"><span>PHYSTRIS<span class="mint">.</span> &nbsp; / &nbsp; MOTION ARCADE</span><div><button data-dialog="privacy">Privacy</button><button data-dialog="credits">Credits</button></div></footer>
+<dialog id="phystris-dialog"><div class="dialog-head"><h2 id="phystris-dialog-title"></h2><button id="phystris-close" aria-label="Close dialog">×</button></div><div id="phystris-dialog-content"></div></dialog>

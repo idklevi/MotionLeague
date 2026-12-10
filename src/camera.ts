@@ -11,13 +11,19 @@ function resolveVisionFiles() {
   });
 }
 
+export type CameraProfile = {
+  width: number; height: number; frameRate: number; maxFrameRate?: number;
+  detectionConfidence?: number; trackingConfidence?: number;
+  minIntervalMs?: number; inferenceRatio?: number;
+};
+
 export class Camera {
   private generation = 0;
   private stream?: MediaStream;
   private model?: PoseLandmarker;
   private cancel?: () => void;
 
-  constructor(private video: HTMLVideoElement) {}
+  constructor(private video: HTMLVideoElement, private profile?: CameraProfile) {}
 
   stop() {
     this.generation++;
@@ -44,8 +50,11 @@ export class Camera {
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw Error('Open this probe on localhost or trusted HTTPS.');
       status('Waiting for camera permission');
+      const profile=this.profile;
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false, video: { facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 30} }
+        audio: false, video: {facingMode:'user', width:{ideal:profile?.width ?? 640},
+          height:{ideal:profile?.height ?? 480},frameRate:{ideal:profile?.frameRate ?? 30,
+            ...(profile?.maxFrameRate ? {max:profile.maxFrameRate} : {})}},
       });
       if (!current()) {
         stream.getTracks().forEach(track => track.stop());
@@ -63,6 +72,8 @@ export class Camera {
         const model = await PoseLandmarker.createFromOptions(files, {
           baseOptions: { modelAssetPath: POSE_MODEL_PATH, delegate },
           runningMode: 'VIDEO', numPoses: 1, outputSegmentationMasks: false,
+          minPoseDetectionConfidence: profile?.detectionConfidence,
+          minTrackingConfidence: profile?.trackingConfidence,
         });
         if (current()) this.model = model;
         else model.close();
@@ -77,14 +88,14 @@ export class Camera {
       if (!current()) return;
       status(delegate);
       const frames = new FrameGate();
-      let id = 0;
+      let id = 0, nextInference=-Infinity;
       const schedule = () => {
         if (!current()) return;
         this.cancel = scheduleVideoFrame(this.video, run);
       };
       const run = (time: number, presented: number) => {
         if (!current()) return;
-        if (!this.model || this.video.readyState < 2 || !frames.accept(presented)) {
+        if (!this.model || this.video.readyState < 2 || time<nextInference || !frames.accept(presented)) {
           schedule();
           return;
         }
@@ -106,8 +117,9 @@ export class Camera {
           return;
         }
         try {
-          onFrame({id: ++id, time, width: this.video.videoWidth, height: this.video.videoHeight,
-            joints}, performance.now() - before);
+          const inference=performance.now()-before;
+          nextInference=time+Math.max(profile?.minIntervalMs ?? 0,inference*(profile?.inferenceRatio ?? 0));
+          onFrame({id: ++id,time,width:this.video.videoWidth,height:this.video.videoHeight,joints},inference);
           schedule();
         } catch (error) { fail(error); }
       };

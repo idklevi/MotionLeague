@@ -1,0 +1,31 @@
+# PhysTris integration and tracking audit
+
+## Reference and permissions
+
+The browser implementation was retrieved from the operator-authorized [PhysTris Motion Arcade site](https://phystris-motion-arcade.blitheepoch128.chatgpt.site/). Its served HTML, six imported modules, stylesheet, icon, manifest and service worker were inspected. The reported Windows checkout and commit `1f6733c` were not accessible on this Mac. Sites did not list an editable checkout. The served bytes are the verified source baseline and must not be attributed to an unverified Git revision.
+
+The [SherlockWalker repository](https://github.com/SherlockWalker/phystris) was cloned with all 20 commits and inspected at `386f163`. No reuse license was found in the working tree or Git history. No source, graphics, binaries or bundled model were imported from it. The upstream dependency and installation files use OpenCV, Python MediaPipe, FastAPI, Uvicorn and Pynput. The repository is a controller prototype, with no local falling-block engine to extract.
+
+## Tracking differences
+
+| Layer | SherlockWalker reference | Authorized browser implementation | MotionLeague |
+|---|---|---|---|
+| Capture/inference | Fixed OpenCV camera index 1, mirrored BGR-to-RGB frames, async MediaPipe LIVE_STREAM, bundled model whose installer references Full | Browser 480 × 360 at 24 fps ideal, capped at 30, MediaPipe .21 Lite, GPU then CPU, .55 detection/tracking thresholds, video-time dedupe with cost-sensitive pacing | Browser 640 × 480 at 30 fps ideal, MediaPipe .17 Lite, GPU then CPU, unique presented-frame gate and 150 ms freshness checks |
+| Controls | Any landmark above .5 visibility can enter a corner box. One-shot rotation at .40 s cooldown, lateral .35 s DAS/.12 s ARR, vertical frame lines for postures and 1.2 s jump window. Emits OS keys. | Shoulder-width reference after 12 neutral observations, .55 visible shoulders, body-relative hand/lean/head/hip thresholds, 78/140 ms activation dwell, 240 ms cross-action cooldown, configurable held repeats and neutral re-arm | Activity-specific pose gates and movement phases. Squat requires a complete measured cycle. Jacks requires coordinated limbs. Arcade requires lateral displacement and timed obstacle qualification. |
+| Loss/calibration | No learned neutral. Soft drop released on missing pose; shutdown clears OS keys. | Shoulder-only calibration supports seated play, optional current-pose fallback after 8.5 s. Gesture loss resets held classification after 550 ms; gameplay pauses after 900 ms and resumes after neutral recovery. | Detection and movement qualification tracked separately, never score stale frames, resume only after required joints return. |
+
+The browser implementation is more permissive in the joints it needs because lateral leaning and hand gestures are valid game inputs. That explains easier setup for PhysTris on paper. It is not evidence that its pose model detects better or that raising a hand should qualify an existing fitness rep or timed lane dodge.
+
+## Reuse and adaptations
+
+- `src/phystris/{engine,gestures,render,storage}.mjs` are byte-for-byte copies of authorized served modules. All seven solo mode configurations, seeded bag, scoring, hold, collision, rotation, drop, line clear, ghost and rendering remain intact.
+- The authorized app, synthesized audio and stylesheet were adapted for route-local mounting, shared MotionLeague audio preferences, scoped styling and cleanup. The standalone service worker is not registered by the SPA. No third-party graphics, recordings or fonts were added.
+- The camera adapter preserves the standalone MediaPipe Lite model choice, confidence settings and cost-sensitive pacing with MotionLeague's existing camera ownership, option profile and presented-frame scheduler. It uses the repo's pinned .17 runtime. The .21 original remains independently runnable at the reference site. Original MotionLeague modes retain their default camera profile and qualification rules.
+- Local scores preserve mode, input type and Daily Challenge date. Offline play is verified separately from cold offline installation.
+- Clean rollback baseline before integration is `ba58eb9`. Do not remove the standalone deployment.
+
+## Baseline evidence
+
+The published reference entered keyboard gameplay in Chrome. On the extracted local standalone, all seven modes entered play, accepted keyboard input and paused. Entry time including fixed countdown and harness interactions was 1,847–1,857 ms. A 12-second experiment with a public MediaPipe static image under SwiftShader returned one valid inference (first callback 885 ms, inference 4,946 ms), no calibration and no unexpected actions. That run is too small and too artificial to compare native GPU performance or live movement.
+
+The public Python checkout was inspected but not launched with OS macros or a physical camera. No physical operator evidence has been added.
