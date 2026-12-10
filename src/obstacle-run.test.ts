@@ -199,3 +199,18 @@ it('checks practice using scored displacement and rejects leaning, loss and plan
   move(0,0,1);
   expect(practice.progress.duck).toBe(true);
 });
+
+it('keeps the neutral reference through projected shoulder narrowing during a duck',()=>{
+  const {tracker}=setup();
+  const base=tracker.calibration;
+  for(let i=0;i<30;i++){
+    const now=2400+i*50;
+    const depth=Math.min(1,i/10);
+    const frame=fixture(now,100+i,0,0,depth);
+    for(const index of [11,12]) frame.joints[index].x=.5+(frame.joints[index].x-.5)*(1-.4*depth);
+    expect(tracker.observe(frame,now)).toBeTruthy();
+    expect(tracker.calibration).toBe(base);
+  }
+  expect(tracker.ready).toBe(false);
+  expect(tracker.visible).toBe(true);
+});

@@ -176,3 +176,33 @@ it.each([[.65,.06],[1.13,-.06]])('keeps full-cycle scoring at scale %d and camer
   hold(1200,'top');
   expect(probe.count).toBe(1);
 });
+
+it('tracks a dynamic diagonal squat through projection changes and modest foot drift', () => {
+  const probe = new SquatProbe();
+  let time = 0;
+  function frames(count: number, depth: (i: number) => number, occluded = false) {
+    for (let i = 0; i < count; i++) {
+      time += 33;
+      const d = depth(i);
+      const jitter = Math.sin(time / 23) * 1.4;
+      const joints: Joint[] = [];
+      [[200-50*d,80+80*d],[200-60*d,180+110*d],
+        [200+35*d,280+10*d],[200+34*d,380]].forEach(([x,y], j) => {
+        joints[[11,23,25,27][j]] = {x:(x+.09*(y-240)+jitter)/640,y:y/480,visibility:occluded && j===2 ? .3 : .95};
+      });
+      probe.observe({id:time,time,joints,width:640,height:480},time);
+      expect(probe.valid).toBe(!occluded);
+    }
+  }
+  const lower = (i: number) => Math.min(1, i / 20);
+  const rise = (i: number) => Math.max(0, 1-i / 25);
+  frames(80, () => 0);
+  expect(probe.ready).toBe(true);
+  frames(32, lower);
+  frames(2, () => 1, true);
+  frames(45, rise);
+  expect(probe.count).toBe(0);
+  frames(35, lower);
+  frames(40, rise);
+  expect(probe.count).toBe(1);
+});

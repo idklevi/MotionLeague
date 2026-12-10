@@ -357,7 +357,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       while (samples[0].time < frame.time - 5000) samples.shift();
       if (frame.time - report < 400) return;
       report = frame.time;
-      setTracking(!!observation);
+      setTracking(detector.visible);
       setCalibrated(!!detector.calibration);
       setReady(!!detector.ready);
       setMessage(detector.message);
@@ -442,7 +442,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     {playing && duel && <DuelBoard game={duel}/>}
     {playing && <div className="game-hud">
       <div><span>{duel || network.current ? 'DETECTED POINTS' : 'POINTS'}</span><ScoreValue value={score}/></div>
-      <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
+      <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Body detected' : 'Tracking unavailable'}</span>
       <div><span>SECONDS</span><strong>{phase === 'countdown' ? activity.duration / 1000 : seconds}</strong></div>
     </div>}
     {playing && <ScoreFeedback events={feedback.events}/>}

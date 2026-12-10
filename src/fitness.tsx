@@ -56,7 +56,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   const round = useRef<SquatRound | null>(null);
   const [phase, setPhase] = useState<'practice' | 'countdown' | 'active' | 'finished' | 'cancelled'>('practice');
   const [seconds, setSeconds] = useState(duration / 1000);
-  const movementTrail = useRef<{from:string;to:string}[]>([]);
+  const movementTrail = useRef<{time:number;from:string;to:string;checks:object}[]>([]);
   const lastMovement = useRef('waiting');
   const [ready, setReady] = useState(false);
   const [score, setScore] = useState(0);
@@ -192,6 +192,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
         probe.current.lose();
         duelRef.current?.cameraReady(false);
         setReady(false);
+        setTracking(false);
         setCue(probe.current.cue);
       }
       const current = round.current;
@@ -308,7 +309,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
         setCue(detector.cue);
       }
       if (detector.cue!==lastMovement.current) {
-        movementTrail.current = [...movementTrail.current.slice(-15),{from:lastMovement.current,to:detector.cue}];
+        movementTrail.current = [...movementTrail.current.slice(-23),{time:frame.time,from:lastMovement.current,to:detector.cue,checks:detector.diagnostics()}];
         lastMovement.current = detector.cue;
       }
       duelRef.current?.cameraReady(detector.ready);
@@ -384,7 +385,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     {playing && duel && <DuelBoard game={duel}/>}
     {playing && <div className="game-hud">
       <div><span>{duel || online.current ? 'DETECTED REPS' : 'REPS'}</span><ScoreValue value={score}/></div>
-      <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
+      <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Body detected' : 'Tracking unavailable'}</span>
       <div><span>SECONDS</span><strong>{phase === 'countdown' ? duration / 1000 : seconds}</strong></div>
     </div>}
     {playing && <ScoreFeedback events={feedback.events}/>}

@@ -100,11 +100,13 @@ export class JackProbe {
     const instant = measure(points);
     this.current = instant;
     this.knees = [kneeAngle(points[4],points[6],points[8]),kneeAngle(points[5],points[7],points[9])];
-    if (!(instant.torso > 1 && instant.width >= instant.torso * .35)) {
-      this.lose('Face the camera and stay fully in view.');
-      return false;
-    }
+    this.valid = true;
     if (!this.baseline) {
+      if (!(instant.torso > 1 && instant.width >= instant.torso * .35)) {
+        this.samples = [];
+        this.cue = 'Face the camera to calibrate.';
+        return false;
+      }
       const upright = this.knees.every(angle=>angle>=155);
       if (!upright || instant.separation > instant.width * 1.1 || instant.wrists.some(y => y < instant.torso * .15)) {
         this.samples = [];
@@ -113,9 +115,7 @@ export class JackProbe {
         return false;
       }
       const first = this.samples[0];
-      if (!first || Math.abs(instant.width / first.width - 1) > .12 ||
-          Math.abs(instant.center - first.center) > .15 * first.width ||
-          Math.abs(instant.torso / first.torso - 1) > .12) {
+      if (!first || Math.abs(instant.center - first.center) > .40 * first.width) {
         this.samples = [];
         this.calibrationStart = frame.time;
       }
@@ -127,10 +127,6 @@ export class JackProbe {
       this.samples = [];
     }
     const base = this.baseline;
-    if (Math.abs(instant.width / base.width - 1) > .25 || Math.abs(instant.torso / base.torso - 1) > .3) {
-      this.lose('Framing changed. Face forward or reset the camera.');
-      return false;
-    }
     const alpha = this.filtered ? -Math.expm1(-dt / 55) : 1;
     this.filtered = points.map((p,i) => {
       const old = this.filtered?.[i];

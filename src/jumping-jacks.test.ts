@@ -110,3 +110,24 @@ it.each([[.64,.04],[1.1,-.04]])('keeps complete jacks and rejects arm-only at sc
   test.observe('closed',650);
   expect(test.points()).toBe(1);
 });
+
+it.each(['open','step'] as const)('retains calibration through a dynamic %s with torso projection change', open => {
+  const probe = new JackProbe();
+  let id = 0;
+  let awarded = 0;
+  for (let i = 0; i < 145; i++) {
+    const time = ++id * 33;
+    const progress = Math.max(0, Math.min(1, (i-80)/12, (130-i)/12));
+    const frame = fixture(id,time,'closed');
+    const target = fixture(id,time,open);
+    frame.joints = frame.joints.map((joint,index) => {
+      const end = target.joints[index];
+      const torsoShift = index===11 || index===12 ? .075 : 0;
+      return {...joint,x:joint.x+(end.x-joint.x)*progress+.002*Math.sin(i+index),
+        y:joint.y+(end.y-joint.y+torsoShift)*progress};
+    });
+    if (probe.observe(frame,time)) awarded++;
+    expect(probe.valid).toBe(true);
+  }
+  expect(awarded).toBe(1);
+});

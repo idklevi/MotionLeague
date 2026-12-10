@@ -23,6 +23,14 @@ Current goal: physical movement recognition and calibration repair, active pendi
 - Isolated Worker `0086295b-4184-4f4e-a898-168b7b0c0224` served the matching HTTPS artifact. Hosted Chrome passed four activity routes, permission denial and cleanup, the ranking gate and the request audit. The optional hosted model-boot run did not complete. Production and database were untouched.
 - Revised-preview physical acceptance is **NOT TESTED** for calibration, movement recognition, start and scored gameplay. Natural posture, camera angle and distance, clothing, lighting and background variation require live evidence. See [Physical validation log](docs/PHYSICAL_VALIDATION_LOG.md).
 
+### Follow-up physical failure and reliability redesign
+
+- Rapid Dodge physical onboarding/practice and timed Squat Challenge physical scoring are **FAIL, pending successful retest**. The squat's legacy “Framing changed” branch fired when its standing ankle anchor drifted or projected leg length changed. The previous log does not contain the measurement needed to identify which predicate fired.
+- Squat now separates landmark availability, neutral setup and cycle scoring. It uses a local neutral origin per cycle and ankle-relative hip drop. Excessive travel during a cycle rejects the rep without reporting lost tracking. Arcade and jacks retain standing proportions through expected lateral, duck and open movements. Projected shoulder width and torso/leg changes no longer invalidate live calibration.
+- Actual frame-size changes retain explicit recalibration or round cancellation. A same-resolution camera move and a player moving within frame cannot always be distinguished from one pose stream. Required landmarks exiting frame, falling below confidence or arriving stale interrupt scoring immediately. Fresh neutral observations rearm using the retained calibration. No standalone background-person or same-resolution camera-motion detector was verified.
+- Solo arcade practice is optional. Multiplayer uses the same detectors, keeps scheduled clocks synchronized through short interruptions, and sends the existing incomplete-result signal when tracking coverage or receipt rules fail. No scoring protocol, category or database changes.
+- Automated build and 73 regression tests passed. Dynamic fixtures cover a diagonal squat with ankle drift and jitter, interrupted-cycle rejection and recovery, duck with shoulder narrowing, and jump/step-jack cycles with changed projected torso height. Local Chrome passed Rapid Dodge readiness, diagnostic capture, countdown, +100, stop and replay, plus Squat Challenge countdown, scoring and results. Hosted Chrome passed all four route/denial checks and the ranking gate. The isolated HTTPS artifact matched Worker version `8bbb0dce-a09b-40b8-8baf-3476dd2451c3`. Physical camera angles, background people and live recovery still require retesting.
+
 ## Goal 1 acceptance
 
 | Gate | Result | Evidence |

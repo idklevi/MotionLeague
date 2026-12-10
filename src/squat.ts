@@ -23,7 +23,8 @@ export class SquatProbe {
   private filter?: Point[];
   private samples: { t: number; hip: number; ankle: Point; length: number }[] = [];
   private baseline?: { hip: number; ankle: Point; length: number };
-  private start?: { t: number; angle: number };
+  private start?: { t: number; angle: number; hip: number; ankle: Point };
+  private neutral?: { hip: number; ankle: Point };
   private standingAngle = 180;
   private bottom = false;
   private ascending = false;
@@ -34,30 +35,31 @@ export class SquatProbe {
 
   diagnostics() {
     const base = this.baseline, points = this.filter;
+    const origin = this.start ?? this.neutral ?? base;
     return {
       calibration: base ? 'complete' : 'collecting',
       classification: this.start ? this.ascending ? 'ascending' : this.bottom ? 'bottom' : 'descending' :
         this.armed ? 'armed' : 'neutral',
       readiness: this.ready ? 'ready' : this.cue,
       kneeAngles: {visible:this.angle,standing:this.standingAngle},
-      normalized: base && points ? {hipDrop:(points[1].y-base.hip)/base.length,
-        ankleDisplacement:distance(points[3],base.ankle)/base.length} : null,
+      normalized: base && origin && points ? {hipDrop:(points[1].y-origin.hip-(points[3].y-origin.ankle.y))/base.length,
+        ankleDisplacement:distance(points[3],origin.ankle)/base.length} : null,
       requiredJointConfidence: this.confidence,
       thresholds: {visibility:this.baseline ? .65 : .70,standingKnee:160,departureKnee:145,
-        bottomKnee:105,excursion:50,hipDrop:.15,anchorRadius:.12,ageMs:150},
+        bottomKnee:105,excursion:50,hipDrop:.15,cycleAnkleTravel:.24,ageMs:150},
     };
   }
 
   get ready() {
     return this.valid && this.armed && !this.start && this.angle >= 160 &&
-      !!this.baseline && !!this.filter &&
-      Math.abs(this.filter[1].y - this.baseline.hip) <= .07 * this.baseline.length;
+      !!this.baseline;
   }
 
   lose(reason = 'Tracking lost. Return to standing in frame.') {
     this.valid = false;
     this.cue = reason;
     this.filter = this.start = this.dwell = undefined;
+    this.neutral = undefined;
     this.bottom = this.ascending = this.armed = false;
     this.fresh = 0;
     this.angle = NaN;
@@ -66,12 +68,13 @@ export class SquatProbe {
   }
 
   observe(frame: PoseFrame, now: number) {
-    if (frame.id <= this.id || frame.time <= this.time) return false;
+    this.completedCycle = undefined;
+    if (!Number.isFinite(frame.time) || frame.id <= this.id || frame.time <= this.time) return false;
     const gap = frame.time - this.time;
     this.id = frame.id;
     this.time = frame.time;
     if (gap > 150) this.lose();
-    if (now - frame.time > 150) {
+    if (frame.time > now || now - frame.time > 150 || !(frame.width > 0 && frame.height > 0)) {
       this.lose('Camera observations are delayed. Hold still while tracking recovers.');
       return false;
     }
@@ -114,8 +117,8 @@ export class SquatProbe {
     const [shoulder, hip, knee, ankle] = points;
     const angle = kneeAngle(hip, knee, ankle);
     const length = distance(hip, knee) + distance(knee, ankle);
-    if (!Number.isFinite(angle) || shoulder.y >= hip.y) {
-      this.lose('Cannot measure this posture. Keep your shoulder above your hip and your leg visible.');
+    if (!Number.isFinite(angle)) {
+      this.lose('Cannot measure the knee angle. Keep your hip, knee and ankle visible.');
       return false;
     }
     this.angle = angle;
@@ -124,12 +127,10 @@ export class SquatProbe {
     if (!this.baseline) {
       this.cue = 'Stand tall and hold for calibration';
       const origin = this.samples[0];
-      if (angle < 160) {
+      if (angle < 160 || shoulder.y >= hip.y) {
         this.samples = [];
         this.cue = 'Stand tall to calibrate. Keep your visible leg straight.';
-      } else if (origin && (Math.abs(hip.y - origin.hip) > .055 * origin.length ||
-        distance(ankle, origin.ankle) > .04 * origin.length ||
-        Math.abs(length / origin.length - 1) > .1)) {
+      } else if (origin && (distance(ankle, origin.ankle) > .10 * origin.length)) {
         this.samples = [];
         this.cue = 'Hold still to calibrate. Keep your feet and camera in place.';
       } else {
@@ -144,13 +145,11 @@ export class SquatProbe {
       return false;
     }
     const baseline = this.baseline;
-    const drop = (hip.y - baseline.hip) / baseline.length;
-    if (distance(ankle, baseline.ankle) > .12 * baseline.length ||
-      (angle >= 160 && Math.abs(length / baseline.length - 1) > .2)) {
-      this.lose('Framing changed. Return to your starting spot or reset the camera to recalibrate.');
-      return false;
-    }
-    const top = angle >= 160 && Math.abs(drop) <= .07;
+    // Projection changes as the limbs bend. Use the last neutral stance
+    // as the cycle origin and keep calibrated scale fixed through the cycle.
+    const origin = this.start ?? this.neutral;
+    const drop = origin ? (hip.y - origin.hip) / baseline.length - (ankle.y - origin.ankle.y) / baseline.length : 0;
+    const top = angle >= 160 && shoulder.y < hip.y && (!this.start || drop <= .10);
     const held = (condition: boolean, ms: number) => {
       this.dwell = condition ? this.dwell ?? frame.time : undefined;
       return this.dwell !== undefined && frame.time - this.dwell >= ms;
@@ -160,6 +159,7 @@ export class SquatProbe {
       if (this.fresh >= 3 && held(top, 200)) {
         this.armed = true;
         this.standingAngle = angle;
+        this.neutral = {hip:hip.y, ankle};
         this.dwell = undefined;
         this.cue = 'Ready. Lower when comfortable.';
       }
@@ -167,25 +167,23 @@ export class SquatProbe {
     }
     if (!this.start) {
       if (top) {
+        this.neutral = {hip:hip.y, ankle};
         this.standingAngle = angle;
         if (this.cue !== 'Rep counted' && this.cue !== 'Cycle too short') this.cue = 'Ready. Lower when comfortable.';
       }
-      if (angle < 145 || drop > .08) {
-        this.start = {t: frame.time, angle: this.standingAngle};
+      if (this.neutral && !top && (angle < 145 || drop > .08)) {
+        this.start = {t: frame.time, angle: this.standingAngle, ...this.neutral};
         this.cue = 'Lower';
       }
       return false;
     }
     const duration = frame.time - this.start.t;
-    if (duration > 15000) {
-      this.lose();
-      this.cue = 'Cycle timed out. Stand tall to retry.';
-      return false;
-    }
-    if (top && !this.bottom) {
-      this.lose();
-      this.valid = true;
-      this.cue = 'Required range not reached';
+    const traveled = distance(ankle, this.start.ankle) > .24 * baseline.length;
+    if (duration > 15000 || traveled || (top && !this.bottom)) {
+      this.start = this.dwell = undefined;
+      this.bottom = this.ascending = this.armed = false;
+      this.cue = traveled ? 'Rep incomplete. Keep your feet in place during the squat.' :
+        duration > 15000 ? 'Cycle timed out. Stand tall to retry.' : 'Required range not reached';
       return false;
     }
     if (!this.bottom && held(angle <= 105 && this.start.angle - angle >= 50 && drop >= .15, 120)) {

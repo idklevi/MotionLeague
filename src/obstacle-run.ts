@@ -64,6 +64,7 @@ function measure(points: Point[]): Pose {
 
 export class ArcadeTracking {
   calibration: Pose | null = null;
+  visible = false;
   latest: Observation | null = null;
   visualLane: Lane | null = null;
   message = 'Face the camera with both feet visible.';
@@ -77,11 +78,11 @@ export class ArcadeTracking {
   private confidence: Record<string,number | null> = {};
   private reading: Record<string,unknown> = {};
   private gate = 'waiting';
-  private transitions: {from:string; to:string}[] = [];
+  private transitions: {time:number; from:string; to:string; checks:Record<string,unknown>}[] = [];
 
   private setGate(gate: string, message: string) {
     if (this.gate !== gate) {
-      this.transitions = [...this.transitions.slice(-15), {from:this.gate,to:gate}];
+      this.transitions = [...this.transitions.slice(-23), {time:this.previousTime,from:this.gate,to:gate,checks:this.reading}];
       this.gate = gate;
     }
     this.message = message;
@@ -105,6 +106,7 @@ export class ArcadeTracking {
   get ready() { return this.latest?.lane === 0 && this.latest.settled && this.latest.upright; }
 
   lose(message = 'Tracking lost. Stand upright when you are back in view.') {
+    this.visible = false;
     this.latest = null;
     this.visualLane = null;
     this.filtered = undefined;
@@ -145,24 +147,23 @@ export class ArcadeTracking {
       return old ? {x: old.x + alpha * (x - old.x), y: old.y + alpha * (y - old.y)} : {x, y};
     });
     const pose = measure(this.filtered);
-    if (!pose.knee.every(Number.isFinite) || pose.length < 1 || pose.width < 1 || pose.shoulder.y >= pose.hip.y) {
+    if (!pose.knee.every(Number.isFinite) || pose.length < 1) {
       this.lose('Face the camera and keep your whole body in view.');
       return null;
     }
+    this.visible = true;
     const time = frame.time;
     if (!this.calibration) {
       this.setGate('calibrating','Calibrating. Face forward and hold briefly.');
       const first = this.neutral[0];
-      if (Math.min(...pose.knee) < 150 || pose.width < .16 * pose.length) {
+      if (Math.min(...pose.knee) < 150 || pose.width < .16 * pose.length || pose.shoulder.y >= pose.hip.y) {
         this.neutral = [];
         this.setGate(Math.min(...pose.knee)<150 ? 'calibration-knee' : 'calibration-facing',
           Math.min(...pose.knee)<150 ? 'Stand comfortably upright to calibrate.' : 'Face the camera squarely.');
         this.reading = {kneeAngles:pose.knee,shoulderWidth:pose.width/pose.length};
         return null;
       }
-      if (first && (length(first.hip, pose.hip) > .065 * first.length ||
-        Math.max(...pose.ankles.map((x, i) => Math.abs(x - first.ankles[i]))) > STANCE_DRIFT * first.length ||
-        Math.abs(pose.width / first.width - 1) > .16)) {
+      if (first && Math.max(...pose.ankles.map((x, i) => Math.abs(x - first.ankles[i]))) > .12 * first.length) {
         this.neutral = [];
         this.setGate('calibration-stillness','Keep both feet planted and hold briefly.');
       }
@@ -180,11 +181,6 @@ export class ArcadeTracking {
       this.neutral = [];
     }
     const base = this.calibration;
-    if (Math.abs(pose.width / base.width - 1) > .26 || Math.abs(pose.length / base.length - 1) > .28) {
-      this.lose('Framing changed. Return to your original spot or choose Recalibrate stance.');
-      this.setGate('scale-changed',this.message);
-      return null;
-    }
     const x = (pose.hip.x - base.hip.x) / base.length;
     const feet = (pose.feet-base.feet)/base.length;
     const lane = Math.abs(x)<=PLANTED_CENTER_HIP && Math.abs(feet)<=PLANTED_CENTER_FEET ? 0 : entryLane(x);

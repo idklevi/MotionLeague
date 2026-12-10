@@ -191,10 +191,19 @@ try {
     await call('Network.enable');
     await call('Network.setCacheDisabled', {cacheDisabled: true});
     await call('Fetch.enable', {patterns: [{urlPattern: '*/src/camera.ts*'}]});
-    await call('Page.navigate', {url: origin + '/?arcade-fixture-preview#obstacles'});
-    await until("location.search === '?arcade-fixture-preview' && !!window.arcadeFixture && document.querySelector('h1')?.textContent === 'Obstacle Run'");
+    const rapid = process.env.MOTIONLEAGUE_ARCADE_FIXTURE === 'rapid';
+    const arcadeRoute = rapid ? 'rapid-dodge' : 'obstacles';
+    const arcadeTitle = rapid ? 'Rapid Dodge' : 'Obstacle Run';
+    await call('Page.navigate', {url: origin + '/?arcade-fixture-preview#' + arcadeRoute});
+    await until(`location.search === '?arcade-fixture-preview' && !!window.arcadeFixture && document.querySelector('h1')?.textContent === ${JSON.stringify(arcadeTitle)}`);
     await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Enable camera').click()");
     await until("[...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run')?.disabled === false");
+    if (rapid) {
+      await evaluate("[...document.querySelectorAll('summary')].find(s => s.textContent === 'Developer movement diagnostics').click()");
+      await until("document.querySelector('textarea[aria-label=\"Movement diagnostics report\"]') !== null");
+      const report = JSON.parse(await evaluate("document.querySelector('textarea[aria-label=\"Movement diagnostics report\"]').value"));
+      assert.equal(report.activity, 'rapid-dodge-v1');
+    }
     await evaluate("window.arcadeFixture.roundStart = performance.now() + 3000; [...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run').click()");
     await until("document.querySelector('.countdown') !== null");
     await until("document.querySelector('.game-controls p')?.textContent.includes('Step left')");
@@ -211,7 +220,7 @@ try {
     if (process.env.MOTIONLEAGUE_FULL_ARCADE) {
       await until("document.querySelector('h1')?.textContent === 'Run complete'", 470);
       assert.equal(await evaluate("document.querySelector('.result-count').textContent"), '100');
-      assert.equal(await evaluate("localStorage.getItem('motionleague.obstacle-run-v1.best')"), '100');
+      assert.equal(await evaluate("localStorage.getItem(" + JSON.stringify('motionleague.' + (rapid ? 'rapid-dodge-v1' : 'obstacle-run-v1') + '.best') + ")"), '100');
       if (screenshots) for (const [width, height] of [[1440, 900], [390, 844]]) {
         await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
         const resultCapture = await call('Page.captureScreenshot', {format: 'png'});
@@ -232,7 +241,7 @@ try {
     await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
     await until("document.querySelector('h1')?.textContent === 'Run stopped'");
     assert.equal(await evaluate("window.arcadeFixture.stops"), 2);
-    console.log('Synthetic arcade browser PASS: countdown, step cue, +100, stop, replay reset and Escape cleanup.');
+    console.log('Synthetic ' + arcadeTitle + ' browser PASS: countdown, step cue, +100, stop, replay reset and Escape cleanup.');
 
     await call('Page.navigate', {url: origin + '/?fitness-fixture-preview#squats'});
     await until("!!window.arcadeFixture && location.search === '?fitness-fixture-preview' && document.querySelector('h1')?.textContent === 'Squat Challenge'");

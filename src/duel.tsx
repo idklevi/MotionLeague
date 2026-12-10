@@ -159,7 +159,6 @@ export function Duel({chrome}: {chrome: ReactNode}) {
       readyRef.current = value;
       setReady(value);
       if (!value && latest.current?.state === 'lobby' && latest.current.meReady) perform('ready', {ready: false});
-      if (!value && latest.current?.state === 'scheduled' && localStart !== null && performance.now() < localStart) perform('cancel');
     },
     observe(time, valid) {
       if (localStart === null || time < localStart || time >= localStart + activity.duration) return;
