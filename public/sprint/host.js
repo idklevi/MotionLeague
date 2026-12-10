@@ -126,6 +126,11 @@
         return 'Environment selected';
       }
       case 'upgrade':{
+        if(id==='keys'){
+          if(Storage.getTotalCoins()<150)return 'Earn 150 coins for a bundle of three keys.';
+          game.ui.handleBuyKeys();
+          return 'Bought three revive keys';
+        }
         if(!upgrades.includes(id))return 'Unavailable';
         const level=Storage.getUpgradeLevel(id);
         if(level>=5||!Storage.spendCoins(Storage.getUpgradeCost(id,level)))return 'Upgrade unavailable';
