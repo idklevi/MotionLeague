@@ -1,20 +1,37 @@
 import assert from 'node:assert/strict';
-import {execFileSync, spawn} from 'node:child_process';
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {admin, hosted, key, preview, storageKey, url as api} from './duel-test-target.mjs';
+import {mkdir, mkdtemp, readdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {createClient} from '@supabase/supabase-js';
 
-const origin = process.env.MOTIONLEAGUE_DUEL_ORIGIN ?? 'http://127.0.0.1:5175';
-const api = 'http://127.0.0.1:54321';
-assert.equal(new URL(origin).hostname, '127.0.0.1');
-const key = process.env.MOTIONLEAGUE_TEST_PUBLISHABLE_KEY;
-assert.ok(key);
+const origin = hosted ? preview : process.env.MOTIONLEAGUE_DUEL_ORIGIN ?? 'http://127.0.0.1:5175';
+if (!hosted) assert.equal(new URL(origin).hostname, '127.0.0.1');
 const screenshots = process.env.MOTIONLEAGUE_SCREENSHOTS;
 const arcade = process.env.MOTIONLEAGUE_DUEL_ARCADE === '1';
 if (screenshots) await mkdir(screenshots,{recursive:true});
-const camera = (await readFile(new URL('arcade-camera-fixture.mjs',import.meta.url))).toString('base64');
+const fixture = await readFile(new URL('arcade-camera-fixture.mjs',import.meta.url), 'utf8');
+const html = hosted ? await (await fetch(origin)).text() : '';
+let cameraAsset = '';
+let camera = Buffer.from(fixture).toString('base64');
+if (hosted) {
+  const shell = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+  assert.ok(shell, 'Hosted release entrypoint missing');
+  const assets = await readdir(new URL('../dist-private-validation/assets/', import.meta.url));
+  cameraAsset = assets.find(file => file.startsWith('arena-audio-') && file.endsWith('.js'));
+  assert.ok(cameraAsset, 'Build the deployed validation artifact before testing');
+  const response = await fetch(origin + '/assets/' + cameraAsset);
+  assert.ok(response.ok);
+  const deployed = await response.text();
+  const local = await readFile(new URL('../dist-private-validation/assets/' + cameraAsset, import.meta.url), 'utf8');
+  assert.equal(deployed, local);
+  const cameraClass = deployed.match(/export\{[^}]*?([\w$]+) as C[,}]/)?.[1];
+  assert.ok(cameraClass, 'Could not identify the deployed Camera export');
+  camera = Buffer.from(deployed + '\n' + fixture + '\n' +
+    cameraClass + '.prototype.start=Camera.prototype.start;' + cameraClass + '.prototype.stop=Camera.prototype.stop;').toString('base64');
+}
 const folder = await mkdtemp(join(tmpdir(),'motionleague-duel-'));
 const chrome = spawn(process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   ['--headless','--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
@@ -24,10 +41,6 @@ const ids = [];
 const errors = [];
 let socket;
 
-function admin(sql) {
-  execFileSync('docker',['exec','-i','supabase_db_motionleague-local','psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],
-    {input:sql,stdio:['pipe','pipe','pipe']});
-}
 async function auth(name) {
   const client = createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data,error} = await client.auth.signInAnonymously();
@@ -82,9 +95,27 @@ try {
     const send=(method,params)=>call(method,params,sessionId);
     await send('Page.enable');
     await send('Runtime.enable');
-    await send('Fetch.enable',{patterns:[{urlPattern:'*/src/camera.ts*'}]});
+    await send('Fetch.enable',{patterns:[{urlPattern:hosted ? origin + '/assets/' + cameraAsset : '*/src/camera.ts*'}]});
     await send('Page.addScriptToEvaluateOnNewDocument',{source:
-      "if(location.origin==="+JSON.stringify(origin)+")localStorage.setItem('sb-127-auth-token',"+JSON.stringify(JSON.stringify(session))+")"});
+      "if(location.origin==="+JSON.stringify(origin)+")localStorage.setItem("+JSON.stringify(storageKey)+","+JSON.stringify(JSON.stringify(session))+")"});
+    if (hosted) await send('Page.addScriptToEvaluateOnNewDocument', {source: `
+      window.duelMarks = {};
+      const originalFetch = window.fetch;
+      window.fetch = function(input, init) {
+        if (String(input?.url ?? input).endsWith('/rpc/duel_command') && init?.body) {
+          const {p_action} = JSON.parse(init.body);
+          if (p_action === 'claim') window.duelMarks.claim ??= Date.now();
+        }
+        return originalFetch.apply(this, arguments);
+      };
+      new MutationObserver(() => {
+        const marks = window.duelMarks;
+        if (document.querySelector('.countdown')) marks.countdown ??= Date.now();
+        else if (marks.countdown && document.querySelector('.duel-board')) marks.start ??= Date.now();
+        const opponent = document.querySelector('.duel-board > span:last-of-type strong');
+        if (Number(opponent?.textContent) > 0) marks.opponentScore ??= Date.now();
+      }).observe(document, {subtree:true, childList:true, characterData:true});
+    `});
     const evaluate=async expression=>{
       const r=await send('Runtime.evaluate',{expression,returnByValue:true});
       if(r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);
@@ -104,7 +135,10 @@ try {
       const {data}=await send('Page.captureScreenshot',{format:'png'});
       await writeFile(join(screenshots,(arcade ? 'arcade-' : '')+name+'.png'),Buffer.from(data,'base64'));
     };
-    return {evaluate,until,click,available,go,capture};
+    const setOffline = offline => send('Network.emulateNetworkConditions', {
+      offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+    });
+    return {evaluate,until,click,available,go,capture,setOffline};
   }
   const sessions = await Promise.all([auth('Local test A'),auth('Local test B')]);
   const [host,guest] = await Promise.all(sessions.map(tab));
@@ -121,6 +155,7 @@ try {
   await Promise.all([host.capture('duel-lobby-1440',1440,900),guest.capture('duel-lobby-390',390,844)]);
   for(const page of [host,guest]) await page.evaluate("document.body.insertAdjacentHTML('afterbegin','<div style=\"position:fixed;bottom:0;z-index:10;background:white;color:black\">Synthetic camera fixture</div>')");
   await Promise.all([host,guest].map(async page=>{
+    await page.available('Enable camera');
     await page.click('Enable camera');
     if (!arcade) await page.evaluate("window.arcadeFixture.mode='squat'");
     await page.available('Confirm ready');
@@ -133,11 +168,27 @@ try {
   await Promise.all([host.capture('duel-game-1440',1440,900),guest.capture('duel-game-390',390,844)]);
   const confirmed = JSON.stringify(arcade ? "100,100" : "1,1");
   await Promise.all([host,guest].map(page=>page.until("[...document.querySelectorAll('.duel-board strong')].map(e=>e.textContent).join(',')==="+confirmed,120)));
+  if (hosted) {
+    const [a,b] = await Promise.all([host,guest].map(page=>page.evaluate('window.duelMarks')));
+    for (const mark of [a,b]) assert.ok(mark.start && mark.claim && mark.opponentScore);
+    console.log('Hosted %s: active HUD skew %d ms; score request to opponent HUD %d ms / %d ms',
+      arcade ? 'Obstacle Duel' : 'Squat Duel', Math.abs(a.start-b.start),
+      b.opponentScore-a.claim, a.opponentScore-b.claim);
+  }
   await Promise.all([host,guest].map(page=>page.until("document.querySelector('.duel-result h2')?.textContent==='Draw'",520)));
   await Promise.all([host.capture('duel-result-1440',1440,900),guest.capture('duel-result-390',390,844)]);
   await host.available('Rematch');
+  if (hosted) await guest.setOffline(true);
   await host.click('Rematch');
   await host.until("document.querySelector('.duel-players')?.textContent.includes('Calibrating')");
+  if (hosted) {
+    assert.equal(await guest.evaluate('navigator.onLine'), false);
+    const restoring = performance.now();
+    await guest.setOffline(false);
+    await guest.until("document.querySelector('.duel-players')?.textContent.includes('Calibrating') && !document.querySelector('.duel-result')");
+    console.log('Hosted %s: browser offline-to-rematch snapshot %d ms', arcade ? 'Obstacle Duel' : 'Squat Duel',
+      Math.round(performance.now() - restoring));
+  }
   await guest.available('Enable camera');
   await guest.click('Enable camera');
   await guest.evaluate('window.arcadeFixture.roundStart=Infinity');

@@ -18,10 +18,23 @@ With a running local stack and Chrome installed, set `MOTIONLEAGUE_TEST_PUBLISHA
 
 ## Two-device HTTPS preview
 
-For the consolidated physical session, apply the migrations to an isolated hosted Supabase test project with anonymous Auth enabled. Use only its HTTPS project URL and publishable key to build:
+The validation preview uses the separate Supabase project `phhcivdjmseoelsjsfzl` in Mumbai and a dedicated Cloudflare Worker. The page is reachable over HTTPS. Creating, joining and observing a match requires an allowlisted Auth identity, and room data is restricted to members. The ordinary release build forces the duel flag off.
 
-```sh
-npm run build:release -- --private-validation
+### Establish the two pilot identities
+
+1. On each device, open [validation Rankings](https://motionleague-duel-validation.motionleague.workers.dev/#rankings) in the Chrome profile that will be used for play. Save two distinct, previously unused display names. Keep those same profiles and their site data.
+2. In the [validation project SQL editor](https://supabase.com/dashboard/project/phhcivdjmseoelsjsfzl/sql/new), find the two profile rows by their exact names and creation time. Insert the two confirmed `player_id` values into `public.duel_access` using the SQL above. If a name has more than one candidate, verify the intended row or choose a fresh name before granting access. A display name on its own grants no access.
+3. Open or reload the [private duel lobby](https://motionleague-duel-validation.motionleague.workers.dev/#duel) on each device. The host chooses a game and creates a room. The second allowlisted player uses its QR/link or enters the room code. Follow the [consolidated device plan](VALIDATION.md#private-multiplayer-in-the-same-session) when the physical session begins.
+
+Use this read-only lookup for step 2:
+
+```sql
+select player_id, display_name, created_at
+from public.player_profiles
+where display_name in ('<Mac display name>', '<OnePlus display name>')
+order by created_at desc;
 ```
 
-Serve `dist-private-validation` on a separate HTTPS preview, honoring its generated `_headers` and SPA fallback. Leave the public Worker and production database on the solo release. Create and allowlist the two pilot accounts in the test project. Keep the preview URL within the test group. The ordinary release command forces the duel flag off, even if the environment sets it. See [the consolidated device plan](VALIDATION.md#private-multiplayer-in-the-same-session) for acceptance.
+The hosted test commands use disposable fixture accounts and clean them up. Set `MOTIONLEAGUE_HOSTED_DUEL=1` and `MOTIONLEAGUE_TEST_PUBLISHABLE_KEY` to the validation project's publishable key. Run `node scripts/test-duels.mjs` and `node scripts/duel-browser-smoke.mjs`; rerun the browser command with `MOTIONLEAGUE_DUEL_ARCADE=1` for Obstacle Duel. The browser script verifies the deployed camera chunk matches the local build and replaces camera methods only inside its test browser. No fixture is served by the preview.
+
+Admin queries and deployments are documented in [DEPLOYMENT.md](DEPLOYMENT.md#goal-8-private-validation-preview).

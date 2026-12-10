@@ -45,3 +45,22 @@ Offline preview builds use `npm run build:release -- --offline-preview` and writ
 - Record the Cloudflare deployment version and Git checkpoint. For an app regression, use `npx wrangler@4.173.0 deployments list` then roll back to the last verified Worker version with `npx wrangler@4.173.0 rollback <version-id>`. Re-run browser and asset checks. Static rollback does not change PostgreSQL. Disable affected rules if needed and use a forward corrective migration for the database; preserve confirmed results.
 
 The hosted preflight script, `node scripts/test-hosted-supabase.mjs`, requires an authorized CLI and the ignored deployment public settings. It rolls back its scoring test and removes temporary Auth identities and its separately protected Realtime probe table. Run it with authorization to write those isolated fixtures.
+
+
+## Goal 8 private validation preview
+
+- Preview Worker `motionleague-duel-validation`, version `891e0455-4916-4bde-a99a-2289bfd58646`. [Restricted duel lobby](https://motionleague-duel-validation.motionleague.workers.dev/#duel)
+- Separate Free Supabase project `phhcivdjmseoelsjsfzl` in Mumbai. Migrations `202612100001`–`202612100003` are applied. Anonymous Auth uses the preview origin. Realtime match signals require room membership and allowlisting. Both rules stay disabled for rankings.
+- The public solo Worker stays on `1fcb09b7-4aa5-4045-860b-847ad86e9660` at Git `3978234`. The existing production database remains separate.
+
+To rebuild, set `VITE_SUPABASE_URL=https://phhcivdjmseoelsjsfzl.supabase.co` and set `VITE_SUPABASE_PUBLISHABLE_KEY` to the validation project's publishable key in the build shell. Then run:
+
+```sh
+npm run build:release -- --private-validation
+npx wrangler@4.173.0 deploy --name motionleague-duel-validation --assets ./dist-private-validation --dry-run
+npx wrangler@4.173.0 deploy --name motionleague-duel-validation --assets ./dist-private-validation
+```
+
+Always specify both the preview Worker name and the private build directory. The default Wrangler target is the public solo site. To roll back a later private release, use `npx wrangler@4.173.0 rollback <verified-preview-version> --name motionleague-duel-validation`. To revoke play immediately, remove only the intended pilot rows from `public.duel_access` in the isolated project. That also revokes those users' match RPC access and Realtime reads. Database migrations remain in place on Worker rollback.
+
+See [pilot enrollment](DUELS.md#establish-the-two-pilot-identities) for the operator workflow.

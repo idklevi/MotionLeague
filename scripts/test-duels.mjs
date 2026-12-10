@@ -1,17 +1,12 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {admin, hosted, key, url} from './duel-test-target.mjs';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {createClient} from '@supabase/supabase-js';
 
-const url = process.env.MOTIONLEAGUE_TEST_URL ?? 'http://127.0.0.1:54321';
-const key = process.env.MOTIONLEAGUE_TEST_PUBLISHABLE_KEY;
-assert.ok(['localhost','127.0.0.1'].includes(new URL(url).hostname));
-assert.ok(key);
-const admin = sql => execFileSync('docker',['exec','-i','supabase_db_motionleague-local','psql','-Xq','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],
-  {input: sql, stdio:['pipe','pipe','pipe']});
 const users = [];
 const clients = [];
+const rpcTimes = [];
 function client() {
   const c = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
   clients.push(c);
@@ -24,7 +19,9 @@ async function value(request) {
 }
 const raw = (c,action,room=null,data={}) => c.rpc('duel_command',{p_action:action,p_room:room,p_data:data});
 async function call(c, action, room=null,data={}) {
+  const start = performance.now();
   const result = await value(raw(c,action,room,data));
+  rpcTimes.push(performance.now() - start);
   if (result.error) throw Error(result.error);
   return result;
 }
@@ -36,6 +33,23 @@ async function identity(name, allow = true) {
   await c.realtime.setAuth(session.access_token);
   if (allow) admin("insert into public.duel_access values ('"+user.id+"')");
   return c;
+}
+
+async function realtimeRevisions(client, room) {
+  let latest = -1;
+  const channel = client.channel(room).on('postgres_changes',
+    {event:'UPDATE',schema:'public',table:'duel_signals',filter:'room_id=eq.'+room},
+    event => {latest = Math.max(latest, event.new.revision);});
+  await new Promise((resolve,reject)=>{
+    const timeout = setTimeout(() => reject(Error('Realtime subscribe timeout')), 8000);
+    channel.subscribe(status => {
+      if (status === 'SUBSCRIBED') {clearTimeout(timeout); resolve();}
+    });
+  });
+  return {async waitFor(revision) {
+    for (let i = 0; latest < revision && i < 25; i++) await wait(100);
+    assert.ok(latest >= revision, 'Opponent Realtime revision was delivered');
+  }};
 }
 
 try {
@@ -58,14 +72,7 @@ try {
   const guest=joins[0].status==='fulfilled'?b:c;
   const outsider=guest===b?c:b;
   await assert.rejects(call(outsider,'claim',room,{}), /Room unavailable/);
-  let deliver;
-  const updates = [];
-  await new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(Error('Realtime subscribe timeout')),8000);
-    guest.channel(room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'duel_signals',filter:'room_id=eq.'+room},e=>{
-      updates.push(e.new.revision); deliver?.();
-    }).subscribe(s=>{if(s==='SUBSCRIBED'){clearTimeout(timeout);resolve();}});
-  });
+  const squatUpdates = await realtimeRevisions(guest,room);
   await assert.rejects(call(a,'start',room), /calibrated/);
   await Promise.all([call(a,'ready',room,{ready:true}),call(guest,'ready',room,{ready:true})]);
   await call(guest,'ready',room,{ready:false});
@@ -81,13 +88,10 @@ try {
   await assert.rejects(call(a,'claim',room,claim), /receipt timing/);
   await assert.rejects(call(a,'finish',room,{round:started.round,claims:0,complete:true}), /not ended/);
   await wait(Math.max(0,Date.parse(started.start)+1650-Date.now()));
-  const mark=updates.length;
   assert.equal((await call(a,'claim',room,claim)).accepted,1);
-  const wake = new Promise(resolve => {deliver=resolve;});
-  if (updates.length===mark) await Promise.race([wake,wait(2500)]);
   const scored=await call(guest,'snapshot',room);
   assert.equal(scored.otherScore,1);
-  assert.ok(updates.some(n=>n>=scored.revision), 'Opponent Realtime revision was delivered');
+  await squatUpdates.waitFor(scored.revision);
   assert.equal((await call(a,'claim',room,claim)).myScore,1);
   await assert.rejects(call(guest,'claim',room,claim), /payload changed/);
   await assert.rejects(call(a,'claim',room,{...claim,event:randomUUID(),objective:3}), /repetition/);
@@ -104,21 +108,30 @@ try {
   assert.equal(rematch.meReady,false);
   admin("update public.duel_rooms set guest_ping=clock_timestamp()-interval '10 seconds' where id='"+room+"'");
   assert.equal((await call(a,'snapshot',room)).connected,false);
+  const restoring = performance.now();
   await call(guest,'snapshot',room);
   assert.equal((await call(a,'snapshot',room)).connected,true);
+  if (hosted) console.log('Hosted offline heartbeat to recovered snapshot: %d ms', Math.round(performance.now() - restoring));
   await call(guest,'cancel',room);
   assert.equal((await call(a,'snapshot',room)).state,'cancelled');
   console.log('PASS Squat Duel: gate, code/link, concurrent seats, RLS, readiness, synchronized start, live revision, score ownership, idempotency, results, reconnect and rematch');
 
   const next=await call(a,'create',null,{rules:arcade});
   await call(guest,'join',null,{token:next.token});
+  const arcadeUpdates = await realtimeRevisions(guest,next.room);
   await Promise.all([call(a,'ready',next.room,{ready:true}),call(guest,'ready',next.room,{ready:true})]);
   const run=await call(a,'start',next.room);
   const first={round:run.round,event:randomUUID(),objective:0,start:1600,end:3000};
   await assert.rejects(call(a,'claim',next.room,{...first,end:2999}), /Invalid slot/);
   await wait(Math.max(0,Date.parse(run.start)+3050-Date.now()));
-  assert.equal((await call(a,'claim',next.room,first)).accepted,100);
-  assert.equal((await call(guest,'claim',next.room,{...first,event:randomUUID()})).accepted,100);
+  const [hostClaim, guestClaim] = await Promise.all([
+    call(a,'claim',next.room,first), call(guest,'claim',next.room,{...first,event:randomUUID()}),
+  ]);
+  assert.equal(hostClaim.accepted,100);
+  assert.equal(guestClaim.accepted,100);
+  const arcadeScored = await call(guest,'snapshot',next.room);
+  assert.equal(arcadeScored.otherScore,100);
+  await arcadeUpdates.waitFor(arcadeScored.revision);
   await assert.rejects(call(a,'claim',next.room,{...first,event:randomUUID()}), /duplicate|unique/i);
   admin("update public.duel_rounds set end_at=clock_timestamp()-interval '1 millisecond' where id='"+run.round+"'");
   await Promise.all([a,guest].map(c=>call(c,'finish',next.room,{round:run.round,claims:1,complete:true})));
@@ -129,7 +142,11 @@ try {
   await assert.rejects(call(b,'join',null,{code:expired.code}), /unavailable/);
   await call(a,'create',null,{rules:arcade});
   await assert.rejects(call(a,'snapshot',expired.room), /unavailable/);
-  console.log('PASS Obstacle Duel: fixed slot validation, both scores, deduplication, common draw, no public score, expiry cleanup');
+  if (hosted) {
+    rpcTimes.sort((a,b) => a-b);
+    console.log('Hosted duel successful RPC p95: %d ms (%d samples)', Math.round(rpcTimes[Math.ceil(rpcTimes.length * .95) - 1]), rpcTimes.length);
+  }
+  console.log('PASS Obstacle Duel: fixed slot validation, both scores, live revision, deduplication, common draw, no public score, expiry cleanup');
 } finally {
   for (const c of clients) {await c.removeAllChannels(); c.realtime.disconnect();}
   if (users.length) admin("delete from auth.users where id in ("+users.map(id=>"'"+id+"'").join(',')+")");

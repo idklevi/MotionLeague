@@ -49,7 +49,7 @@ Paste JSON diagnostics:
 
 ## Private multiplayer in the same session
 
-**Status: NOT TESTED on physical devices.** Run after the solo movement checks with two people, separate Chrome profiles on the MacBook and OnePlus, and the isolated HTTPS build described in [Private duel validation](DUELS.md). Keep both public ranking rules disabled and keep the public solo release on its current Worker.
+**Status: NOT TESTED on physical devices.** Run after the solo movement checks with two people, separate Chrome profiles on the MacBook and OnePlus, and the [restricted HTTPS preview](https://motionleague-duel-validation.motionleague.workers.dev/#duel). [Establish the two pilot identities](DUELS.md#establish-the-two-pilot-identities) before the session. Keep both public ranking rules disabled and keep the public solo release on its current Worker.
 
 1. Use the QR/link for Squat Duel and the room code for Obstacle Duel. Check that the two expected names appear, an unauthorized profile cannot enter, and a third allowlisted account cannot occupy either seat. Deny the camera on one device, then allow and retry. Confirm that a player cannot ready without local calibration and that the host cannot start until both are ready.
 2. Finish one real 45-second match per activity. Check the countdown and timer side by side. Squat Duel should score only independently qualified reps; Obstacle Duel must show the same 17 cues on both devices and award at most 100 points per slot. Both boards should show the same confirmed scores by player, with complementary victory/defeat or a draw. Note visible start skew, confirmation delay, and any cue or score discrepancies. Use a side-by-side recording only with both players' permission.
