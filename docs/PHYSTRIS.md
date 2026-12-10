@@ -2,7 +2,7 @@
 
 ## Reference and permissions
 
-The browser implementation was retrieved from the operator-authorized [PhysTris Motion Arcade site](https://phystris-motion-arcade.blitheepoch128.chatgpt.site/). Its served HTML, six imported modules, stylesheet, icon, manifest and service worker were inspected. The reported Windows checkout and commit `1f6733c` were not accessible on this Mac. Sites did not list an editable checkout. The served bytes are the verified source baseline and must not be attributed to an unverified Git revision.
+The browser implementation was retrieved from the operator-authorized [PhysTris Motion Arcade site](https://phystris-motion-arcade.blitheepoch128.chatgpt.site/). Its served HTML, seven imported modules, stylesheet, icon, manifest and service worker were inspected. The reported Windows checkout and commit `1f6733c` were not accessible on this Mac. Sites did not list an editable checkout. The served bytes are the verified source baseline and must not be attributed to an unverified Git revision.
 
 The [SherlockWalker repository](https://github.com/SherlockWalker/phystris) was cloned with all 20 commits and inspected at `386f163`. No reuse license was found in the working tree or Git history. No source, graphics, binaries or bundled model were imported from it. The upstream dependency and installation files use OpenCV, Python MediaPipe, FastAPI, Uvicorn and Pynput. The repository is a controller prototype, with no local falling-block engine to extract.
 
@@ -21,7 +21,7 @@ The browser implementation is more permissive in the joints it needs because lat
 - `src/phystris/{engine,gestures,render,storage}.mjs` reuse the authorized served modules with line endings normalized. All seven solo mode configurations, seeded bag, scoring, hold, collision, rotation, drop, line clear, ghost and rendering remain intact.
 - The authorized app, synthesized audio and stylesheet were adapted for route-local mounting, shared MotionLeague audio preferences, scoped styling and cleanup. The standalone service worker is not registered by the SPA. No third-party graphics, recordings or fonts were added.
 - The camera adapter preserves the standalone MediaPipe Lite model choice, confidence settings and cost-sensitive pacing with MotionLeague's existing camera ownership, option profile and presented-frame scheduler. It uses the repo's pinned .17 runtime. The .21 original remains independently runnable at the reference site. Original MotionLeague modes retain their default camera profile and qualification rules.
-- Local scores preserve mode, input type and Daily Challenge date. Offline play is verified separately from cold offline installation.
+- Local scores preserve mode, input type and Daily Challenge date. Achievements derive from held local records. Match history and win/loss totals come from completed room responses. Solo remains playable offline after the route has loaded. Cold offline installation is not provided.
 - Clean rollback baseline before integration is `ba58eb9`. Do not remove the standalone deployment.
 
 ## Baseline evidence
@@ -39,5 +39,21 @@ Chrome received the same public still-image stream at 480 × 360, 24 fps with a 
 | Standalone .21 | 2,775 ms | 83 / 18.8 Hz | 18.5 ms |
 | Existing MotionLeague .17 defaults | 229 ms | 162 / 23.5 Hz | 18.0 ms |
 | Integrated PhysTris .17 with initial 45 ms pacing | 229 ms | 85 / 12.2 Hz | 21.4 ms |
+| Integrated PhysTris .17 with 40 ms pacing | 246 ms | 89 / 12.6 Hz | 21.9 ms |
+| Integrated PhysTris .17 with final 28 ms pacing and 1.6× inference-cost backoff | 554 ms | 164 / 23.5 Hz | 18.3 ms |
 
-Presented-frame scheduling at about 42 ms between camera frames made the original 45 ms pause skip alternate frames. The integrated PhysTris profile therefore uses 40 ms minimum pacing with the same cost backoff, which leaves the existing games' camera settings unchanged. This benchmark does not establish motion accuracy, native GPU response or exercise recognition.
+A timer based on callback arrival and a 2.4× inference-cost multiplier skipped frames even with a lower 40 ms floor. The final PhysTris profile keeps the 24 fps capture target and increases the observed cadence to 23.5 Hz on this fixture. Existing games retain their original profiles. These tests do not establish movement accuracy, native GPU response, CPU utilization, memory usage or exercise recognition superiority.
+
+## Private pilot protocol and privacy
+
+The independently implemented PhysTris room client and RPC run only in the isolated, allowlisted pilot. Two authenticated room members share a server-clock countdown and deterministic piece seed. The room exchanges bounded board snapshots, scores and line counts. Every two opposing lines adds one deterministic garbage row with a separate seed so attacks do not perturb either player's piece bag. Rooms support one-click invitations, codes, readiness, a 120-second time limit, loss/rematch, explicit cancellation and a 12-second disconnect grace period. Transient reconnection in the same tab keeps the game in memory. Reloading an active match does not reconstruct the prior local board.
+
+RPCs check current pilot membership and room membership, and the room table denies direct reads and writes from client roles. Board snapshots are client reports and cannot serve as ranked evidence. PhysTris does not transmit camera frames, landmarks or audio. The existing video modes for other activities are separate. PhysTris video rooms, public rankings and server-side replay verification are outside the implemented pilot.
+
+## Test scope
+
+- 88 unit tests and both Cloudflare release builds passed. The four existing activities passed local Chrome automatic entry and synthetic scoring with their existing rules.
+- Chromium and WebKit exercised all seven modes, keyboard movement, rotation, hold, hard drop, scoring and pause. Firefox did not start in the host sandbox.
+- Chromium desktop and mobile synthetic pose fixtures exercised shoulder calibration, hard-drop scoring and re-arm, tracking pause, neutral recovery, route cleanup, reduced motion and horizontal layout. Screenshots are labeled synthetic.
+- Independent Chromium contexts exercised allowlist denial, invitation, countdown, equal seeded piece queues, opponent score, transient disconnect/reconnect, match outcomes, rematch and leave against local Supabase and the isolated HTTPS deployment. Hosted test identities and their rooms were removed. A separate local prepared-board fixture cleared two lines through the game engine and verified exactly one garbage row on the opponent board. Web Audio opt-in, oscillator creation, mute and context teardown passed.
+- Real camera gesture success, false positives, gesture-to-action latency, resource usage on physical devices and physical two-device play remain unverified.

@@ -88,3 +88,11 @@ Release notes: four solo activities, cleaner Hall of Fame distinction between lo
 ### Isolated navigation, audio and Live Rival pilot
 
 Apply migration `202612110001` only to the explicitly named isolated project `phhcivdjmseoelsjsfzl`. Review a dry run before applying. Build with `MOTIONLEAGUE_LIVE_RIVAL_PREVIEW=1 npm run build:release -- --private-validation` and deploy only to Worker `motionleague-duel-validation`. Without the flag the pilot UI is unavailable. Live Rival is invite-only and has no relay or stranger matching. Production authorization and physical acceptance are tracked separately. See [Live Rival](LIVE_RIVAL.md) and [audio](AUDIO.md).
+
+## PhysTris release
+
+The authorized public release serves solo PhysTris at [MotionLeague](https://motionleague.motionleague.workers.dev/#phystris), version `1940ce9e-f8ce-4614-982f-b6d0781327bb`. No production database migration ran. Ranked rules remain disabled and the public build does not enable private mode routes.
+
+Private PhysTris runs on the [isolated validation Worker](https://motionleague-duel-validation.motionleague.workers.dev/#phystris), version `3564f959-6eb9-4db3-87b8-99ac9cd7c773`. Migration `202612110002` was applied only to Supabase project `phhcivdjmseoelsjsfzl`. Existing pilot access is reused. The room protocol is unranked.
+
+Rollback the public Worker to `1fcb09b7-4aa5-4045-860b-847ad86e9660` for the pre-PhysTris production release. Roll back the isolated Worker to `8a3f4038-9e0c-4a5c-8ca6-a32c59daec50` to restore the first PhysTris pilot build. The additive isolated migration can remain on Worker rollback. For a source rollback reference, use `ba58eb9`. The independent standalone site stays available.
