@@ -67,3 +67,10 @@ The operator authorized conditional progression to Goal 8 while Goal 7 physical 
 ```text
 /goal Complete fitness-first Goal 9 only if private arcade multiplayer is physically validated and sufficient time remains. Use docs/TECHNICAL_SPEC.md §9: charge from ordinary success, cost 3, cooldown 5s, reserve permitted future slot ≥3s lead, recipient ack before ≥1.5s warning, bounded safe replacement, one unresolved attack/recipient, 150 instead of 100 on successful defense, 50 attacker bonus on failed defense, transactional exactly-once resolution. Verify concurrency, late/lost messages, impossible hazards, no double award, consistent scores and real two-device gameplay. If unreliable disable attacks and keep stable parallel multiplayer. Spend remaining budget on physical tests, recovery and polish, not additional fitness modes after arcade. Freeze final release, report verified feature matrix and stop.
 ```
+
+
+### Tactical release candidate
+
+The operator authorized implementing and testing tactical counterplay in the restricted preview while deferring physical participation. Standard synchronized matches remain a separate option. Keep public deployment and rankings unchanged. Use the consolidated physical procedure in docs/VALIDATION.md only after the operator confirms readiness.
+
+Completion also requires distance-readable score, tracking and tactical HUDs, one scored-event popup with reconciliation and deduplication, opt-in audio cues, reduced-motion behavior, and desktop/mobile synthetic screenshots. Add readability and audibility to the consolidated physical checklist.

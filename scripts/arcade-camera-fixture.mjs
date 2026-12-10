@@ -14,7 +14,25 @@ export class Camera {
       const t = time - window.arcadeFixture.roundStart;
       const x = t > 1700 ? -63 * Math.min(1, (t - 1700) / 400) : 0;
       const joints = Array.from({length: 33}, () => ({x: .5, y: .5, visibility: 0}));
-      if (location.hash === '#jacks' || window.arcadeFixture.mode === 'jacks') {
+      if (window.arcadeFixture.mode === 'tactical') {
+        const route = [-1,0,1,0,-1,0,1,0,0,-1,0,1,0,0,-1,0,1];
+        const current = route.findIndex((_,i) => t >= 1500+2500*i && t <= 3000+2500*i);
+        const laneAt = i => (!window.arcadeFixture.skipCounter && window.arcadeFixture.attacks?.find(a=>a.incoming && a.slot===i &&
+          ['committed','armed','hit'].includes(a.state))?.lane) || route[i];
+        const prior = Math.min(16,Math.floor((t-3000)/2500));
+        const before = laneAt(current>=0 ? current-1 : prior) ?? 0;
+        const progress = current>=0 ? Math.min(1,Math.max(0,(t-(1500+2500*current)-200)/400)) : 0;
+        const duck = current===8 || current===13 ? progress : 0;
+        const hip = 63*(current>=0 && current!==8 && current!==13 ? before+(laneAt(current)-before)*progress : before);
+        const raised = window.arcadeFixture.sender && t>=10550 && t<11400;
+        for(let i=0;i<2;i++){
+          const side=i ? 1 : -1;
+          for(const [index,px,y] of [[11,35,100+duck*45],[13,46,raised?67:147],[15,49,raised?40:204],
+            [23,22,200+duck*32],[25,22+42*duck,290+duck*8],[27,22,380]]) {
+            joints[index+i]={x:1-(320+hip+side*px)/640,y:y/480,visibility:.99};
+          }
+        }
+      } else if (location.hash === '#jacks' || window.arcadeFixture.mode === 'jacks') {
         const opened = t >= 650 && t < 2400;
         for (let i = 0; i < 2; i++) {
           const side = i ? 1 : -1;

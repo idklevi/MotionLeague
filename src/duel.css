@@ -19,3 +19,5 @@
 .duel-board meter { display: block; width: 100%; min-width: 55px; }
 .duel-players > div:first-child,.duel-board > span:first-child { background: #ded0ff; }
 .game-screen.arcade-game:has(.duel-board) .arcade-live { position: static; align-self: flex-end; }
+
+.duel-vs small { display: block; color: var(--paper); text-shadow: none; text-align: center; font: 850 clamp(.7rem, 1.65vw, .95rem)/1.2 system-ui, sans-serif; }

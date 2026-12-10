@@ -1,3 +1,4 @@
+import {TACTICAL_RULES} from './tactical';
 import {RAPID_RULES, type Lane, type ObstacleRun} from './obstacle-run';
 
 export type StagePose = {lane: Lane | null; duck: boolean};
@@ -41,7 +42,7 @@ export function drawCourse(canvas: HTMLCanvasElement, now: number, run: Obstacle
   }
   const slot = run?.next;
   const cue = slot && elapsed >= slot.cue && elapsed < slot.impact;
-  const upcoming = run ? run.profile.course.slice(run.results.length).filter(x => x.impact - elapsed <= 1900 && x.impact > elapsed) : [];
+  const upcoming = run ? run.profile.course.slice(run.results.length).map(slot => run.slotAt(slot.id) ?? slot).filter(x => (run.profile.id === TACTICAL_RULES ? elapsed >= x.cue : x.impact - elapsed <= 1900) && x.impact > elapsed) : [];
   for (const item of upcoming.reverse()) {
     const depth = motion ? Math.max(0, 1 - (item.impact - elapsed) / 1900) ** 1.25 : .64;
     const y = floorY(depth);
@@ -82,11 +83,11 @@ export function drawCourse(canvas: HTMLCanvasElement, now: number, run: Obstacle
     ctx.fillRect(x-size*.45, head+size*.22, size*.9, size*.24);
   }
   const result = run?.results.at(-1);
-  if (result && elapsed - result.slot.impact < 640) {
-    ctx.fillStyle = result.success ? lime : '#ff8bd0';
+  if (result && !result.success && elapsed - result.slot.impact < 640) {
+    ctx.fillStyle = '#ff8bd0';
     ctx.textAlign = 'center'; ctx.font = '900 ' + Math.min(w*.09, h*.18) + 'px system-ui';
     ctx.strokeStyle = ink; ctx.lineWidth = 5;
-    const label = result.success ? '+100' : 'MISS';
+    const label = 'MISS';
     ctx.strokeText(label,w/2,h*.27); ctx.fillText(label,w/2,h*.27);
   }
 }

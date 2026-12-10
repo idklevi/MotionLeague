@@ -11,6 +11,7 @@ import {SkeletonPreview} from './skeleton';
 import {JackArt, SquatArt} from './arena';
 import {Trophy} from './trophy';
 import {ArenaAudio} from './arena-audio';
+import {ScoreFeedback, ScoreValue, isNewRecord, useScoreFeedback} from './score-feedback';
 
 export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactNode; duel?: DuelGame; jacks?: boolean}) {
   const duration = jacks ? 30000 : ROUND_MS;
@@ -22,6 +23,9 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       return Number.isInteger(value) && value >= 0 && value <= (jacks ? 37 : 30) ? value : 0;
     } catch { return 0; }
   });
+  const feedback = useScoreFeedback();
+  const bestRef = useRef(best);
+  bestRef.current = best;
   const createProbe = () => jacks ? new JackProbe() : new SquatProbe();
   const duelRef = useRef(duel);
   duelRef.current = duel;
@@ -79,6 +83,11 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     try {
       const result = await run.solo.finish(run.cancelled, run.complete);
       if (pending.current === run) setReceipt(result);
+      if (result.state === 'confirmed') {
+        const before = await run.solo.bestBefore;
+        if (pending.current === run && before !== null && isNewRecord(result.score,before) &&
+            feedback.emit('online-record','record') && sound.current) audio.current.feedback('record',.23);
+      }
     } catch {
       if (pending.current === run) setReceiptError(true);
     } finally {
@@ -152,9 +161,10 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       }
     }
     round.current = new SquatRound(start, duration);
+    feedback.clear();
     setScore(0);
     lastTick.current = 3;
-    if (sound.current) audio.current.play(440);
+    if (sound.current) audio.current.feedback('countdown');
     setSeconds(3);
     setPhase('countdown');
   }
@@ -185,18 +195,20 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       if (!current) return;
       const next = current.phase(now);
       const remaining = current.seconds(now);
-      if (next === 'countdown' && remaining !== lastTick.current && sound.current) audio.current.play(440);
+      if (next === 'countdown' && remaining !== lastTick.current && sound.current) audio.current.feedback('countdown');
       lastTick.current = remaining;
       setSeconds(remaining);
       setPhase(next);
       if (next === 'finished') {
         duelRef.current?.finish(probe.current.valid && now - lastFrame.current <= 150);
+        const local = !duelRef.current && !online.current;
         finishOnline(false);
         validation.current.finish(now, 'Round complete', current.score);
-        if (sound.current) audio.current.play(330);
+        if (sound.current) audio.current.feedback('finish');
         setScore(current.score);
-        if (!duelRef.current) {
-          setBest(previous => Math.max(previous, current.score));
+        if (local && isNewRecord(current.score,bestRef.current)) {
+          setBest(current.score);
+          if (feedback.emit('local-record','record') && sound.current) audio.current.feedback('record',.23);
           try {
             if (current.score > Number(localStorage.getItem(key))) localStorage.setItem(key, String(current.score));
           } catch { /* Current-tab best is still available. */ }
@@ -242,6 +254,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     skeleton.current ??= new SkeletonPreview(overlay.current);
     camera.current ??= new Camera(element);
     stop();
+    feedback.clear();
     pending.current = null;
     setReceipt(null);
     setReceiptError(false);
@@ -278,11 +291,14 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       if (detector.observe(frame, now)) {
         if (current && activeFrame) {
           current.award(frame.time, now);
+          const id = 'rep-'+current.score;
+          const confirm = () => { if (round.current===current) feedback.confirm(id,'rep'); };
+          if (feedback.emit(id,'rep',!!(duelRef.current || online.current)) && sound.current)
+            audio.current.feedback('rep');
           if (detector.completedCycle) duelRef.current?.claim(detector.completedCycle.start-current.start,
-            detector.completedCycle.end-current.start);
-          if (detector.completedCycle && current.phase(now) === 'active') online.current?.claim(detector.completedCycle);
+            detector.completedCycle.end-current.start,undefined,undefined,confirm);
+          if (detector.completedCycle && current.phase(now) === 'active') online.current?.claim(detector.completedCycle,undefined,confirm);
           setScore(current.score);
-          if (sound.current) audio.current.play(660);
         } else if (!current) setCount(n => n + 1);
         setCue(detector.cue);
       }
@@ -323,6 +339,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   useEffect(() => {
     if (duel?.localStart == null || duelStarted.current) return;
     duelStarted.current = true;
+    feedback.clear();
     round.current = new SquatRound(duel.localStart - COUNTDOWN_MS, duration);
     setScore(0);
     setSeconds(3);
@@ -357,10 +374,11 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     {connection && !finished && <p className="connection-note" role="status">{connection}</p>}
     {playing && duel && <DuelBoard game={duel}/>}
     {playing && <div className="game-hud">
-      <div><span>REPS</span><strong key={score}>{score}</strong></div>
+      <div><span>{duel || online.current ? 'DETECTED REPS' : 'REPS'}</span><ScoreValue value={score}/></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
       <div><span>SECONDS</span><strong>{phase === 'countdown' ? duration / 1000 : seconds}</strong></div>
     </div>}
+    {playing && <ScoreFeedback events={feedback.events}/>}
     <div className={finished ? 'preview-set hidden' : 'preview-set'}>
       <div className="squat-preview" style={playing ? {width: 'min(calc(100vw - 38px), calc(min(50dvh, 540px) * ' + aspect + '))', aspectRatio: aspect} : undefined}>
         <video ref={video} muted playsInline />
@@ -405,7 +423,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       </div>}
     </section>}
     {playing && <div className="game-controls">
-      <p role="status" className={cue === 'Rep counted' ? 'rep-cue' : ''}>{phase === 'countdown' ? 'Stand tall' : cue === 'Rep counted' ? 'Rep counted +1' : cue}</p>
+      <p role="status" className={cue === 'Rep counted' ? 'rep-cue' : ''}>{phase === 'countdown' ? 'Stand tall' : cue === 'Rep counted' ? 'Ready for the next rep' : cue}</p>
       <button onClick={stop}>Stop camera</button>
     </div>}
     {finished && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
@@ -414,6 +432,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
           sending || receiptError ? 'Pending' : phase === 'finished' ? 'Unranked' : 'Cancelled'}</span>
         {receipt?.state === 'confirmed' && <Trophy/>}
         <h1>{phase === 'finished' ? 'Round complete' : 'Round stopped'}</h1>
+        <ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/>
         <p className="result-count">{receipt?.state === 'confirmed' ? receipt.score : score}</p>
         <p>{jacks ? 'Jumping Jacks · 30 sec challenge' : 'Bodyweight squats · 45 sec challenge'}</p>
         <p>Local personal best: <strong>{best}</strong></p>

@@ -138,6 +138,7 @@ try {
     if (process.env.MOTIONLEAGUE_MODEL_BOOT) {
       await call('Page.navigate', {url: origin + '/#squats'});
       await until("document.querySelector('h1')?.textContent === 'Squat Challenge'");
+      const gpu = process.env.MOTIONLEAGUE_MODEL_BOOT === 'gpu';
       await evaluate(`navigator.mediaDevices.getUserMedia = async opts => {
         if (opts.audio !== false) throw Error('Unexpected microphone request');
         const stream = new MediaStream();
@@ -145,15 +146,16 @@ try {
         return stream;
       };
       HTMLMediaElement.prototype.play = async () => {};
-      document.querySelector('.diagnostics input').click();
+      if (!${gpu}) document.querySelector('.diagnostics input').click();
       [...document.querySelectorAll('button')].find(b => b.textContent === 'Enable camera').click()`);
-      await until("document.querySelector('.setup-status')?.textContent.includes('· CPU')", 120);
+      await until(gpu ? "/· (GPU|CPU)/.test(document.querySelector('.setup-status')?.textContent ?? '')" : "document.querySelector('.setup-status')?.textContent.includes('· CPU')", 120);
+      const delegate = await evaluate("document.querySelector('.setup-status').textContent.split(' · ').at(-1)");
       assert.equal(await evaluate("document.querySelector('video').srcObject.getTracks().length"), 0);
       assert.ok(requests.some(r => r.path === '/pose/lite-v1.task'));
       assert.ok(requests.some(r => r.path.startsWith('/pose/wasm-') && r.path.endsWith('.wasm')));
       await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Stop camera').click()");
       await until("document.querySelector('.setup-status')?.textContent === 'Camera off'");
-      console.log('HTTPS release PASS: CPU model and WASM initialized with zero camera tracks.');
+      console.log('HTTPS release PASS: '+delegate+' model and WASM initialized with zero camera tracks.');
     }
   }
   if (process.env.MOTIONLEAGUE_FOUR_ACTIVITIES) {
@@ -170,7 +172,7 @@ try {
   }
   if (screenshots) {
     await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
-    for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 760]]) {
+    for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 760], [844, 390]]) {
       await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
       for (const [route, selector] of [['home', '.poster'], ['fitness', '.branch-hero'], ['squats', '.challenge-intro'], ['rankings', '.board'], ['arcade', '.arcade-hero'], ['obstacles', '.arcade-intro'], ...(process.env.MOTIONLEAGUE_FOUR_ACTIVITIES
         ? [['jacks','.challenge-intro'],['rapid-dodge','.arcade-intro']] : [])]) {

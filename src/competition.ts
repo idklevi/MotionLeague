@@ -97,6 +97,14 @@ export function watchBoard(category: string, refresh: () => void) {
   };
 }
 
+async function readBestBefore(category: string): Promise<number | null> {
+  const player = await readPlayer();
+  if (!player || !competition) return null;
+  const {data,error} = await competition.from('competition_bests').select('score')
+    .eq('rules_id',category).eq('public_id',player.public_id).abortSignal(AbortSignal.timeout(1500)).maybeSingle();
+  return error ? null : data?.score ?? 0;
+}
+
 export class OnlineSolo {
   private requests = Promise.resolve();
   private claims = 0;
@@ -109,10 +117,12 @@ export class OnlineSolo {
   private gap = 0;
   private lastValid?: number;
 
-  private constructor(readonly id: string, readonly start: number, private category: Category, private duration: number) {}
+  private constructor(readonly id: string, readonly start: number, private category: Category, private duration: number,
+    readonly bestBefore: Promise<number | null>) {}
 
   static async open(category: Category, duration: number) {
     if (!competition) throw Error('Online service unavailable');
+    const bestBefore = readBestBefore(category.id).catch(() => null);
     const request = crypto.randomUUID();
     const sent = performance.now();
     const {data: reply, error} = await competition.rpc('start_solo', {p_rules: category.id, p_request: request})
@@ -122,7 +132,7 @@ export class OnlineSolo {
     if (!data?.session_id) throw Error('Missing start receipt');
     const received = performance.now();
     const start = (sent + received) / 2 + Date.parse(data.start_at) - Date.parse(data.server_time);
-    const solo = new OnlineSolo(data.session_id, start, category, duration);
+    const solo = new OnlineSolo(data.session_id, start, category, duration, bestBefore);
     if (data.state !== 'active' || !Number.isFinite(start) || start < received + 750 || received - sent > 600) {
       if (data.state === 'active') void solo.finish(true, false).catch(() => {});
       throw Error('Online clock sync unavailable');
@@ -141,7 +151,7 @@ export class OnlineSolo {
     this.previous = {time, valid};
   }
 
-  claim(cycle: Claim, slot?: number) {
+  claim(cycle: Claim, slot?: number, confirmed?: () => void) {
     if (this.closed || (this.category.kind === 'slot') !== (slot !== undefined)) return;
     this.claims++;
     const payload = {p_session: this.id, p_event: crypto.randomUUID(), p_version: this.category.version,
@@ -151,7 +161,7 @@ export class OnlineSolo {
       if (this.failed) return;
       for (let attempt = 0; attempt < 2; attempt++) {
         const {error} = await competition!.rpc('claim_solo', payload).abortSignal(AbortSignal.timeout(350));
-        if (!error) return;
+        if (!error) { confirmed?.(); return; }
         if (error.code && error.code !== '20') break;
       }
       this.failed = true;

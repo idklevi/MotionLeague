@@ -6,10 +6,12 @@ import {ValidationCapture, ValidationControls} from './validation';
 import {SkeletonPreview} from './skeleton';
 import {ArenaAudio} from './arena-audio';
 import {drawCourse, type StagePose} from './arcade-canvas';
-import {OBSTACLE_PROFILE, RAPID_PROFILE, ArcadeTracking, ObstacleRun, type Slot} from './obstacle-run';
+import {OBSTACLE_PROFILE, RAPID_PROFILE, TACTICAL_PROFILE, ArcadeTracking, ObstacleRun, type Slot} from './obstacle-run';
 import {COUNTDOWN_MS} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, type Category, type OnlineResult} from './competition';
 import {ArcadeCover} from './arcade-art';
+import {AttackGesture} from './tactical';
+import {ScoreFeedback, ScoreValue, isNewRecord, useScoreFeedback} from './score-feedback';
 
 const label = (slot: Slot) => slot.action === 'duck' ? '↓ Duck' :
   slot.lane === -1 ? '← Step left' : slot.lane === 1 ? 'Step right →' : '↑ Step to center';
@@ -20,11 +22,14 @@ function localBest(key: string, maximum: number) {
   } catch { return 0; }
 }
 
-export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?: DuelGame; rapid?: boolean}) {
-  const activity = rapid ? RAPID_PROFILE : OBSTACLE_PROFILE;
+export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome: ReactNode; duel?: DuelGame; rapid?: boolean; tactical?: boolean}) {
+  const activity = tactical ? TACTICAL_PROFILE : rapid ? RAPID_PROFILE : OBSTACLE_PROFILE;
   const maximum = activity.course.length * 100;
   const bestKey = 'motionleague.' + activity.id + '.best';
-  const title = rapid ? 'Rapid Dodge' : 'Obstacle Run';
+  const title = tactical ? 'Tactical Obstacle Duel' : rapid ? 'Rapid Dodge' : 'Obstacle Run';
+  const feedback = useScoreFeedback();
+  const readyCharge = useRef(false);
+  const gesture = useRef(new AttackGesture());
   const duelRef = useRef(duel);
   duelRef.current = duel;
   const duelStarted = useRef(false);
@@ -60,6 +65,8 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
   const [sound, setSound] = useState(false);
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(() => localBest(bestKey, maximum));
+  const bestRef = useRef(best);
+  bestRef.current = best;
   const [seconds, setSeconds] = useState(activity.duration / 1000);
   const [cue, setCue] = useState('Stand upright in center');
   const [index, setIndex] = useState(0);
@@ -80,6 +87,11 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
     try {
       const receipt = await record.session.finish(record.cancel, record.complete);
       if (pending.current === record) setResult(receipt);
+      if (receipt.state === 'confirmed') {
+        const before = await record.session.bestBefore;
+        if (pending.current === record && before !== null && isNewRecord(receipt.score,before) &&
+            feedback.emit('online-record','record') && soundRef.current) audio.current.feedback('record',.23);
+      }
     } catch {
       if (pending.current === record) setNetworkError('Score confirmation unavailable. Your local score is shown.');
     } finally {
@@ -106,6 +118,7 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
   }
 
   function stop() {
+    gesture.current.reset();
     if (duelRef.current) {
       if (runIsActive() || duelRef.current.snapshot.meReady) duelRef.current.cancel();
       duelRef.current.cameraReady(false);
@@ -155,14 +168,41 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
     document.querySelector('main')?.focus({preventScroll: true});
   }, [playing, done]);
 
+  useEffect(() => {
+    if (!tactical || !duel || !run.current || duel.snapshot.state!=='scheduled') return;
+    const charged = (duel.snapshot.charge ?? 0)>=3;
+    if (charged && !readyCharge.current &&
+        feedback.emit('charge-'+duel.snapshot.revision,'ready') && soundRef.current) audio.current.feedback('ready');
+    readyCharge.current = charged;
+    for (const attack of duel.snapshot.attacks ?? []) {
+      const kind = attack.incoming && attack.state==='hit' ? 'counter' :
+        !attack.incoming && attack.state==='miss' ? 'bonus' :
+        attack.incoming && ['committed','armed'].includes(attack.state) ? 'incoming' : null;
+      if (!kind) continue;
+      const afterImpact = Date.now()-Date.parse(attack.impact);
+      const visible = kind==='incoming' ? afterImpact<0 : afterImpact<=1600;
+      if (!visible) continue;
+      const fresh = kind==='counter' ? feedback.confirm(attack.id+'-counter','counter') :
+        feedback.emit(attack.id+'-'+kind,kind);
+      if (fresh && soundRef.current) audio.current.feedback(kind);
+    }
+  },[duel?.snapshot,tactical]);
+
   function flush(active: ObstacleRun) {
     while (posted.current < active.results.length) {
       const event = active.results[posted.current++];
       if (event.success && event.startedAt !== undefined) {
-        network.current?.claim({start: event.startedAt, end: active.start + event.slot.impact}, event.slot.id);
-        duelRef.current?.claim(event.startedAt-active.start,event.slot.impact,event.slot.id);
-        if (soundRef.current) audio.current.play(640);
-      } else if (soundRef.current) audio.current.play(180);
+        const id = 'slot-'+event.slot.id;
+        const confirm = event.attack ? undefined : () => { if (run.current===active) feedback.confirm(id,'obstacle'); };
+        if (event.attack) feedback.emit(event.attack+'-counter','counter',true);
+        if (!event.attack && feedback.emit(id,'obstacle',!!(network.current || duelRef.current)) && soundRef.current)
+          audio.current.feedback('obstacle');
+        network.current?.claim({start: event.startedAt, end: active.start + event.slot.impact},event.slot.id,confirm);
+        duelRef.current?.claim(event.startedAt-active.start,event.slot.impact,event.slot.id,event.attack,confirm);
+      } else {
+        if (event.attack) duelRef.current?.missedCounter(event.attack,event.observed);
+        if (soundRef.current) audio.current.play(180);
+      }
     }
   }
 
@@ -185,6 +225,17 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
         setMessage(detector.message);
       }
       if (active) {
+        const game = duelRef.current;
+        if (tactical && game && detector.latest && now-lastPose.current<=150) {
+          for (const attack of game.snapshot.attacks ?? []) {
+            if (!attack.incoming) continue;
+            if (attack.state==='reserved') game.acknowledge('attack_ack',attack.id);
+            if ((attack.state==='committed' || attack.state==='armed') &&
+                active.installReplacement(attack.slot,attack.id,attack.lane,now) && attack.state==='committed') {
+              game.acknowledge('attack_seen',attack.id);
+            }
+          }
+        }
         active.tick(now);
         flush(active);
         const slot = active.next;
@@ -196,7 +247,7 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
         }
         if (elapsed < 0) {
           const remaining = Math.ceil(-elapsed / 1000);
-          if (remaining !== countdown && soundRef.current) audio.current.play(440);
+          if (remaining !== countdown && soundRef.current) audio.current.feedback('countdown');
           countdown = remaining;
         } else countdown = -1;
         if (now - lastUi >= 45) {
@@ -208,17 +259,16 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
           const lane = detector.latest?.lane;
           const tooFar = warned && lane != null && (slot.action === 'duck' ? lane !== slot.lane : Math.abs(lane - slot.lane) > 1);
           setCue(elapsed < 0 ? 'Stand upright in center' : !detector.latest ? 'Tracking lost. Stand upright in view.' :
-            tooFar ? 'Skip this obstacle. Reset to center safely.' : warned ? label(slot) : slot ? 'Get ready for the next cue' : 'Finish line');
+            tooFar ? 'Skip this obstacle. Reset to center safely.' : warned ? (game?.snapshot.attacks?.some(a => a.incoming && a.slot===slot.id && (a.state==='committed'||a.state==='armed')) ? 'Counter · ' : '') + label(slot) : slot ? 'Get ready for the next cue' : 'Finish line');
         }
         if (now >= active.end) {
           run.current = null;
           setScore(active.score);
-          if (!duelRef.current) {
-            try {
-              const previous = localBest(bestKey, maximum);
-              if (active.score > previous) localStorage.setItem(bestKey, String(active.score));
-              setBest(Math.max(previous, active.score));
-            } catch { setBest(n => Math.max(n, active.score)); }
+          if (soundRef.current) audio.current.feedback('finish');
+          if (!duelRef.current && !network.current && isNewRecord(active.score,bestRef.current)) {
+            setBest(active.score);
+            if (feedback.emit('local-record','record') && soundRef.current) audio.current.feedback('record',.23);
+            try { localStorage.setItem(bestKey, String(active.score)); } catch { /* Current-tab best remains available. */ }
           }
           validation.current.finish(now, 'Round complete', active.score);
           duelRef.current?.finish(!!detector.latest && now - lastPose.current <= 150);
@@ -284,7 +334,18 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
       duelRef.current?.cameraReady(!!detector.ready);
       duelRef.current?.observe(frame.time, !!observation);
       if (run.current) {
-        run.current.observe(observation, frame.time);
+        const current = run.current;
+        const game = duelRef.current;
+        const slot = current.next;
+        const elapsed = frame.time-current.start;
+        const betweenCues = !slot || elapsed<slot.cue;
+        const cooldown = Date.parse(game?.snapshot.cooldownUntil ?? '');
+        const available = tactical && elapsed>=0 && betweenCues && !!game?.snapshot.connected &&
+          (game.snapshot.charge ?? 0)>=3 && !(cooldown>Date.now()) &&
+          !game.snapshot.attacks?.some(a => !a.incoming && ['reserved','committed','armed'].includes(a.state));
+        if (tactical && gesture.current.observe(frame,now,
+            observation?.lane===0 && observation.upright && observation.settled,available)) game?.attack();
+        current.observe(observation, frame.time);
         flush(run.current);
         network.current?.observe(frame.time, !!observation);
       } else if (observation && detector.calibration) {
@@ -365,6 +426,8 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
     }
     run.current = new ObstacleRun(now, detector.calibration, activity);
     posted.current = 0;
+    feedback.clear();
+    readyCharge.current = false;
     setScore(0);
     setIndex(0);
     setSeconds(3);
@@ -383,6 +446,8 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
     duelStarted.current = true;
     run.current = new ObstacleRun(duel.localStart - COUNTDOWN_MS, base, activity);
     posted.current = 0;
+    feedback.clear();
+    readyCharge.current = false;
     setScore(0);
     setIndex(0);
     setSeconds(3);
@@ -399,10 +464,11 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
     </section>}
     {playing && duel && <DuelBoard game={duel}/>}
     {playing && <div className="game-hud">
-      <div><span>POINTS</span><strong key={score}>{score}</strong></div>
+      <div><span>{duel || network.current ? 'DETECTED POINTS' : 'POINTS'}</span><ScoreValue value={score}/></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
       <div><span>SECONDS</span><strong>{phase === 'countdown' ? activity.duration / 1000 : seconds}</strong></div>
     </div>}
+    {playing && <ScoreFeedback events={feedback.events}/>}
     <div className={'preview-set' + (done ? ' hidden' : playing ? ' arcade-live' : '')}>
       <div className="squat-preview" style={playing ? {aspectRatio: aspect} : undefined}>
         <video ref={video} muted playsInline/><canvas ref={overlay} aria-hidden="true"/>
@@ -411,7 +477,8 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
       </div>
       <section className="setup-panel">
         <h2>Set up your camera</h2><p>Face the camera with both feet visible. Stand in the center with space on both sides. Move comfortably; no jumping needed.</p>
-        <p>Video is processed in your browser. No microphone is requested.</p>
+        {tactical && <p>Clear ordinary obstacles to earn charge. At center between cues, hold both hands overhead to send a counter for three charge.</p>}
+      <p>Video is processed in your browser. No microphone is requested.</p>
         <p className={'setup-status' + (error ? ' warning' : '')} role="status">{error
           ? /denied|notallowed/i.test(status) ? 'Camera permission denied. Allow access in Chrome, then retry.'
           : status + ' Check the camera and retry.' : loaded ? status + ' · ' + message : status}</p>
@@ -441,12 +508,19 @@ export function Arcade({chrome, duel, rapid = false}: {chrome: ReactNode; duel?:
         <canvas ref={stage} aria-hidden="true"/><span className="stage-index">{rapid ? 'DODGES' : 'OBSTACLES'} {index} / {activity.course.length}</span>
         {phase === 'countdown' && <div className="countdown" role="status" aria-label={'Starting in ' + seconds}>{seconds}</div>}
       </div>
+      {tactical && duel && <p className="tactical-status" role="status">
+        Charge {duel.snapshot.charge ?? 0} / 6
+        {duel.snapshot.attacks?.some(a=>a.incoming && ['committed','armed'].includes(a.state)) ? ' · Incoming counter' :
+          duel.snapshot.attacks?.some(a=>!a.incoming && ['reserved','committed','armed'].includes(a.state)) ? ' · Challenge sent' :
+          Date.parse(duel.snapshot.cooldownUntil ?? '')>Date.now() ? ' · Cooling down' :
+          (duel.snapshot.charge ?? 0)>=3 ? ' · At center between cues, hold both hands above your head' : ' · Clear ordinary obstacles to charge'}
+      </p>}
       <div className="game-controls"><p role="status">{cue}</p><button onClick={stop}>Stop camera</button></div>
     </>}
     {done && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
     {done && !duel && <section className="results-frame" aria-label="Results"><div className="score-ticket">
       <span className="chip">{result?.state === 'confirmed' ? 'Confirmed' : sending || pending.current && networkError ? 'Pending' : phase === 'stopped' ? 'Cancelled' : 'Unranked'}</span>
-      <h1>{phase === 'stopped' ? 'Run stopped' : 'Run complete'}</h1><p className="result-count">{result?.state === 'confirmed' ? result.score : score}</p>
+      <h1>{phase === 'stopped' ? 'Run stopped' : 'Run complete'}</h1><ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/><p className="result-count">{result?.state === 'confirmed' ? result.score : score}</p>
       <p>Points out of {maximum} · {title}</p><ValidationControls capture={validation.current} label={activity.id} available={false}/><p>Local personal best: <strong>{best}</strong></p>
       {sending && <p role="status">Confirming score…</p>}
       {networkError && <p role="status">{networkError}</p>}

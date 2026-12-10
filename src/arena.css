@@ -198,3 +198,21 @@ button:disabled { opacity: .65; cursor: default; }
 .game-controls p { font-size: clamp(1.15rem, 3vw, 1.9rem); line-height: 1.15; }
 .game-screen:not(.arcade-game) .squat-preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
 .score-ticket h1 { font-size: clamp(2rem, 6vw, 4.25rem); }
+
+.game-hud > div > span { font-size: clamp(.82rem, 1.7vw, 1.05rem); }
+.game-hud > div:first-child strong { animation: none; }
+.game-hud .chip { font-size: clamp(.88rem, 2vw, 1.2rem); text-align: center; }
+.score-feedback { height: clamp(48px, 10dvh, 88px); width: min(100%, 960px); display: flex; gap: 6px; align-items: center; justify-content: center; flex-shrink: 0; overflow: visible; pointer-events: none; }
+.score-feedback-result:empty { display: none; }
+.score-popup { color: var(--ink); background: var(--lime); border: 3px solid var(--ink); box-shadow: 5px 5px var(--ink); border-radius: 10px; padding: 4px 12px; min-width: 0; max-width: 100%; text-align: center; font: 950 clamp(1.6rem, 7vw, 3rem)/1 system-ui, sans-serif; animation: score-feedback-rise 820ms both; }
+.score-popup small { display: block; margin-top: 3px; font: 850 clamp(.7rem, 2vw, .93rem)/1 system-ui, sans-serif; }
+.score-popup-counter,.score-popup-bonus { background: var(--cyan); }
+.score-popup-ready,.score-popup-record { background: var(--yellow); }
+.score-popup-incoming { background: #ff91d7; }
+@keyframes score-feedback-rise {
+  0% { opacity: .7; transform: translateY(5px) scale(.89); }
+  18% { opacity: 1; transform: translateY(0) scale(1); }
+  76% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: reduce) { .score-popup { animation: none; } }

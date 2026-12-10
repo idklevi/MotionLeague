@@ -22,3 +22,19 @@
 }
 .arcade-game .arcade-live video { position: absolute; inset: 0; }
 .arcade-game .game-controls p { font-size: clamp(1.25rem, 3vw, 2rem); }
+.tactical-status { margin: 0; padding: 6px 12px; flex-shrink: 0; border: 2px solid var(--cyan); border-radius: 8px; color: white; text-align: center; font-weight: 750; }
+
+.game-screen.arcade-game { height: 100dvh; min-height: 0; overflow: auto; }
+.game-screen.arcade-game .arcade-stage { flex: 1 1 auto; min-height: min(165px, 27dvh); height: min(48dvh, 515px); }
+.game-screen.arcade-game .game-controls { position: static; flex-shrink: 0; }
+.game-screen.arcade-game .duel-board, .game-screen.arcade-game .game-hud { flex-shrink: 0; }
+.game-screen.arcade-game .arcade-live { flex-shrink: 0; }
+.tactical-status { font-size: clamp(1rem, 2vw, 1.35rem); }
+@media (max-height: 500px) {
+  .game-screen.arcade-game .game-hud strong { font-size: clamp(26px, 7dvh, 52px); }
+  .game-screen.arcade-game .duel-board > span:not(.duel-vs) { padding: 4px 8px; }
+  .game-screen.arcade-game .duel-board strong { font-size: clamp(18px, 5dvh, 30px); }
+  .game-screen.arcade-game .score-feedback { height: 42px; }
+  .game-screen.arcade-game .score-popup { font-size: clamp(1.15rem, 6dvh, 1.7rem); }
+  .game-screen.arcade-game .arcade-live { width: 64px; }
+}

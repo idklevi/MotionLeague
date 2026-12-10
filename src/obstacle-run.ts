@@ -1,4 +1,5 @@
 import {COUNTDOWN_MS, ROUND_MS} from './round';
+import {TACTICAL_RULES} from './tactical';
 import {kneeAngle, type PoseFrame} from './squat';
 
 export const ARCADE_RULES = 'obstacle-run-v1';
@@ -18,6 +19,10 @@ export const RAPID_COURSE: readonly Slot[] = rapidRoute.map((lane, id) => ({
 }));
 export const OBSTACLE_PROFILE = {id: ARCADE_RULES, duration: ROUND_MS, course: COURSE};
 export const RAPID_PROFILE = {id: RAPID_RULES, duration: 30000, course: RAPID_COURSE};
+const tacticalRoute: readonly Lane[] = [-1,0,1,0,-1,0,1,0,0,-1,0,1,0,0,-1,0,1];
+export const TACTICAL_PROFILE = {id: TACTICAL_RULES, duration: ROUND_MS, course: tacticalRoute.map((lane,id): Slot => ({
+  id,lane,action:id===8 || id===13 ? 'duck' : 'step',cue:1500+2500*id,impact:3000+2500*id,
+}))};
 export const SLOT_POINTS = 100;
 const FRESH_MS = 150;
 const JOINTS = [11, 12, 23, 24, 25, 26, 27, 28] as const;
@@ -150,7 +155,7 @@ export class ArcadeTracking {
   }
 }
 
-export type SlotResult = {slot: Slot; success: boolean; startedAt?: number};
+export type SlotResult = {slot: Slot; success: boolean; startedAt?: number; attack?: string; observed: boolean};
 export class ObstacleRun {
   readonly start: number;
   readonly end: number;
@@ -162,17 +167,38 @@ export class ObstacleRun {
   private began?: number;
   private qualified = false;
   private opened = false;
+  private windowObserved = false;
+  private replacements = new Map<number,{id:string; lane:Lane}>();
 
   constructor(now: number, private base: Pose, readonly profile = OBSTACLE_PROFILE) {
     this.start = now + COUNTDOWN_MS;
     this.end = this.start + profile.duration;
   }
 
-  get next() { return this.profile.course[this.results.length] as Slot | undefined; }
+  slotAt(index: number): Slot | undefined {
+    const slot = this.profile.course[index];
+    const attack = this.replacements.get(index);
+    return slot && attack ? {...slot,lane:attack.lane} : slot;
+  }
+
+  get next() { return this.slotAt(this.results.length); }
+
+  installReplacement(index: number, id: string, lane: Lane, now: number) {
+    const existing = this.replacements.get(index);
+    if (existing) return existing.id===id && existing.lane===lane;
+    const slot = this.profile.course[index];
+    const before = this.profile.course[index-1], after = this.profile.course[index+1];
+    if (this.profile.id!==TACTICAL_RULES || !slot || slot.action!=='step' || slot.lane===0 || lane!==-slot.lane ||
+        before?.lane!==0 || before.action!=='step' || after?.lane!==0 || after.action!=='step' ||
+        now>=this.start+slot.cue || index<this.results.length) return false;
+    this.replacements.set(index,{id,lane});
+    return true;
+  }
 
   observe(observation: Observation | null, time: number) {
     this.advance(time, false);
     if (!observation) {
+      this.windowObserved = false;
       this.last = undefined;
       this.origin = undefined;
       this.qualified = false;
@@ -180,6 +206,7 @@ export class ObstacleRun {
       return;
     }
     if (this.last && time - this.last.time > FRESH_MS) {
+      this.windowObserved = false;
       this.origin = undefined;
       this.qualified = false;
     }
@@ -232,13 +259,16 @@ export class ObstacleRun {
       if (!this.opened) {
         this.opened = true;
         const last = this.last;
+        this.windowObserved = !!last && last.time<=cue && cue-last.time<=FRESH_MS;
         if (last && last.time <= cue && cue - last.time <= FRESH_MS && last.settled && last.upright &&
           (slot.action === 'step' ? last.lane !== slot.lane : last.lane === slot.lane)) this.origin = last;
       }
       if (time < impact || (!inclusive && time === impact)) return;
       const success = this.qualified && !!this.last && this.last.time <= impact && impact - this.last.time <= FRESH_MS;
-      this.results.push({slot, success, startedAt: success ? this.began : undefined});
-      if (success) this.score += SLOT_POINTS;
+      const attack = this.replacements.get(slot.id)?.id;
+      const observed = this.windowObserved && (!attack || this.origin?.lane===0) && !!this.last && this.last.time<=impact && impact-this.last.time<=FRESH_MS;
+      this.results.push({slot, success, startedAt: success ? this.began : undefined, attack, observed});
+      if (success) this.score += attack ? 150 : SLOT_POINTS;
       this.origin = undefined;
       this.heldSince = this.began = undefined;
       this.qualified = this.opened = false;

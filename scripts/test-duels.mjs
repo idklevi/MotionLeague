@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {admin, hosted, key, url} from './duel-test-target.mjs';
+import {admin, fixtureSession, hosted, key, url} from './duel-test-target.mjs';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {createClient} from '@supabase/supabase-js';
@@ -27,8 +27,7 @@ async function call(c, action, room=null,data={}) {
 }
 async function identity(name, allow = true) {
   const c=client();
-  const {user,session} = await value(c.auth.signInAnonymously());
-  users.push(user.id);
+  const {user,session} = await fixtureSession(c,users);
   await value(c.rpc('set_player_name',{p_name:name}));
   await c.realtime.setAuth(session.access_token);
   if (allow) admin("insert into public.duel_access values ('"+user.id+"')");

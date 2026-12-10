@@ -1,3 +1,8 @@
+const sounds = {
+  obstacle:[420,630], rep:[620], counter:[440,660,880], bonus:[560,840],
+  ready:[480,720,960], incoming:[300,220], countdown:[440], finish:[360,480,600], record:[660,880,1170],
+} as const;
+
 export class ArenaAudio {
   private context?: AudioContext;
 
@@ -11,10 +16,14 @@ export class ArenaAudio {
     }
   }
 
-  play(frequency: number) {
+  feedback(kind: keyof typeof sounds, delay = 0) {
+    sounds[kind].forEach((frequency,index)=>this.play(frequency,delay+index*.075));
+  }
+
+  play(frequency: number, delay = 0) {
     const context = this.context;
     if (context?.state !== 'running') return;
-    const start = context.currentTime;
+    const start = context.currentTime + delay;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = 'triangle';

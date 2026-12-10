@@ -73,3 +73,25 @@ Physical status for Jumping Jacks and Rapid Dodge is **NOT TESTED**. Repeat thes
 - [x] PASS: Local and isolated hosted migration, exact slot schedules, claim authorization, retry deduplication, score finalization, persistence, personal bests, live boards, and cleanup. Four local ranked browser rounds confirmed results in their own categories without changing any hosted ranking gates.
 - [x] PASS: Desktop/mobile browser layouts at 320–1440 CSS pixels, all four routes and permission denial, camera initialization failure cleanup, loaded offline play and four full hosted private rounds with reconnect and Stop.
 - [x] PASS: Isolated HTTPS preview, real CPU model and WASM with zero camera tracks, and unchanged public Worker and ranking flags. Live physical camera, movement, and device performance remain **NOT TESTED**.
+
+## Consolidated tactical checks
+
+Physical status **NOT TESTED**. Run only after the operator confirms readiness. Complete the solo posture checks on each device first, then full standard private runs for each activity and one full tactical run. Reuse the same stands, lighting, Chrome profiles and space. Recalibrate after switching activity, orientation or framing, and before each fresh private match. Keep the head and raised hands in view. Never use repeated or hurried movements to recover a missed cue.
+
+- Test five deliberate center/overhead holds with sufficient charge and a safe future slot. Require at least four accepted. For five negatives use an ordinary relocation, ordinary duck, one hand up, overhead hold during a cue and overhead hold without charge. Require zero sends. Repeat once with a wrist occluded and once with tracking loss during dwell.
+- After an accepted send, check both displays agree on charge and the modified slot, including the full warning before impact. The recipient makes one ordinary side step from center, then returns to center at the next cue. Verify a successful counter adds 150 once, and a deliberately skipped confirmed counter with good tracking adds 50 only to the sender. Check neither player must jump, move across two lanes, or combine a duck and a step.
+- Interrupt connectivity ahead of acknowledgement and check the charge refund or a cancelled match. Repeat by stepping out of frame during an incoming cue and confirm no attacker points on uncertainty. Compare both results, then rematch to verify zero charge and no previous reservations.
+- Collect per-device pose rate, joint coverage, sustained camera/thermal evidence, p95 physical motion-to-display independently of the in-app proxy, RPC p95, countdown skew, confirmation delay, and reconnect timing. Apply the thresholds above independently for arcade, fitness and multiplayer. Inspect the real network and camera indicators after Stop. Mark missing cases **NOT TESTED**.
+
+### Tactical acceptance checklist
+
+- [x] PASS: authoritative protocol, altered and duplicate retries, timing, charge and gesture negatives on isolated fixtures.
+- [x] PASS: full hosted tactical counter success and miss, standard mode regressions, receipt popups, and fixture cleanup checks.
+- [x] PASS: production candidate asset and credential scan, dry run, and verified rollback targets. No production deployment or rollback command was run.
+- [ ] NOT TESTED: physical acceptance deferred until operator readiness.
+
+### Distance-readable scoring feedback
+
+Mandatory automated acceptance includes one popup per qualifying event across solo and private variants, distinct confirmed tactical awards, pending/reconciliation labels, reduced-motion fallback, reset and reconnect deduplication, and synthetic desktop/mobile capture review. The popup rail is outside the camera framing, course and movement instructions. It shows up to two recent events for 820 ms.
+
+Physical status **NOT TESTED**. At each supported playing distance on the MacBook and OnePlus, ask each player to identify the movement cue, tracking loss, remaining time, score and opponent score without stepping forward. Verify they can see the +100 or +1 REP popup, then identify confirmed counter, attack-bonus and ready feedback in the same tactical drill above. Verify the popup leaves the next cue and body framing clear in portrait and landscape. With sound on at a comfortable volume, distinguish repetition, obstacle, counter, ready, incoming, countdown, finish and record cues. Repeat key visual checks muted and with reduced motion. Note viewing distance, device placement, ambient noise and any missed cues. Keep these observations separate from synthetic screenshots and headless audio scheduling.

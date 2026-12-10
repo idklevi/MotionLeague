@@ -68,3 +68,19 @@ See [pilot enrollment](DUELS.md#establish-the-two-pilot-identities) for the oper
 ### Four-activity validation update
 
 The same allowlisted preview now serves Worker version `2f928ee5-dedd-46f3-8e43-4ba6d7e0ebd2`. Migration `202612100004` was applied only to its isolated Supabase project. It seeds disabled `jumping-jacks-v1` and `rapid-dodge-v1` categories, fixes the nine Rapid Dodge cue/impact rows, and permits those rules in private rooms. Existing pilot allowlist access carries over on the same origin. Roll back the preview Worker to `891e0455-4916-4bde-a99a-2289bfd58646` if needed. The additive database migration can remain on rollback. The production Worker and database were excluded.
+
+## Tactical release candidate and rollback
+
+The isolated preview serves candidate Worker version `ed52944a-63bf-4354-8d50-33a8d451f68c`. Roll back that Worker to `2f928ee5-dedd-46f3-8e43-4ba6d7e0ebd2` if the tactical preview needs to be withdrawn. Migration `202612100005` adds a private schedule, charge ledger fields, member-scoped attack RPC behavior and restrictive table/index constraints. The previous preview and its standard match protocol remain compatible with the additive schema. Preserve room and score evidence and correct database behavior with a forward migration if needed.
+
+Production candidate files are built in `dist-release` with private UI disabled. Artifact hashing, pinned model/WASM paths, exact HTTPS/WSS CSP and camera-only permissions are built in. No production publish or migration is authorized until physical acceptance and separate operator approval.
+
+After that approval:
+
+1. Record the current production Worker and database migration versions and verify the intended production Supabase reference. Back up schema and confirm the migration diff contains the expected pending files only. Do not use the validation project credentials.
+2. Run `npx supabase@3.6.0 db push --remote=htmrjajuuucilfnhshkb --skip-vault --dry-run`. Review pending migrations and ensure all competition rules are disabled and the production private allowlist remains empty. Apply only the separately authorized migration set.
+3. Run `npm run build:release` with the production URL and public key, then `npx wrangler@4.173.0 deploy --dry-run`. Verify the public build has no camera diagnostics, fixture controls, test bindings, or elevated keys. Deploy to the production Worker only after explicit approval.
+4. Check public HTML and SPA fallback, all four routes, model hash and both WASM MIME types, permission denial, gallery and Hall of Fame states, expected network origins and empty/disabled boards. Record the deployed version and keep a result fixture out of production.
+5. Roll back the public Worker to `1fcb09b7-4aa5-4045-860b-847ad86e9660` if a regression is verified. Keep ranking and private access gates closed during recovery. Verify the public URL again. Static rollback does not roll back SQL.
+
+Release notes: four solo activities, cleaner Hall of Fame distinction between local and online records, and an allowlisted tactical variant alongside standard synchronized matches. Supported movement profiles and deferred physical checks are in [VALIDATION.md](VALIDATION.md).

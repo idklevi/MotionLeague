@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {admin, hosted, key, preview, storageKey, url as api} from './duel-test-target.mjs';
+import {admin, fixtureSession, hosted, key, preview, storageKey, url as api} from './duel-test-target.mjs';
 import {mkdir, mkdtemp, readdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -14,6 +14,7 @@ const activity = process.env.MOTIONLEAGUE_DUEL_ACTIVITY ?? (process.env.MOTIONLE
 const settings = {
   squat: ['Squat Duel','fitness-squat-standard-45s-solo-v1',45],
   obstacle: ['Obstacle Duel','obstacle-run-v1',45],
+  tactical: ['Tactical Obstacle Duel','obstacle-duel-v1',45],
   jacks: ['Jumping Jacks Duel','jumping-jacks-v1',30],
   rapid: ['Rapid Dodge Duel','rapid-dodge-v1',30],
 }[activity];
@@ -23,7 +24,9 @@ const solo = process.env.MOTIONLEAGUE_TEST_SOLO === '1';
 const offline = process.env.MOTIONLEAGUE_TEST_OFFLINE === '1';
 const route = {squat:'squats',obstacle:'obstacles',jacks:'jacks',rapid:'rapid-dodge'}[activity];
 assert.ok(!(solo || offline) || !hosted, 'Solo browser fixtures require loopback Supabase');
-const arcade = activity === 'obstacle' || activity === 'rapid';
+const tactical = activity === 'tactical';
+const counterMiss = tactical && process.env.MOTIONLEAGUE_COUNTER_MISS === '1';
+const arcade = tactical || activity === 'obstacle' || activity === 'rapid';
 if (screenshots) await mkdir(screenshots,{recursive:true});
 const fixture = await readFile(new URL('arcade-camera-fixture.mjs',import.meta.url), 'utf8');
 const html = hosted ? await (await fetch(origin)).text() : '';
@@ -57,9 +60,7 @@ let restoreRule = false;
 
 async function auth(name) {
   const client = createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data,error} = await client.auth.signInAnonymously();
-  if (error) throw error;
-  ids.push(data.user.id);
+  const data = await fixtureSession(client,ids);
   const profile = await client.rpc('set_player_name',{p_name:name});
   if (profile.error) throw profile.error;
   admin("insert into public.duel_access values ('"+data.user.id+"')");
@@ -112,17 +113,43 @@ try {
     await send('Fetch.enable',{patterns:[{urlPattern:hosted ? origin + '/assets/' + cameraAsset : '*/src/camera.ts*'}]});
     await send('Page.addScriptToEvaluateOnNewDocument',{source:
       "if(location.origin==="+JSON.stringify(origin)+")localStorage.setItem("+JSON.stringify(storageKey)+","+JSON.stringify(JSON.stringify(session))+")"});
-    if (hosted) await send('Page.addScriptToEvaluateOnNewDocument', {source: `
+    if (process.env.MOTIONLEAGUE_REDUCED_MOTION === '1') await send('Emulation.setEmulatedMedia', {
+      features:[{name:'prefers-reduced-motion',value:'reduce'}],
+    });
+    await send('Page.addScriptToEvaluateOnNewDocument', {source: `
       window.duelMarks = {};
+      window.feedbackEvents = [];
+      const seenFeedback = new WeakSet();
       const originalFetch = window.fetch;
       window.fetch = function(input, init) {
         if (String(input?.url ?? input).endsWith('/rpc/duel_command') && init?.body) {
-          const {p_action} = JSON.parse(init.body);
+          const {p_action,p_data} = JSON.parse(init.body);
+          const permitted = ['rules','token','code','ready','round','event','objective','start','end','claims','complete','attack','observed'];
+          if (Object.entries(p_data ?? {}).some(([k,v]) => !permitted.includes(k) ||
+            !['string','number','boolean'].includes(typeof v))) window.duelMarks.unexpectedPayload = true;
           if (p_action === 'claim') window.duelMarks.claim ??= Date.now();
         }
-        return originalFetch.apply(this, arguments);
+        const pending = originalFetch.apply(this, arguments);
+        if (${tactical} && String(input?.url ?? input).endsWith('/rpc/duel_command')) {
+          void pending.then(async response => {
+            if (!response.ok) return;
+            const data = await response.clone().json();
+            if (window.arcadeFixture && data.attacks) {
+              window.arcadeFixture.attacks = data.attacks;
+              window.duelMarks.last = {state:data.state, mine:data.myScore, other:data.otherScore,
+                attacks:data.attacks.map(({slot,state})=>({slot,state}))};
+            }
+          }).catch(() => {});
+        }
+        return pending;
       };
       new MutationObserver(() => {
+        for (const element of document.querySelectorAll('[data-feedback]')) {
+          if (!seenFeedback.has(element)) {
+            seenFeedback.add(element);
+            window.feedbackEvents.push({kind:element.dataset.feedback,animation:getComputedStyle(element).animationName});
+          }
+        }
         const marks = window.duelMarks;
         if (document.querySelector('.countdown')) marks.countdown ??= Date.now();
         else if (marks.countdown && document.querySelector('.duel-board')) marks.start ??= Date.now();
@@ -137,7 +164,7 @@ try {
     };
     const until=async (expression,attempts=90)=>{
       for(let i=0;i<attempts;i++){if(await evaluate(expression))return;await sleep(100);}
-      throw Error('Expected UI: '+expression+'; '+await evaluate("document.querySelector('main')?.innerText.slice(0,350)")+'; '+errors.slice(0,2));
+      throw Error('Expected UI: '+expression+'; '+await evaluate("JSON.stringify({ui:(document.querySelector('main,.duel-result')?.innerText??'').slice(0,350),state:window.duelMarks?.last})")+'; '+errors.slice(0,2));
     };
     const click=text=>evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==="+JSON.stringify(text)+").click()");
     const available=text=>until("[...document.querySelectorAll('button')].some(b=>b.textContent==="+JSON.stringify(text)+"&&!b.disabled)");
@@ -146,6 +173,10 @@ try {
       if(!screenshots)return;
       await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+      if (name.includes('scored')) assert.equal(await evaluate(`(() => {
+        const stage=document.querySelector('.arcade-stage'), controls=document.querySelector('.game-controls');
+        return !stage || !controls || stage.getBoundingClientRect().bottom<=controls.getBoundingClientRect().top+1;
+      })()`),true,'popup and controls must leave the arcade course visible');
       const {data}=await send('Page.captureScreenshot',{format:'png'});
       await writeFile(join(screenshots,activity+'-'+name+'.png'),Buffer.from(data,'base64'));
     };
@@ -168,7 +199,8 @@ try {
     await host.click(button);
     await host.until("document.querySelector('.countdown')!==null");
     const score = arcade ? 100 : 1;
-    await host.until("Number(document.querySelector('.game-hud strong')?.textContent)==="+score,100);
+    await host.until("window.feedbackEvents?.filter(e=>e.kind==="+JSON.stringify(arcade?'obstacle':'rep')+").length===1",100);
+    assert.equal(await host.evaluate("Number(document.querySelector('.game-hud strong')?.textContent)"),score);
     await host.evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Stop camera'&&b.getBoundingClientRect().height>0).click()");
     await host.until("document.querySelector('.score-ticket .chip')?.textContent==='Cancelled'");
     assert.equal(await host.evaluate('window.arcadeFixture.stops'),1);
@@ -188,11 +220,20 @@ try {
     await host.available('Enable camera');
     await host.click('Enable camera');
     await host.available(button);
+    await host.evaluate("document.body.insertAdjacentHTML('afterbegin','<div style=\"position:fixed;bottom:0;z-index:10;background:white;color:black\">Synthetic camera fixture</div>')");
     await host.evaluate("window.arcadeFixture.roundStart=performance.now()+3050");
     await host.click(button);
     await host.until("document.querySelector('.countdown')!==null");
     const score = arcade ? 100 : 1;
+    const kind = arcade ? 'obstacle' : 'rep';
+    await host.until("document.querySelector('[data-feedback="+kind+"]') !== null");
+    await host.capture('solo-scored-390',390,844);
     await host.until("document.querySelector('.score-ticket .chip')?.textContent==='Confirmed'",550);
+    await host.until("window.feedbackEvents.some(e=>e.kind==='record')");
+    const soloEvents = await host.evaluate('window.feedbackEvents');
+    assert.equal(soloEvents.filter(e=>e.kind===kind).length,1);
+    assert.equal(soloEvents.filter(e=>e.kind==='record').length,1);
+    if (process.env.MOTIONLEAGUE_REDUCED_MOTION === '1') assert.ok(soloEvents.every(e=>e.animation==='none'));
     assert.equal(await host.evaluate("Number(document.querySelector('.result-count').textContent)"),score);
     await guest.until("document.querySelector('.board-rows')?.textContent.includes('Local test A')",70);
     await host.go(origin+'/?history-reload#rankings');
@@ -217,6 +258,8 @@ try {
     await Promise.all([host,guest].map(async page=>{
       await page.available('Enable camera');
       await page.click('Enable camera');
+      if (tactical) await page.evaluate("window.arcadeFixture.mode='tactical';window.arcadeFixture.sender="+(page===host)+
+        ";window.arcadeFixture.skipCounter="+counterMiss);
       if (!arcade) await page.evaluate("window.arcadeFixture.mode="+JSON.stringify(activity));
       await page.available('Confirm ready');
       await page.click('Confirm ready');
@@ -235,7 +278,26 @@ try {
         title, Math.abs(a.start-b.start),
         b.opponentScore-a.claim, a.opponentScore-b.claim);
     }
-    await Promise.all([host,guest].map(page=>page.until("document.querySelector('.duel-result h2')?.textContent==='Draw'",520)));
+    if (!tactical) {
+      const kind = arcade ? 'obstacle' : 'rep';
+      for (const page of [host,guest])
+        await page.until("window.feedbackEvents.filter(e=>e.kind==="+JSON.stringify(kind)+").length===1");
+      await Promise.all([host.capture('duel-scored-1440',1440,900),guest.capture('duel-scored-390',390,844)]);
+    }
+    if (tactical) {
+      const state = counterMiss ? 'miss' : 'hit';
+      const scoringPage = counterMiss ? host : guest;
+      const kind = counterMiss ? 'bonus' : 'counter';
+      await scoringPage.until("document.querySelector('[data-feedback="+kind+"]') !== null",300);
+      await scoringPage.capture('tactical-scored-390',390,844);
+      await host.until("window.arcadeFixture.attacks?.some(a=>a.state==="+JSON.stringify(state)+")",300);
+      await Promise.all([host,guest].map((page,i)=>page.until("document.querySelector('.duel-result h2')?.textContent==="+
+        JSON.stringify((i===1)!==counterMiss ? 'Victory!' : 'Defeat'),520)));
+      const scoresByPlayer = counterMiss ? ['1750,1600','1600,1750'] : ['1700,1750','1750,1700'];
+      for (const [page,scores] of [[host,scoresByPlayer[0]],[guest,scoresByPlayer[1]]]) {
+        assert.equal(await page.evaluate("[...document.querySelectorAll('.duel-result .duel-board strong')].map(e=>e.textContent).join(',')"),scores);
+      }
+    } else await Promise.all([host,guest].map(page=>page.until("document.querySelector('.duel-result h2')?.textContent==='Draw'",520)));
     await Promise.all([host.capture('duel-result-1440',1440,900),guest.capture('duel-result-390',390,844)]);
     await host.available('Rematch');
     if (hosted) await guest.setOffline(true);
@@ -259,7 +321,15 @@ try {
     await Promise.all([host,guest].map(page=>page.until("document.querySelector('.duel-result h2')?.textContent==='Match cancelled'")));
     assert.ok(await guest.evaluate('window.arcadeFixture.stops >= 2'));
     assert.deepEqual(errors,[]);
-    console.log('PASS '+(title)+' in separate Chrome contexts: QR and invite join, independent calibration, shared countdown, two confirmed scores, full '+seconds+'-second draw, rematch, Stop and consistent cancellation.');
+    if (tactical) {
+      for(const page of [host,guest]) assert.equal(await page.evaluate('!!window.duelMarks.unexpectedPayload'),false);
+      assert.equal(await guest.evaluate("window.feedbackEvents.filter(e=>e.kind==='incoming').length"),1);
+      assert.equal(await host.evaluate("window.feedbackEvents.filter(e=>e.kind==='ready').length") >= 1,true);
+      assert.equal(await (counterMiss ? host : guest).evaluate("window.feedbackEvents.filter(e=>e.kind==="+
+        JSON.stringify(counterMiss ? 'bonus' : 'counter')+").length"),1);
+      console.log('PASS tactical '+(counterMiss ? 'miss' : 'hit')+' and score payload schema.');
+    }
+    console.log('PASS '+(title)+' in separate Chrome contexts: QR and invite join, independent calibration, shared countdown, two confirmed scores, full '+seconds+'-second result, rematch, Stop and consistent cancellation.');
   }
 } finally {
   if (restoreRule) admin("update public.competition_rules set enabled=false where id='"+rule+"'");

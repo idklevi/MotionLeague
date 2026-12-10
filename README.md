@@ -1,27 +1,17 @@
-# MotionLeague — Codex starter kit
-**Specification only. No application code, accounts, infrastructure or deployment has been created. Begin implementation only after official event start and in accordance with event rules.**
+# MotionLeague
 
-## Start here
-1. Extract this archive. Open the inner `MotionLeague_Codex_Kit` directory as the Codex workspace. Do not open the entire Downloads folder.
-2. Keep the supplied files. `AGENTS.md` is the durable repository instruction file. `PLAN.md` is the active scope/timing authority. `DESIGN.md` is the visual authority. `docs/TECHNICAL_SPEC.md` preserves the Phase 9 technical specification unchanged (historical scope/order/design/fallback wording is overridden as described in AGENTS.md). `GOALS.md` contains the actual goal commands. `IMPLEMENTATION_STATUS.md` is an empty evidence/status template. `references/` contains the visual reference only; never ship it as app art.
-3. Have a MacBook Pro M5 Pro, OnePlus 12R, Chrome on both, stable stands and a clear play area; Node compatible LTS, npm, Git, Codex with Goals support, Supabase and Cloudflare accounts. Verify existing tools (`node -v`, `npm -v`, `git --version`, `codex --version` if using CLI). No need to install again if already supported. Check current event rules before creating resources or building. Supabase free-tier Mumbai if available, Cloudflare static assets. Authenticate through official UI/CLI when requested; do not paste secret keys into chat or commit `.env` files.
-4. Optional: keep the original `MotionLeague_Complete_Research_Archive.zip` OUTSIDE the project folder, as historical research backup, not required build input. It contains 594 evidence records plus earlier experiments; no need to reread everything during event. No dataset downloads or model training needed.
-5. At official start, send the ordinary initialization prompt below. Then activate only one command from GOALS.md at a time, in order. Confirm actual physical tests yourself. Never let a goal silently advance or consume the entire event.
+Camera-controlled arcade and fitness games for Chrome. MediaPipe pose inference runs in the browser. Supabase handles anonymous profiles, authoritative timing and score receipts, and allowlisted private rooms.
 
-## Initial message (ordinary prompt, not /goal)
-Read AGENTS.md, PLAN.md, DESIGN.md, GOALS.md, IMPLEMENTATION_STATUS.md and inspect references/gaming-landing-page.jpg. Read docs/TECHNICAL_SPEC.md in full; resolve conflicts using AGENTS.md's explicit precedence. Inspect the workspace and installed tooling. Report the execution sequence, any indispensable prerequisites and any conflicts. Do not implement yet. Wait for my Goal 1 command. Build Fitness Arena first, including its complete solo competitive experience, then Motion Arcade. Use the exact visual reference as inspiration, not as a production asset. Maintain actual evidence and do not fabricate tests, scores or deployment.
+| Arena | Activities |
+|---|---|
+| Fitness | Squat Challenge, 45 seconds. Jumping Jacks, 30 seconds, scoring coordinated open–close movement including qualifying step-jacks. |
+| Arcade | Obstacle Run, 17 cues in 45 seconds. Rapid Dodge, nine cues in 30 seconds. Both use controlled steps and ducks. |
 
-## Goal operation
-Official guide: https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex
-`/goal <objective>` activates a persistent goal in the current thread. `/goal` shows status; `/goal pause`, `/goal resume`, `/goal clear` manage it on supported Codex builds. Use the app controls if available. Goals may stop on a budget limit; that is not the same as a reliable wall-clock timer. Set your own alarms. Review the status and checkpoint, then clear/replace the finished goal if needed before starting the next one. If interrupted, reopen the same workspace and ask Codex to read AGENTS.md and IMPLEMENTATION_STATUS.md; resume the same unfinished goal, not a new unrelated implementation.
+The [stable public release](https://motionleague.motionleague.workers.dev/) remains on the previous solo build. The [isolated preview](https://motionleague-duel-validation.motionleague.workers.dev/) has all four activities, synchronized private competition and a separate **Tactical Obstacle Duel**. Private matches remain unranked. Physical acceptance is **NOT TESTED** and public ranking gates remain disabled.
 
-## Deployment credentials
-Codex should create `.env.example` with public browser settings when Goal 4 begins (typically VITE_SUPABASE_URL and a public publishable/anon key, subject to SDK documentation). Store values in `.env.local` or provider environment settings, never secrets in client bundle. Service-role key is never a VITE variable. Confirm before creating paid resources. Use Git checkpoints after each goal; do not push credentials or the private design reference.
+Tactical players earn one charge per confirmed ordinary obstacle. At center between cues, lower both hands, then hold both hands overhead to spend three charge on a later safe side-step reversal. A delivered counter is worth 150 to the player who clears it, or 50 to the sender if the recipient misses with valid tracking. See [private play](docs/DUELS.md), [physical validation](docs/VALIDATION.md), and [deployment and rollback](docs/DEPLOYMENT.md).
 
-## What is shipped
-Only specification files and the supplied reference image. No dependency lockfile, app scaffold, SQL migration, model weights, or completed implementation is included. Codex creates those after the event starts. All physical tracking thresholds and schedules are provisional until validated.
-
-## Goal 1 local probe
+## Run locally
 
 Use Node 22.12+ and run `npm ci`. The install copies the matching MediaPipe 0.10.17 WASM files into the local public folder. Fetch the versioned Lite model from Google's distribution:
 
@@ -51,7 +41,7 @@ Run the integration suite against the isolated localhost stack using its public 
 MOTIONLEAGUE_TEST_PUBLISHABLE_KEY='<local public key>' node scripts/test-competition.mjs
 ```
 
-The suite creates a uniquely named local fixture category and two temporary users, exercises real Auth, PostgREST, PostgreSQL RLS and cross-client Realtime, and removes users and category on exit. It never enables the production squat category. Local-only practice works with no Supabase URL or when online session creation fails. Private multiplayer match history is deferred with rooms and matches.
+The suite creates a uniquely named local fixture category and two temporary users, exercises real Auth, PostgREST, PostgreSQL RLS and cross-client Realtime, and removes users and category on exit. It never enables the production squat category. Local-only practice works with no Supabase URL or when online session creation fails. Private rooms and outcomes use a separate validation allowlist and do not appear in solo ranked history.
 
 ## Obstacle Run
 

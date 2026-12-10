@@ -24,11 +24,14 @@ export function Duel({chrome}: {chrome: ReactNode}) {
   const [network, setNetwork] = useState('');
   const [ready, setReady] = useState(false);
   const [localStart, setLocalStart] = useState<number | null>(null);
+  const roomEpoch = useRef(0);
   const latest = useRef<DuelSnapshot | null>(null);
   const clocks = useRef<ClockSample[]>([]);
   const roundClock = useRef<string | null>(null);
   const seenRounds = useRef(new Set<string>());
   const queue = useRef(Promise.resolve());
+  const acknowledgements = useRef(new Set<string>());
+  const sendingAttack = useRef(false);
   const claims = useRef(0);
   const rejected = useRef(false);
   const finished = useRef(false);
@@ -45,6 +48,8 @@ export function Duel({chrome}: {chrome: ReactNode}) {
     clocks.current = [...clocks.current, value.clock].slice(-8);
     const best = [...clocks.current].filter(c => Number.isFinite(c.offset) && c.rtt <= 300).sort((a,b) => a.rtt-b.rtt)[0];
     if (latest.current?.round !== next.round) {
+      acknowledgements.current.clear();
+      sendingAttack.current = false;
       claims.current = 0;
       rejected.current = false;
       finished.current = false;
@@ -56,7 +61,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
     }
     latest.current = next;
     setSnapshot(next);
-    setNetwork('');
+    if (!rejected.current) setNetwork('');
     if (next.token) {
       const url = new URL(location.origin);
       url.hash = 'duel?invite=' + encodeURIComponent(next.token);
@@ -76,8 +81,10 @@ export function Duel({chrome}: {chrome: ReactNode}) {
   }, []);
 
   const send = useCallback(async (action: string, data: Record<string, unknown> = {}, room = latest.current?.room ?? null) => {
+    const epoch = roomEpoch.current;
     const value = await command(action, room, data);
-    receive(value);
+    if (epoch === roomEpoch.current && (!room || !latest.current || latest.current.room === room)) receive(value);
+    return value.snapshot;
   }, [receive]);
 
   useEffect(() => {
@@ -140,6 +147,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
 
   function perform(action: string, data: Record<string, unknown> = {}, room?: string | null) {
     setError('');
+    if (action === 'cancel' && latest.current) data = {round:latest.current.round};
     void send(action, data, room).catch(e => setError(e.message));
   }
 
@@ -164,15 +172,36 @@ export function Duel({chrome}: {chrome: ReactNode}) {
       previous.time = time;
       previous.valid = valid;
     },
-    claim(start, end, slot) {
+    attack() {
+      if (sendingAttack.current || !snapshot.connected || (snapshot.charge ?? 0)<3) return;
+      sendingAttack.current = true;
+      const payload = {round:snapshot.round,attack:crypto.randomUUID()};
+      void send('attack',payload).catch(error => setNetwork(error.message))
+        .finally(() => { sendingAttack.current = false; });
+    },
+    acknowledge(phase, attack) {
+      const key = phase + attack;
+      if (acknowledgements.current.has(key)) return;
+      acknowledgements.current.add(key);
+      void send(phase,{round:snapshot.round,attack}).catch(() => acknowledgements.current.delete(key));
+    },
+    missedCounter(attack, observed) {
+      queue.current = queue.current.then(async () => { await send('counter_miss',{round:snapshot.round,attack,observed}); })
+        .catch(() => { rejected.current = true; });
+    },
+    claim(start, end, slot, attack, confirmed) {
       if (!snapshot || finished.current || rejected.current) return;
       const round = snapshot.round;
       const order = ++claims.current;
-      const payload = {round, event: crypto.randomUUID(), objective: slot ?? order, start: Math.round(start), end: Math.round(end)};
+      const payload = {round, event: crypto.randomUUID(), objective: slot ?? order, start: Math.round(start), end: Math.round(end), ...(attack ? {attack} : {})};
       queue.current = queue.current.then(async () => {
         if (latest.current?.round !== round || rejected.current) return;
         for (let n = 0; n < 2; n++) {
-          try { await send('claim', payload); return; }
+          try {
+            const receipt = await send('claim',payload);
+            if (latest.current?.round===round && typeof receipt.accepted==='number') confirmed?.();
+            return;
+          }
           catch { if (!n) await new Promise(resolve => setTimeout(resolve, 100)); }
         }
         rejected.current = true;
@@ -220,7 +249,7 @@ export function Duel({chrome}: {chrome: ReactNode}) {
         </svg> : <Trophy/>}<h2>{snapshot!.outcome === 'victory' ? 'Victory!' : snapshot!.outcome === 'defeat' ? 'Defeat' : snapshot!.outcome === 'draw' ? 'Draw' : 'Match cancelled'}</h2>
         <DuelBoard game={game}/>
         {snapshot!.host && snapshot!.other && Date.parse(snapshot!.expiresAt) > Date.now() && <button className="primary" onClick={() => perform('rematch')}>Rematch</button>}
-        <button onClick={() => {latest.current=null; setSnapshot(null); setLink(''); setQr(''); sessionStorage.removeItem('motionleague.private-room');}}>Back to rooms</button>
+        <button onClick={() => {roomEpoch.current++; latest.current=null; setSnapshot(null); setLink(''); setQr(''); sessionStorage.removeItem('motionleague.private-room');}}>Back to rooms</button>
       </div>}
     </> : allowed === null ? <p role="status">Checking validation access…</p> : allowed ? <>
       <label>Display name <input value={name} maxLength={24} onChange={e => setName(e.target.value)}/></label>
@@ -235,6 +264,6 @@ export function Duel({chrome}: {chrome: ReactNode}) {
   </section></>;
   if (!game || snapshot?.state === 'complete' || snapshot?.state === 'cancelled') return lobby;
   return <Suspense fallback={lobby}>{activity.slots > 0
-    ? <Arcade key={snapshot?.round} chrome={lobby} duel={game} rapid={snapshot?.rules === 'rapid-dodge-v1'}/>
+    ? <Arcade key={snapshot?.round} chrome={lobby} duel={game} rapid={snapshot?.rules === 'rapid-dodge-v1'} tactical={snapshot?.rules === 'obstacle-duel-v1'}/>
     : <Fitness key={snapshot?.round} chrome={lobby} duel={game} jacks={snapshot?.rules === 'jumping-jacks-v1'}/>}</Suspense>;
 }

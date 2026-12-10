@@ -40,3 +40,11 @@ The hosted test commands use disposable fixture accounts and clean them up. Set 
 Admin queries and deployments are documented in [DEPLOYMENT.md](DEPLOYMENT.md#goal-8-private-validation-preview).
 
 The validation lobby offers Squat Duel, Obstacle Duel, Jumping Jacks Duel and Rapid Dodge Duel. The last two have 30-second rounds. For repeatable browser tests, set `MOTIONLEAGUE_DUEL_ACTIVITY` to `squat`, `obstacle`, `jacks` or `rapid`. Add `MOTIONLEAGUE_TEST_SOLO=1` only on loopback Supabase to exercise automatic ranked confirmation, a separate browser's live leaderboard and saved history. The solo browser harness temporarily enables the selected local category and restores it in cleanup. All normal hosted categories stay disabled.
+
+## Tactical Obstacle Duel
+
+Choose **Tactical Obstacle Duel** in the allowlisted lobby. Standard **Obstacle Duel** and the other three synchronized modes have their original rules. All remain private and unranked.
+
+Start at center. Clear ordinary obstacles for one charge each, up to six. Between cues, return to center, lower both hands, then hold both overhead for a moment. A send costs three charge when a safe future slot is available. The recipient follows the **Counter** cue using the same step as practice. Clearing a counter earns 150 instead of 100; missing it with verified delivery and fresh tracking earns the sender 50. A cancelled delivery can refund charge or cancel the match. There is no penalty for an uncertain counter. If the venue connection is inconsistent, use the standard synchronized mode.
+
+Run `MOTIONLEAGUE_DUEL_ACTIVITY=tactical node scripts/duel-browser-smoke.mjs` and `node scripts/test-tactical.mjs` with the same local or pinned hosted validation settings. Hosted fixtures use disposable identities.

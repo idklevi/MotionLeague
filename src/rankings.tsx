@@ -4,6 +4,20 @@ import {competition, fetchCategories, readBoard, readHistory, readPlayer, saveDi
 
 import {Trophy} from './trophy';
 
+const activities = [
+  ['fitness-squat-standard-45s-solo-v1','Squat Challenge'],
+  ['jumping-jacks-v1','Jumping Jacks'],
+  ['obstacle-run-v1','Obstacle Run'],
+  ['rapid-dodge-v1','Rapid Dodge'],
+] as const;
+
+function localBest(rules: string) {
+  try {
+    const value = Number(localStorage.getItem('motionleague.' + rules + '.best'));
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  } catch { return null; }
+}
+
 export function Rankings() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [selected, setSelected] = useState('');
@@ -90,13 +104,13 @@ export function Rankings() {
     <header className="board-header"><div><span className="chip">MotionLeague rankings</span>
       <h1 id="board-title">Hall of Fame</h1><p>Casual competition · Server checked game rules</p></div><Trophy/></header>
     <div className="board-paper">
-      {!competition ? <p>Online rankings are unavailable. Squat sessions are unranked.</p> : <>
+      {!competition ? <p>Online rankings are unavailable. Local practice is available after the game loads.</p> : <>
         {categories.length > 0 && <label>Challenge <select value={selected} onChange={event => setSelected(event.target.value)}>
           {categories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
         </select></label>}
         {boardState === 'loading' && <p role="status">Loading rankings…</p>}
         {boardState === 'error' && <p role="status">{rows.length ? 'Connection lost. Showing the last loaded rankings.' : 'Rankings could not load.'} <button onClick={() => setRetry(n => n + 1)}>Retry</button></p>}
-        {boardState === 'ready' && !selected && <p>Ranked categories are not enabled yet. Play locally in Fitness Arena.</p>}
+        {boardState === 'ready' && !selected && <p>Ranked categories are not enabled yet. Each activity opens for ranking after physical validation. Local play and private duels use separate results.</p>}
         {boardState === 'ready' && !!selected && !rows.length && <p>Be the first to set a score.</p>}
         {rows.length >= 3 && <div className="podium" aria-label="Leading scores">
           {[rows[1], rows[0], rows[2]].map(row => <div key={row.public_id}><strong>{row.score}</strong>
@@ -109,6 +123,13 @@ export function Rankings() {
       </>}
       <a className="button primary" href="#fitness">Go to Fitness Arena</a>
     </div>
+    <div className="board-paper">
+      <h2>Local practice bests</h2>
+      <ul className="board-rows">{activities.map(([id,title])=>
+        <li key={id}><span>{title}</span><strong>{localBest(id) ?? '—'}</strong></li>
+      )}</ul>
+      <p>Saved on this browser.</p>
+    </div>
     {competition && <div className="board-paper">
       <h2>Player profile</h2>
       <form onSubmit={updateName} className="profile-form">
@@ -119,7 +140,7 @@ export function Rankings() {
       <p>Play without email. Your identity is stored in this browser.</p>
       {profile && <><h3>Recent rounds</h3>{history.length ? <ul className="board-rows">
         {history.map(result => <li key={result.session_id}><span>{new Date(result.completed_at).toLocaleDateString()}</span>
-          <span>{categories.find(category => category.id === result.rules_id)?.label ?? result.rules_id} · {result.state}</span><strong>{result.score}</strong></li>)}
+          <span>{categories.find(category => category.id === result.rules_id)?.label ?? activities.find(([id]) => id === result.rules_id)?.[1] ?? result.rules_id} · {result.state}</span><strong>{result.score}</strong></li>)}
       </ul> : <p>No saved rounds.</p>}</>}
     </div>}
   </section>;
