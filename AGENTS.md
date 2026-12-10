@@ -77,3 +77,11 @@ After each goal, report only:
     
 
 Never automatically begin the next goal.
+## Version control and releases
+
+- Inspect Git status, active branch, upstream and pending changes before editing. Preserve unrelated work and existing design, gameplay and scope.
+- Keep the README, implementation log and attribution accurate. Check reuse rights, secrets, private operator data and release artifacts before publication.
+- For each verified implementation milestone run applicable tests, TypeScript, security checks and release build. Commit with a meaningful message, push only the intended audited branch, confirm the remote SHA and check the GitHub Actions run. Report the commit URL and actual deploy status.
+- Develop against `develop` or a scoped feature branch. Merge verified development work to `develop` for automated isolated deployment and verify hosted metadata, Smoke and Worker version. Preserve unpublished private evidence locally. Never push all refs.
+- Keep `main` stable. Production requires reviewed acceptance, exact approved SHA and tag, and protected environment authorization. Preserve prior Worker versions for rollback. Do not apply production database changes automatically or enable unvalidated rankings or restricted multiplayer features.
+- Record real and synthetic evidence separately and never fabricate validation. Follow [release and rollback procedures](docs/RELEASES.md).

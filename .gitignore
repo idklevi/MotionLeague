@@ -20,3 +20,16 @@ coverage/
 /public/pose/wasm-*/
 /dist-preview/
 /dist-private-validation/
+
+# Private operator evidence and local-only working files
+/private/
+/operator-logs/
+/docs/PHYSICAL_VALIDATION_LOG.md
+/test-results/
+/playwright-report/
+/screenshots/
+*.har
+*.webm
+*.mov
+*.y4m
+/pose-recordings/

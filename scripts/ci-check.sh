@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mkdir -p public/pose
+curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o public/pose/lite-v1.task
+npm run build
+npm test
+npm audit --audit-level=high
+npm run build:release -- --offline-preview
+
+export CHROME_BIN="${CHROME_BIN:-$(command -v google-chrome || command -v chromium || true)}"
+test -n "$CHROME_BIN"
+npm run dev -- --host 127.0.0.1 --port 5173 >"${RUNNER_TEMP:-/tmp}/motionleague-vite.log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+curl -fsS --retry-connrefused --retry 15 --retry-delay 1 http://127.0.0.1:5173/ -o /dev/null
+MOTIONLEAGUE_URL=http://127.0.0.1:5173 MOTIONLEAGUE_FOUR_ACTIVITIES=1 MOTIONLEAGUE_ARCADE_FIXTURE=rapid MOTIONLEAGUE_ALL_AUTO_ENTRY=1 node scripts/squat-browser-smoke.mjs

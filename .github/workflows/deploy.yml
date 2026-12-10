@@ -1,0 +1,81 @@
+name: Deploy MotionLeague
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Approved production release tag matching this main commit
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: motionleague-publish-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+  preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: validation
+      url: https://motionleague-duel-validation.motionleague.workers.dev/
+    env:
+      VITE_SUPABASE_URL: https://phhcivdjmseoelsjsfzl.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      MOTIONLEAGUE_LIVE_RIVAL_PREVIEW: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: |
+          curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o public/pose/lite-v1.task
+          npm run build:release -- --private-validation
+      - run: bash scripts/deploy-verified.sh validation
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  production:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: production
+      url: https://motionleague.motionleague.workers.dev/
+    env:
+      VITE_SUPABASE_URL: https://htmrjajuuucilfnhshkb.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      APPROVED_RELEASE_SHA: ${{ vars.APPROVED_RELEASE_SHA }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release authorization
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
+          test "$APPROVED_RELEASE_SHA" = "$GITHUB_SHA"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: |
+          curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o public/pose/lite-v1.task
+          npm run build:release
+      - run: bash scripts/deploy-verified.sh production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
