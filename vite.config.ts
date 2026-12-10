@@ -1,7 +1,8 @@
 import {defineConfig} from 'vite';
 
-export default defineConfig({
+export default defineConfig(({mode}) => ({
   build: {
-    rollupOptions: {input: {challenge: 'index.html', diagnostic: 'pose-diagnostic.html'}},
+    copyPublicDir: mode !== 'deployment',
+    rollupOptions: {input: mode === 'deployment' ? {challenge: 'index.html'} : {challenge: 'index.html', diagnostic: 'pose-diagnostic.html'}},
   },
-});
+}));

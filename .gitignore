@@ -15,3 +15,7 @@ coverage/
 /public/pose/lite-v1.task
 /supabase/.temp/
 /supabase/.branches/
+/dist-release/
+/.wrangler/
+/public/pose/wasm-*/
+/dist-preview/

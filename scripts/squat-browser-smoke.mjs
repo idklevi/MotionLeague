@@ -7,10 +7,12 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 const chrome = process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const origin = process.env.MOTIONLEAGUE_URL ?? 'http://127.0.0.1:5173';
+const release = process.env.MOTIONLEAGUE_RELEASE === '1';
+const localTls = /^https:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(origin);
 const profile = await mkdtemp(join(tmpdir(), 'motionleague-smoke-'));
 const processExited = Promise.withResolvers();
 const browser = spawn(chrome, ['--headless', '--no-first-run', '--remote-debugging-port=0',
-  '--user-data-dir=' + profile, 'about:blank']);
+  ...localTls ? ['--ignore-certificate-errors'] : [], '--user-data-dir=' + profile, 'about:blank']);
 browser.once('close', processExited.resolve);
 let socket;
 try {
@@ -32,6 +34,7 @@ try {
   if (screenshots) await mkdir(screenshots, {recursive: true});
   const pending = new Map();
   const errors = [];
+  const requests = [];
   let id = 0;
   let fixtureModule;
   socket.addEventListener('message', event => {
@@ -40,6 +43,13 @@ try {
       void call('Fetch.fulfillRequest', {requestId: message.params.requestId, responseCode: 200,
         responseHeaders: [{name: 'content-type', value: 'text/javascript'}], body: fixtureModule})
         .catch(error => errors.push(String(error)));
+    }
+    if (message.method === 'Network.requestWillBeSent') {
+      const request = message.params.request;
+      if (/^https?:/.test(request.url)) {
+        const url = new URL(request.url);
+        requests.push({origin: url.origin, path: url.pathname, method: request.method, body: !!request.hasPostData});
+      }
     }
     if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
     pending.get(message.id)?.(message);
@@ -71,6 +81,7 @@ try {
   }
 
   await call('Runtime.enable');
+  if (release) await call('Network.enable');
   await call('Browser.setPermission', {permission: {name: 'camera'}, setting: 'denied', origin});
   await call('Page.navigate', {url: origin + '/'});
   await until("document.querySelector('h1')?.getAttribute('aria-label') === 'Feeling lazy today?'");
@@ -116,9 +127,35 @@ try {
   if (process.env.MOTIONLEAGUE_CONNECTED) {
     assert.equal(await evaluate("document.querySelector('.profile-form input') !== null"), true);
   }
-  await call('Page.navigate', {url: origin + '/pose-diagnostic.html'});
-  await until("document.querySelector('h1')?.textContent === 'Raw pose diagnostic'");
-  assert.equal(await evaluate("document.querySelector('video').srcObject === null"), true);
+  if (!release) {
+    await call('Page.navigate', {url: origin + '/pose-diagnostic.html'});
+    await until("document.querySelector('h1')?.textContent === 'Raw pose diagnostic'");
+    assert.equal(await evaluate("document.querySelector('video').srcObject === null"), true);
+  } else {
+    await call('Page.navigate', {url: origin + '/invite/smoke'});
+    await until("location.pathname === '/invite/smoke' && document.querySelector('.poster') !== null");
+    assert.equal(await evaluate("isSecureContext && !!navigator.mediaDevices?.getUserMedia"), true);
+    if (process.env.MOTIONLEAGUE_MODEL_BOOT) {
+      await call('Page.navigate', {url: origin + '/#squats'});
+      await until("document.querySelector('h1')?.textContent === 'Squat Challenge'");
+      await evaluate(`navigator.mediaDevices.getUserMedia = async opts => {
+        if (opts.audio !== false) throw Error('Unexpected microphone request');
+        const stream = new MediaStream();
+        Object.defineProperty(stream, 'getVideoTracks', {value: () => [{}]});
+        return stream;
+      };
+      HTMLMediaElement.prototype.play = async () => {};
+      document.querySelector('.diagnostics input').click();
+      [...document.querySelectorAll('button')].find(b => b.textContent === 'Enable camera').click()`);
+      await until("document.querySelector('.setup-status')?.textContent.includes('· CPU')", 120);
+      assert.equal(await evaluate("document.querySelector('video').srcObject.getTracks().length"), 0);
+      assert.ok(requests.some(r => r.path === '/pose/lite-v1.task'));
+      assert.ok(requests.some(r => r.path.startsWith('/pose/wasm-') && r.path.endsWith('.wasm')));
+      await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Stop camera').click()");
+      await until("document.querySelector('.setup-status')?.textContent === 'Camera off'");
+      console.log('HTTPS release PASS: CPU model and WASM initialized with zero camera tracks.');
+    }
+  }
   if (screenshots) {
     await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
     for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 760]]) {
@@ -176,6 +213,11 @@ try {
     await until("document.querySelector('h1')?.textContent === 'Run stopped'");
     assert.equal(await evaluate("window.arcadeFixture.stops"), 2);
     console.log('Synthetic arcade browser PASS: countdown, step cue, +100, stop, replay reset and Escape cleanup.');
+  }
+  if (release && !process.env.MOTIONLEAGUE_CONNECTED) {
+    assert.ok(requests.length > 0 && requests.every(request =>
+      request.origin === new URL(origin).origin && request.method === 'GET' && !request.body));
+    console.log('Release request audit PASS: same-origin GETs only in the exercised offline flow.');
   }
   assert.deepEqual(errors, []);
   console.log('Headless Chrome PASS: challenge and diagnostic load, opt-in camera, denial and stop, start gate, no uncaught exceptions.');

@@ -1,6 +1,6 @@
 # Implementation status
 
-Current goal: none | Goal 5 implementation and automated acceptance complete; physical acceptance deferred to Goal 7 | Goal 6 not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: 6 | Hosted deployment awaits provider authorization | Physical acceptance deferred to Goal 7 | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
@@ -9,7 +9,8 @@ Current goal: none | Goal 5 implementation and automated acceptance complete; ph
 | 3 | PASS for implementation and automated UI acceptance | Build, 18 regression tests and headless Chrome responsive checks passed | Goal 3 design commit |
 | 4 | PASS on isolated local Supabase | Auth, database/RLS, persistence, duplicate submission, cross-client Realtime and browser checks passed | Goal 4 competition commit |
 | 5 | PASS automated; physical acceptance NOT TESTED | Build, 37 tests, headless Chrome and localhost Supabase slot integration passed | Goal 5 arcade implementation commit |
-| 6–7 | NOT STARTED | — | — |
+| 6 | PARTIAL — hosted deployment blocked on account authorization | Licensed release artifact and local Wrangler HTTPS verification passed; no public URL | Goal 6 deployment preparation commit |
+| 7 | NOT STARTED | — | — |
 | E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
 
 ## Goal 1 acceptance
@@ -99,3 +100,11 @@ Build and 15 automated tests passed, including frame ID deduplication, diagnosti
 - PASS: `node scripts/test-competition.mjs` on loopback Supabase with the test public key. Applied migration locally using Supabase CLI 3.6.0, verified all 17 SQL timings and the disabled production arcade category, then exercised actual slot award, exact retry, duplicate rejection and a separate test leaderboard. Existing fitness Auth, RLS, idempotency, persistence and Realtime regressions passed. Isolated fixtures were removed.
 - PASS: `MOTIONLEAGUE_ARCADE_FIXTURE=1 MOTIONLEAGUE_SCREENSHOTS=<output-directory> node scripts/squat-browser-smoke.mjs`. Actual headless browser verified both branches, permission denial, readiness gating, responsive layout and reduced motion. Browser-only synthetic landmarks separately exercised the arcade countdown, cue, +100, stop, replay and Escape cleanup. Captured and inspected desktop and mobile screens in the chat visualization directory under `goal-5`, including labelled synthetic stage captures. Corrected hero contrast and preview sizing after inspection. The full 45-second browser fixture also passed normal expiry, result display and local personal best persistence with `MOTIONLEAGUE_FULL_ARCADE=1`.
 - NOT TESTED until Goal 7: physical MacBook and OnePlus front-facing setup, actual foot and duck response, perception latency, ≥15 unique pose Hz, ≥95% required coverage and ≥4/5 valid step/duck outcomes with zero false awards on five negatives each, tracking loss/recovery, long-run/device camera and audio checks. Arcade remains unranked. No Goal 6 work started.
+
+### Goal 6 — deployment preparation and local HTTPS verification
+
+- Supabase CLI 3.6.0 `projects list` returned “Access token not provided.” Wrangler 4.173.0 `whoami` reported unauthenticated. No hosted Supabase project linked, migrations applied to a hosted project, or hosted Auth/Realtime/RLS verified. A free temporary Cloudflare account was provisioned but the asset upload failed with API error 10304: 5,777,746-byte Lite model exceeds that temporary account's 5,242,880-byte file limit. No Worker deployment succeeded and there is **no public deployment URL**. Account credentials and temporary claim token were excluded from source and reporting.
+- PASS provenance: downloaded Google's original model card from the model repository linked by Google, matched its published SHA-256, and extracted its Apache License 2.0 declaration. The model matches its published SHA-256 `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`. The pinned SDK declares Apache-2.0. Release includes the Apache license and third-party notices.
+- PASS local offline release: `npm run build:release -- --offline-preview`, `npm test` (37/37), `git diff --check`. Explicit release allowlist excludes the private JPEG, archive, diagnostics page, synthetic controls, source maps and local credentials. Build rejects non-hosted backend settings and non-public keys in production. WASM is version-pinned and all standard release files are below 25 MiB. The bundle produced a Vite chunk size warning; build succeeded.
+- PASS local Wrangler HTTPS at `https://127.0.0.1:8787` using a local dev certificate: app and direct SPA path served, expected CSP and camera-only permission policy, model binary and WASM MIME types and immutable cache headers. Chrome checked navigation and responsive views, denied-camera fallback, and CPU initialization under the actual CSP using a test-only empty MediaStream (zero tracks). Observed only same-origin GETs in that offline flow. This does not validate physical capture, hosted requests or data transmission during real camera use.
+- NOT TESTED: actual public HTTPS and production mobile camera, hosted migrations and anonymous Auth/persistence/RLS/Realtime, remote quotas, and live camera network audit. Both ranking rules remain disabled. Physical work remains in Goal 7. See docs/DEPLOYMENT.md for the authenticated release and rollback steps. Next action: authorize Supabase CLI and Wrangler in the intended free accounts. Goal 7 has not started.

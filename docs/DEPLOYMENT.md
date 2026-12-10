@@ -1,0 +1,43 @@
+# MotionLeague deployment
+
+## Prerequisites
+
+Use an authorized Cloudflare account and a Supabase Free organization with capacity for the project. Select South Asia (Mumbai, `ap-south-1`) if available. A hosted test project used for fixture writes must be isolated from the public app. Keep both game rules disabled until the Goal 7 physical gate is recorded.
+
+- [Supabase project regions](https://supabase.com/docs/guides/platform/regions)
+- [Supabase plans and organization billing](https://supabase.com/docs/guides/platform/billing-on-supabase)
+- [Cloudflare Workers Static Assets pricing and limits](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)
+
+## Supabase
+
+1. Authenticate through the official Supabase CLI or dashboard. List accessible projects and confirm the intended Free project reference and region.
+2. Link that reference with `npx supabase@3.6.0 link --project-ref <ref>`. Review `npx supabase@3.6.0 db push --linked --dry-run`, then apply with `npx supabase@3.6.0 db push --linked`.
+3. Enable anonymous sign-ins in the project Auth settings. Set the Auth Site URL to the verified Worker origin. Leave existing signup rate limits in place unless a measured venue test requires a change. Migrations add the sanitized ranking projection to the Realtime publication. Confirm it is active.
+4. Inspect the actual database. The two production categories must remain disabled. Run the fixture integration against an isolated local or hosted test project. Remove the test category and identities before using that project publicly. In the deployed project verify public category queries, anonymous identity persistence after reload, owner-only profile reads and denied direct score writes.
+
+Use only the browser publishable key and project HTTPS URL in `.env.deployment.local`. The file is ignored. Database passwords, access tokens and secret/service-role keys belong in the operator's authenticated CLI or secret manager. The secret must never be prefixed with `VITE_`.
+
+## Cloudflare
+
+The model is Google's Lite float16 v1 bundle. Its SHA-256 matches the artifact documented in the [model card](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite). Google's original BlazePose GHUM model card states Apache License 2.0. The release includes the full Apache license and third-party notices and copies the pinned WASM files without modification.
+
+After the model fetch in README:
+
+```sh
+npm ci
+npm test
+npm run build:release
+npx wrangler@4.173.0 deploy --dry-run
+npx wrangler@4.173.0 deploy
+```
+
+Use the exact `workers.dev` URL printed at deployment time. The Wrangler configuration serves only Static Assets from `dist-release/` with SPA fallback. There is no Worker script. The release builder requires a hosted HTTPS Supabase URL and public key and explicitly copies the model and four runtime files. It rejects unexpected files, oversized files, localhost backend configuration, secret-key values, and synthetic fixtures. The dev-only raw diagnostic is not built into the release.
+
+Offline preview builds use `npm run build:release -- --offline-preview` and write to `dist-preview/`, outside the normal Wrangler deploy directory. To validate that artifact locally, run `npx wrangler@4.173.0 dev --assets ./dist-preview --ip 127.0.0.1 --port 8787 --local-protocol https`. The temporary account attempted during Goal 6 enforced a 5 MiB per-file upload limit and rejected the Lite model. Use an authenticated Workers account for the release. The documented standard Static Assets limit is 25 MiB per file.
+
+## Verification and rollback
+
+- Verify the public HTTPS response and direct navigation fallback, then check the model URL returns binary data and both runtime binaries return `application/wasm`. Verify the model SHA-256 and compare the served CSS/JS hashes to the build. The HTML revalidates; content-hashed assets and pinned model/runtime assets are immutable. Offline reload remains unverified without a dedicated cache test.
+- Verify browser navigation, anonymous profile persistence, permissions and responsive layouts. Run the headless audit with `MOTIONLEAGUE_URL=<verified-origin> MOTIONLEAGUE_RELEASE=1 MOTIONLEAGUE_CONNECTED=1 node scripts/squat-browser-smoke.mjs`. Set `MOTIONLEAGUE_MODEL_BOOT=1` to check CPU initialization with no camera tracks. This does not verify physical capture or movement.
+- The generated CSP permits connections only to the app and the exact hosted Supabase HTTPS/WSS origin. Camera is same-origin; microphone and geolocation are disabled. Inspect production requests while a real camera is running during Goal 7 before claiming a live network privacy pass. Score requests should carry timing/event receipts and summary values only.
+- Record the Cloudflare deployment version and Git checkpoint. For an app regression, use `npx wrangler@4.173.0 deployments list` then roll back to the last verified Worker version with `npx wrangler@4.173.0 rollback <version-id>`. Re-run browser and asset checks. Static rollback does not change PostgreSQL. Disable affected rules if needed and use a forward corrective migration for the database; preserve confirmed results.

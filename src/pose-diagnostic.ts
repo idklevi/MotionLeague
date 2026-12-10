@@ -1,4 +1,5 @@
 import {DrawingUtils, FilesetResolver, PoseLandmarker} from '@mediapipe/tasks-vision';
+import {POSE_MODEL_PATH, POSE_WASM_PATH} from './pose-assets';
 import {FrameGate, scheduleVideoFrame} from './video-frames';
 import './style.css';
 import './pose-diagnostic.css';
@@ -53,11 +54,11 @@ async function start() {
   };
   try {
     reportStage(stage);
-    const files = await FilesetResolver.forVisionTasks('/pose/wasm');
+    const files = await FilesetResolver.forVisionTasks(POSE_WASM_PATH);
     if (run !== generation) return;
     reportStage('Initializing WASM and Lite model');
     const loaded = await PoseLandmarker.createFromOptions(files, {
-      baseOptions: {modelAssetPath: '/pose/lite-v1.task', delegate: chosen},
+      baseOptions: {modelAssetPath: POSE_MODEL_PATH, delegate: chosen},
       runningMode: 'VIDEO',
       numPoses: 1,
     });

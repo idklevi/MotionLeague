@@ -65,3 +65,7 @@ MOTIONLEAGUE_ARCADE_FIXTURE=1 MOTIONLEAGUE_FULL_ARCADE=1 node scripts/squat-brow
 ```
 
 Set `MOTIONLEAGUE_SCREENSHOTS` to capture labelled fixture gameplay and responsive setup screenshots.
+
+## Public deployment
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the hosted Supabase and Cloudflare release, verification, and rollback steps.

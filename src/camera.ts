@@ -1,4 +1,5 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
+import {POSE_MODEL_PATH, POSE_WASM_PATH} from './pose-assets';
 import type { PoseFrame } from './squat';
 import {FrameGate, scheduleVideoFrame} from './video-frames';
 
@@ -48,11 +49,11 @@ export class Camera {
       await this.video.play();
       if (!current()) return;
       status('Loading pose model');
-      const files = await FilesetResolver.forVisionTasks('/pose/wasm');
+      const files = await FilesetResolver.forVisionTasks(POSE_WASM_PATH);
       const load = async () => {
         if (!current()) return;
         const model = await PoseLandmarker.createFromOptions(files, {
-          baseOptions: { modelAssetPath: '/pose/lite-v1.task', delegate },
+          baseOptions: { modelAssetPath: POSE_MODEL_PATH, delegate },
           runningMode: 'VIDEO', numPoses: 1, outputSegmentationMasks: false,
         });
         if (current()) this.model = model;
