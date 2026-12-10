@@ -1,5 +1,7 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {Camera} from './camera';
+import type {DuelGame} from './duel-client';
+import {DuelBoard} from './duel-board';
 import {ValidationCapture, ValidationControls} from './validation';
 import {SquatProbe} from './squat';
 import {COUNTDOWN_MS, ROUND_MS, SquatRound} from './round';
@@ -9,7 +11,10 @@ import {SquatArt} from './arena';
 import {Trophy} from './trophy';
 import {ArenaAudio} from './arena-audio';
 
-export default function Challenge({chrome}: {chrome: ReactNode}) {
+export default function Challenge({chrome, duel}: {chrome: ReactNode; duel?: DuelGame}) {
+  const duelRef = useRef(duel);
+  duelRef.current = duel;
+  const duelStarted = useRef(false);
   const video = useRef<HTMLVideoElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
   const skeleton = useRef<SkeletonPreview | null>(null);
@@ -48,6 +53,8 @@ export default function Challenge({chrome}: {chrome: ReactNode}) {
   const startGeneration = useRef(0);
   const lastFrame = useRef(-Infinity);
 
+  function runIsActive() { return !!round.current; }
+
   function clearPreview() {
     skeleton.current?.clear();
     setPoseSeen(false);
@@ -76,6 +83,10 @@ export default function Challenge({chrome}: {chrome: ReactNode}) {
   }
 
   function stop() {
+    if (duelRef.current) {
+      if (runIsActive() || duelRef.current.snapshot.meReady) duelRef.current.cancel();
+      duelRef.current.cameraReady(false);
+    }
     startGeneration.current++;
     setStarting(false);
     finishOnline(true);
@@ -154,6 +165,7 @@ export default function Challenge({chrome}: {chrome: ReactNode}) {
         lastFrame.current = -Infinity;
         clearPreview();
         probe.current.lose();
+        duelRef.current?.cameraReady(false);
         setReady(false);
         setCue(probe.current.cue);
       }
@@ -166,6 +178,7 @@ export default function Challenge({chrome}: {chrome: ReactNode}) {
       setSeconds(remaining);
       setPhase(next);
       if (next === 'finished') {
+        duelRef.current?.finish(probe.current.valid && now - lastFrame.current <= 150);
         finishOnline(false);
         validation.current.finish(now, 'Round complete', current.score);
         if (sound.current) audio.current.play(330);
@@ -247,12 +260,16 @@ export default function Challenge({chrome}: {chrome: ReactNode}) {
       if (detector.observe(frame, now)) {
         if (current && activeFrame) {
           current.award(frame.time, now);
+          if (detector.completedCycle) duelRef.current?.claim(detector.completedCycle.start-current.start,
+            detector.completedCycle.end-current.start);
           if (detector.completedCycle && current.phase(now) === 'active') online.current?.claim(detector.completedCycle);
           setScore(current.score);
           if (sound.current) audio.current.play(660);
         } else if (!current) setCount(n => n + 1);
         setCue(detector.cue);
       }
+      duelRef.current?.cameraReady(detector.ready);
+      duelRef.current?.observe(frame.time, detector.valid);
       online.current?.observe(frame.time, detector.valid);
       const sample = {time: frame.time, valid: detector.valid, pose: frame.joints.length > 0, age: performance.now() - frame.time, inference};
       validation.current.sample({...sample, proxy: sample.age}, size, delegate.current);
@@ -285,6 +302,15 @@ export default function Challenge({chrome}: {chrome: ReactNode}) {
     });
   }
 
+  useEffect(() => {
+    if (duel?.localStart == null || duelStarted.current) return;
+    duelStarted.current = true;
+    round.current = new SquatRound(duel.localStart - COUNTDOWN_MS);
+    setScore(0);
+    setSeconds(3);
+    setPhase('countdown');
+  }, [duel?.localStart]);
+
   const playing = phase === 'active' || phase === 'countdown';
   const finished = phase === 'finished' || phase === 'cancelled';
   const loaded = status === 'GPU' || status === 'CPU';
@@ -311,6 +337,7 @@ export default function Challenge({chrome}: {chrome: ReactNode}) {
       <SquatArt/>
     </section>}
     {connection && !finished && <p className="connection-note" role="status">{connection}</p>}
+    {playing && duel && <DuelBoard game={duel}/>}
     {playing && <div className="game-hud">
       <div><span>REPS</span><strong key={score}>{score}</strong></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
@@ -353,16 +380,17 @@ export default function Challenge({chrome}: {chrome: ReactNode}) {
       <div><h2>Unranked practice · {count} {count === 1 ? 'rep' : 'reps'}</h2>
         <p role="status">{ready ? 'Ready to start' : cue || 'Enable the camera to begin setup.'}</p>
         {enabledCategory && !profileReady && <a href="#rankings">Set a display name for online scores</a>}</div>
-      <div className="controls">
+      {!duel && <div className="controls">
         <button className="primary" disabled={!ready || starting} onClick={() => void beginRound(false)}>Start 45-second challenge</button>
         {enabledCategory && profileReady && <button disabled={!ready || starting} onClick={() => void beginRound(true)}>{starting ? 'Connecting…' : 'Start ranked challenge'}</button>}
-      </div>
+      </div>}
     </section>}
     {playing && <div className="game-controls">
       <p role="status" className={cue === 'Rep counted' ? 'rep-cue' : ''}>{phase === 'countdown' ? 'Stand tall' : cue === 'Rep counted' ? 'Rep counted +1' : cue}</p>
       <button onClick={stop}>Stop camera</button>
     </div>}
-    {finished && <section className="results-frame" aria-label="Results">
+    {finished && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
+    {finished && !duel && <section className="results-frame" aria-label="Results">
       <div className="score-ticket"><span className="chip">{receipt?.state === 'confirmed' ? 'Confirmed' :
           sending || receiptError ? 'Pending' : phase === 'finished' ? 'Unranked' : 'Cancelled'}</span>
         {receipt?.state === 'confirmed' && <Trophy/>}

@@ -1,0 +1,21 @@
+.duel-lobby { margin-block: 24px; padding: clamp(16px,4vw,32px); background: var(--purple); color: var(--white); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 7px 7px var(--ink); }
+.duel-lobby h1 { color: var(--yellow); font-size: clamp(2rem,7vw,5rem); margin-block: 10px; }
+.duel-lobby label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px; }
+.duel-lobby input,.duel-lobby select { min-height: 44px; max-width: 100%; padding: 6px; font: inherit; }
+.duel-players { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items:center; margin-block: 12px; }
+.duel-players > div,.duel-board > span:not(.duel-vs) { color: var(--ink); background: var(--paper); padding: 10px; border: 3px solid var(--ink); border-radius: 12px; overflow-wrap: anywhere; }
+.duel-players > div:last-child,.duel-board > span:last-of-type { background: var(--lime); }
+.duel-players > strong,.duel-vs { font: 950 clamp(1.5rem,6vw,4rem)/1 system-ui; color: var(--yellow); text-shadow: 3px 3px var(--ink); }
+.duel-players b { font-size: clamp(.9rem,3vw,1.5rem); }
+.duel-invite { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-block:12px; }
+.duel-invite img { background: white; border: 3px solid var(--ink); border-radius: 8px; }
+.duel-invite input { flex: 1 1 160px; min-width: 0; }
+.duel-board { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; width:min(100%,720px); }
+.duel-board b,.duel-board strong { display:block; }
+.duel-board strong { font: 950 clamp(1.5rem,4vw,3rem)/1 ui-monospace,monospace; }
+.duel-board p { flex-basis:100%; text-align:center; }
+.duel-result { text-align:center; padding:12px; }
+.duel-result .duel-board { margin:12px auto; }
+.duel-board meter { display: block; width: 100%; min-width: 55px; }
+.duel-players > div:first-child,.duel-board > span:first-child { background: #ded0ff; }
+.game-screen.arcade-game:has(.duel-board) .arcade-live { position: static; align-self: flex-end; }

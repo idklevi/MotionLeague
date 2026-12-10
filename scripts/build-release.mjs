@@ -5,7 +5,9 @@ import {join} from 'node:path';
 import {loadEnv} from 'vite';
 
 const offline = process.argv.includes('--offline-preview');
-const dist = offline ? 'dist-preview' : 'dist-release';
+const privateValidation = process.argv.includes('--private-validation');
+if (offline && privateValidation) throw Error('Private duel validation requires hosted Supabase.');
+const dist = offline ? 'dist-preview' : privateValidation ? 'dist-private-validation' : 'dist-release';
 const env = loadEnv('deployment', process.cwd(), 'VITE_');
 const endpoint = offline ? '' : env.VITE_SUPABASE_URL?.trim();
 const key = offline ? '' : env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -33,7 +35,8 @@ execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--noEmit'], 
 execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'deployment',
   '--outDir', dist], {
   stdio: 'inherit',
-  env: {...process.env, VITE_SUPABASE_URL: endpoint, VITE_SUPABASE_PUBLISHABLE_KEY: key},
+  env: {...process.env, VITE_SUPABASE_URL: endpoint, VITE_SUPABASE_PUBLISHABLE_KEY: key,
+    VITE_PRIVATE_DUEL_VALIDATION: String(privateValidation)},
 });
 
 const permit = [
@@ -109,6 +112,9 @@ for (const name of ['react', 'react-dom', 'scheduler', 'tslib', '@supabase/auth-
   const license = readdirSync(directory).find(file => /^license(?:\..*)?$/i.test(file));
   if (!license) throw Error('Missing redistribution notice: ' + name);
   notices.push(name + '\n' + readFileSync(join(directory, license), 'utf8'));
+}
+if (privateValidation) for (const [name, file] of [['qrcode', 'license'], ['dijkstrajs', 'LICENSE.md']]) {
+  notices.push(name + '\n' + readFileSync(join('node_modules', name, file), 'utf8'));
 }
 writeFileSync(join(dist, 'third-party.txt'), notices.join('\n----\n'));
 console.log(offline ? 'Offline preview only. Authenticated production publishing requires build:release without --offline-preview.' : 'Hosted release artifact built with validated public configuration.');

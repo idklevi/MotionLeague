@@ -46,3 +46,14 @@ Sustained minutes and conditions:
 Unusual behavior / what was not tested:
 Paste JSON diagnostics:
 ```
+
+## Private multiplayer in the same session
+
+**Status: NOT TESTED on physical devices.** Run after the solo movement checks with two people, separate Chrome profiles on the MacBook and OnePlus, and the isolated HTTPS build described in [Private duel validation](DUELS.md). Keep both public ranking rules disabled and keep the public solo release on its current Worker.
+
+1. Use the QR/link for Squat Duel and the room code for Obstacle Duel. Check that the two expected names appear, an unauthorized profile cannot enter, and a third allowlisted account cannot occupy either seat. Deny the camera on one device, then allow and retry. Confirm that a player cannot ready without local calibration and that the host cannot start until both are ready.
+2. Finish one real 45-second match per activity. Check the countdown and timer side by side. Squat Duel should score only independently qualified reps; Obstacle Duel must show the same 17 cues on both devices and award at most 100 points per slot. Both boards should show the same confirmed scores by player, with complementary victory/defeat or a draw. Note visible start skew, confirmation delay, and any cue or score discrepancies. Use a side-by-side recording only with both players' permission.
+3. Rematch and verify both clients reset and confirm readiness again. After the countdown, briefly interrupt only the network while keeping Chrome visible, then restore it before the next scored action. Both boards must recover without replaying points. Repeat with a camera stop and with a backgrounded tab; a stopped camera must release, and an uncertain round must cancel without a winner. Reload after the result to check that the room snapshot reproduces the same result.
+4. Check portrait layout, Stop, browser camera indicators and the Network panel on both devices. Inspect RPC bodies and Realtime messages during live play. Only match metadata, readiness, bounded timing and score events should leave the browser. Report PASS, FAIL or NOT TESTED for each activity/device and attach the solo diagnostics separately. Keep private access restricted until reviewed.
+
+Record the device pair, Chrome versions, app version, supported views, actions and confirmed scores, countdown skew, confirmation delay, reconnect behavior, result agreement, rematch, cleanup, live network audit and unresolved observations. Compare measured values with the targets of p95 RPC round trip ≤300 ms, countdown skew ≤150 ms, score confirmation ≤750 ms and snapshot recovery ≤3 seconds. Mark timing NOT TESTED if it cannot be measured.

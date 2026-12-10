@@ -1,0 +1,53 @@
+import {competition} from './competition';
+
+export const DUEL_VALIDATION = import.meta.env.VITE_PRIVATE_DUEL_VALIDATION === 'true';
+export type DuelRules = 'fitness-squat-standard-45s-solo-v1' | 'obstacle-run-v1';
+export interface DuelSnapshot {
+  room: string; round: string; host: boolean; rules: DuelRules; code: string | null; token: string | null;
+  state: 'lobby' | 'scheduled' | 'complete' | 'cancelled'; expiresAt: string; start: string | null; end: string | null;
+  revision: number; received: string; sent: string; meReady: boolean; otherReady: boolean; me: string;
+  other: string | null; connected: boolean; myScore: number; otherScore: number;
+  outcome: 'draw' | 'victory' | 'defeat' | null; accepted?: number; error?: string;
+}
+export type ClockSample = {offset: number; rtt: number};
+export function clockSample(t0: number, t3: number, received: string, sent: string): ClockSample {
+  const t1 = Date.parse(received), t2 = Date.parse(sent);
+  return {offset: ((t1 - t0) + (t2 - t3)) / 2, rtt: Math.max(0, t3 - t0 - (t2 - t1))};
+}
+export function newestSnapshot(current: DuelSnapshot | null, next: DuelSnapshot) {
+  if (!current || current.room !== next.room || next.revision > current.revision ||
+      next.revision === current.revision && Date.parse(next.sent) >= Date.parse(current.sent)) return next;
+  return current;
+}
+export async function duelAccess() {
+  if (!DUEL_VALIDATION || !competition) return false;
+  const auth = await competition.auth.getSession();
+  if (!auth.data.session) return false;
+  const {data, error} = await competition.from('duel_access').select('player_id').maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
+export async function command(action: string, room: string | null, data: Record<string, unknown> = {}) {
+  if (!competition) throw Error('Online service unavailable');
+  const t0 = performance.now();
+  const {data: response, error} = await competition.rpc('duel_command', {
+    p_action: action, p_room: room, p_data: data,
+  }).abortSignal(AbortSignal.timeout(2400));
+  const t3 = performance.now();
+  if (error) throw Error(error.message);
+  const snapshot = response as unknown as DuelSnapshot;
+  if (snapshot.error) throw Error(snapshot.error);
+  return {snapshot, clock: clockSample(t0, t3, snapshot.received, snapshot.sent)};
+}
+
+export interface DuelGame {
+  snapshot: DuelSnapshot;
+  localStart: number | null;
+  network: string;
+  cameraReady: (ready: boolean) => void;
+  observe: (time: number, valid: boolean) => void;
+  claim: (start: number, end: number, slot?: number) => void;
+  finish: (complete: boolean) => void;
+  cancel: () => void;
+}

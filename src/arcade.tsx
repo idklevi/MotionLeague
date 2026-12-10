@@ -1,5 +1,7 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {Camera} from './camera';
+import type {DuelGame} from './duel-client';
+import {DuelBoard} from './duel-board';
 import {ValidationCapture, ValidationControls} from './validation';
 import {SkeletonPreview} from './skeleton';
 import {ArenaAudio} from './arena-audio';
@@ -19,7 +21,10 @@ function localBest() {
   } catch { return 0; }
 }
 
-export function Arcade({chrome}: {chrome: ReactNode}) {
+export function Arcade({chrome, duel}: {chrome: ReactNode; duel?: DuelGame}) {
+  const duelRef = useRef(duel);
+  duelRef.current = duel;
+  const duelStarted = useRef(false);
   const video = useRef<HTMLVideoElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLCanvasElement>(null);
@@ -64,6 +69,8 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
   const playing = phase === 'countdown' || phase === 'active';
   const done = phase === 'result' || phase === 'stopped';
 
+  function runIsActive() { return !!run.current; }
+
   async function send(record: NonNullable<typeof pending.current>) {
     setSending(true);
     setNetworkError('');
@@ -96,6 +103,10 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
   }
 
   function stop() {
+    if (duelRef.current) {
+      if (runIsActive() || duelRef.current.snapshot.meReady) duelRef.current.cancel();
+      duelRef.current.cameraReady(false);
+    }
     validation.current.finish(performance.now(), 'Camera stopped', run.current?.score);
     if (run.current) {
       setScore(run.current.score);
@@ -146,6 +157,7 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
       const event = active.results[posted.current++];
       if (event.success && event.startedAt !== undefined) {
         network.current?.claim({start: event.startedAt, end: active.start + event.slot.impact}, event.slot.id);
+        duelRef.current?.claim(event.startedAt-active.start,event.slot.impact,event.slot.id);
         if (soundRef.current) audio.current.play(640);
       } else if (soundRef.current) audio.current.play(180);
     }
@@ -162,6 +174,7 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
       const detector = tracker.current;
       if (detector.latest && now - lastPose.current > 150) {
         detector.lose();
+        duelRef.current?.cameraReady(false);
         active?.observe(null, now);
         preview.current?.clear();
         setTracking(false);
@@ -197,12 +210,15 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
         if (now >= active.end) {
           run.current = null;
           setScore(active.score);
-          try {
-            const previous = localBest();
-            if (active.score > previous) localStorage.setItem(bestKey, String(active.score));
-            setBest(Math.max(previous, active.score));
-          } catch { setBest(n => Math.max(n, active.score)); }
+          if (!duelRef.current) {
+            try {
+              const previous = localBest();
+              if (active.score > previous) localStorage.setItem(bestKey, String(active.score));
+              setBest(Math.max(previous, active.score));
+            } catch { setBest(n => Math.max(n, active.score)); }
+          }
           validation.current.finish(now, 'Round complete', active.score);
+          duelRef.current?.finish(!!detector.latest && now - lastPose.current <= 150);
           dispose(false);
           setPhase('result');
         }
@@ -262,6 +278,8 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
       const observation = detector.observe(frame, now);
       if (observation === undefined) return;
       if (observation) lastPose.current = frame.time;
+      duelRef.current?.cameraReady(!!detector.ready);
+      duelRef.current?.observe(frame.time, !!observation);
       if (run.current) {
         run.current.observe(observation, frame.time);
         flush(run.current);
@@ -356,6 +374,18 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
     setSound(soundRef.current);
   }
 
+  useEffect(() => {
+    const base = tracker.current.calibration;
+    if (duel?.localStart == null || duelStarted.current || !base) return;
+    duelStarted.current = true;
+    run.current = new ObstacleRun(duel.localStart - COUNTDOWN_MS, base);
+    posted.current = 0;
+    setScore(0);
+    setIndex(0);
+    setSeconds(3);
+    setPhase('countdown');
+  }, [duel?.localStart]);
+
   const loaded = status === 'GPU' || status === 'CPU';
   const busy = /waiting|loading/i.test(status);
   const error = !loaded && !busy && status !== 'Camera off';
@@ -364,6 +394,7 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
       <div><a href="#arcade">← Motion Arcade</a><h1>Obstacle Run</h1>
         <p>Step between three lanes and duck under overhead blocks. Follow the cue, then hold your position as the obstacle arrives.</p></div><ArcadeCover/>
     </section>}
+    {playing && duel && <DuelBoard game={duel}/>}
     {playing && <div className="game-hud">
       <div><span>POINTS</span><strong key={score}>{score}</strong></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Tracking' : 'Tracking unavailable'}</span>
@@ -396,11 +427,11 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
         <p aria-live="polite">Left {steps.left ? 'seen' : 'waiting'} · Right {steps.right ? 'seen' : 'waiting'} · Duck {steps.duck ? 'seen' : 'waiting'}</p>
         {networkError && <p role="status">{networkError}</p>}
       </div>
-      <div className="controls">
+      {!duel && <div className="controls">
         <button disabled={!ready || starting} className="primary" onClick={() => void begin(false)}>Start unranked run</button>
         {category && profile && <button disabled={!ready || starting} onClick={() => void begin(true)}>{starting ? 'Connecting…' : 'Start ranked run'}</button>}
         {category && !profile && <a href="#rankings">Set a display name for ranked play</a>}
-      </div>
+      </div>}
     </section>}
     {playing && <>
       <div className="arcade-stage">
@@ -409,7 +440,8 @@ export function Arcade({chrome}: {chrome: ReactNode}) {
       </div>
       <div className="game-controls"><p role="status">{cue}</p><button onClick={stop}>Stop camera</button></div>
     </>}
-    {done && <section className="results-frame" aria-label="Results"><div className="score-ticket">
+    {done && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
+    {done && !duel && <section className="results-frame" aria-label="Results"><div className="score-ticket">
       <span className="chip">{result?.state === 'confirmed' ? 'Confirmed' : sending || pending.current && networkError ? 'Pending' : phase === 'stopped' ? 'Cancelled' : 'Unranked'}</span>
       <h1>{phase === 'stopped' ? 'Run stopped' : 'Run complete'}</h1><p className="result-count">{result?.state === 'confirmed' ? result.score : score}</p>
       <p>Points out of 1700 · Obstacle Run</p><ValidationControls capture={validation.current} label={ARCADE_RULES} available={false}/><p>Local personal best: <strong>{best}</strong></p>

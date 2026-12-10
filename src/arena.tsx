@@ -1,6 +1,8 @@
 import {lazy, Suspense, useEffect, useRef, useState} from 'react';
 import {ArcadeCover} from './arcade-art';
 
+const PRIVATE_DUEL = import.meta.env.VITE_PRIVATE_DUEL_VALIDATION === 'true';
+const Duel = lazy(() => import('./duel').then(module => ({default: module.Duel})));
 const Fitness = lazy(() => import('./fitness'));
 const Arcade = lazy(() => import('./arcade').then(module => ({default: module.Arcade})));
 const Rankings = lazy(() => import('./rankings').then(module => ({default: module.Rankings})));
@@ -48,9 +50,10 @@ export function SquatArt() {
   </svg>;
 }
 
-export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles';
+export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'duel';
 function currentPage(): Page {
-  const hash = location.hash.slice(1);
+  const hash = location.hash.slice(1).split('?')[0];
+  if (PRIVATE_DUEL && hash === 'duel') return 'duel';
   return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' ? hash : 'home';
 }
 
@@ -80,6 +83,7 @@ export function Shell() {
   const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
 
   const loader = <main className="wrap"><p className="notice-panel" role="status">Loading arena…</p></main>;
+  if (PRIVATE_DUEL && page === 'duel') return <Suspense fallback={loader}><Duel chrome={header}/></Suspense>;
   if (page === 'obstacles' || page === 'squats') return <Suspense fallback={<>{header}{loader}</>}>
     {page === 'obstacles' ? <Arcade chrome={header}/> : <Fitness chrome={header}/>}
   </Suspense>;
@@ -112,6 +116,7 @@ export function Shell() {
         <SquatArt/>
       </section>
       <Catalogue title="Fitness challenges"/>
+      {PRIVATE_DUEL && <a className="button primary" href="#duel">Private duel validation</a>}
     </>}
     {page === 'rankings' && <Suspense fallback={<p className="notice-panel" role="status">Loading rankings…</p>}><Rankings/></Suspense>}
     {page === 'arcade' && <>
@@ -119,6 +124,7 @@ export function Shell() {
         <div><span className="chip">Motion Arcade</span><h1>You are the controller.</h1><p>Move between lanes and duck beneath the blocks.</p></div><ArcadeCover/>
       </section>
       <Catalogue title="Arcade challenges" arcade fitness={false}/>
+      {PRIVATE_DUEL && <a className="button primary" href="#duel">Private duel validation</a>}
     </>}
   </main>{footer}</>;
 }

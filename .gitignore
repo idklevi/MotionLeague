@@ -19,3 +19,4 @@ coverage/
 /.wrangler/
 /public/pose/wasm-*/
 /dist-preview/
+/dist-private-validation/

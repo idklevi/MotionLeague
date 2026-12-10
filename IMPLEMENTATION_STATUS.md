@@ -1,6 +1,6 @@
 # Implementation status
 
-Current goal: none | Goal 7 stopped as PARTIAL | Goal 8 conditionally authorized, not started | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
+Current goal: none | Goal 8 automated acceptance PASS; physical acceptance pending | Goal 7 stopped as PARTIAL | Scope: proposed A | Productive elapsed: awaiting operator clock | Specification checkpoint: b8e0f96
 
 | Goal | Status | Evidence | Checkpoint |
 |---|---|---|---|
@@ -11,7 +11,8 @@ Current goal: none | Goal 7 stopped as PARTIAL | Goal 8 conditionally authorized
 | 5 | PASS automated; physical acceptance NOT TESTED | Build, 37 tests, headless Chrome and localhost Supabase slot integration passed | Goal 5 arcade implementation commit |
 | 6 | PASS — public HTTPS and hosted integration | Worker HTTPS, production browser smoke, hosted Auth/RLS/scoring/Realtime and fixture cleanup passed | Goal 6 hosted deployment evidence commit |
 | 7 | PARTIAL — automated acceptance PASS; physical acceptance pending | Automated regression, visual QA, production browser and database integration | 3978234 |
-| E, 8, 9 | OPTIONAL / NOT STARTED | — | — |
+| 8 | PARTIAL overall; automated acceptance PASS | Two independent Chrome contexts and local Supabase for both private duels; physical acceptance NOT TESTED | Goal 8 private duels commit |
+| E, 9 | OPTIONAL / NOT STARTED | — | — |
 
 ## Goal 1 acceptance
 
@@ -134,3 +135,12 @@ Build and 15 automated tests passed, including frame ID deduplication, diagnosti
 Operator stopped Goal 7 as PARTIAL and authorized conditional progression to Goal 8. Preserve the deployed QA release at https://motionleague.motionleague.workers.dev, Worker version `1fcb09b7-4aa5-4045-860b-847ad86e9660`, and stable release checkpoint `3978234`. No new physical evidence was supplied. Keep both unvalidated ranking categories disabled.
 
 Defer all outstanding solo, device performance, camera lifecycle, and live-network checks and any future Goal 8 two-device multiplayer acceptance to one final consolidated MacBook and OnePlus session. Use the solo protocol in docs/VALIDATION.md and the multiplayer additions in GOALS.md. Mark deferred checks NOT TESTED until evidence exists. Goal 8 has not started.
+
+### Goal 8 — private two-player duels
+
+- Implemented Squat Duel first, then Obstacle Duel. Both reuse the current camera and detectors and add private rooms, link/QR/code invites, independent readiness, synchronized 45-second play, confirmed scores, shared results and rematch. Arcade uses the same 17-slot rules and displays confirmed obstacles cleared by each player. Private scores bypass solo bests and rankings. A player who stops or finishes with an uncertain score cannot produce a winner.
+- Supabase migration `202612100003` adds per-account allowlisting, transactional room and result state, member-only Realtime invalidation, revisioned snapshots and fixed timing/deduplication rules. Only score events and match metadata are sent. Production Worker and Supabase were left on the Goal 7 solo release. The default release build disables duels and both hosted ranking categories remain disabled.
+- PASS: `node scripts/test-duels.mjs` against local Supabase. Actual authenticated clients exercised access denial, concurrent seats, code/link joins, readiness, synchronized timestamps, Realtime revision, scoring and ownership, duplicate/out-of-order rejection, victory/defeat, arcade draw, heartbeat recovery, rematch, expiry and cleanup. Server integration cases advanced test-only end times for finalization.
+- PASS: `npm run build`, `npm test` (39/39), standard and private release artifact builds, and `MOTIONLEAGUE_ARCADE_FIXTURE=1 node scripts/squat-browser-smoke.mjs` for the existing solo permission, synthetic gameplay, result and camera lifecycle flows. The private artifact was built with placeholder hosted configuration.
+- PASS: `node scripts/duel-browser-smoke.mjs` and `MOTIONLEAGUE_DUEL_ARCADE=1 node scripts/duel-browser-smoke.mjs`. Separate authenticated Chrome contexts used synthetic landmarks and actual local Supabase. Both saw the same confirmed scores, 1–1 in Squat Duel and 100–100 in Obstacle Duel, completed real 45-second timers with consistent draws, rematched and saw consistent cancellation after Stop. Earlier test attempts needed longer completion waits and explicit guest re-readiness after rematch. Inspected 1440px and 390px lobby, countdown and result screenshots. Corrected a mobile arcade preview overlap with the timer. The existing public HTTPS URL returned HTTP 200.
+- NOT TESTED: real MacBook/OnePlus two-player play, timing and network targets, live camera lifecycle and privacy, and remaining solo physical gates. The private HTTPS artifact has not been deployed. Local validation and isolated HTTPS setup are documented in docs/DUELS.md. Use the consolidated procedure in docs/VALIDATION.md. No Goal 9 work started.
