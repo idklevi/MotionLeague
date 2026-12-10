@@ -1,6 +1,6 @@
 # Arcade renderer reuse and attribution
 
-MotionLeague uses a Canvas 2D adaptation of two MIT-licensed rendering helpers and an animated CC0 character. MediaPipe, detector state, deterministic course timing, qualification, recovery, multiplayer and rankings remain owned by MotionLeague.
+MotionLeague uses a Canvas 2D adaptation of two MIT-licensed rendering helpers and an animated CC0 character and obstacle props. MediaPipe, detector state, deterministic course timing, qualification, recovery, multiplayer and rankings remain owned by MotionLeague.
 
 ## Review
 
@@ -25,15 +25,15 @@ The public [hackathon listing](https://luma.com/8w3h53m6) describes building a p
 |---|---|---|
 | `src/runner-perspective.ts` | [Mark Stent, avatar transform](https://github.com/markstent/runner/blob/22a0d0dd74f880025559235bf6139a85316da821/src/render/avatar.ts). The squash transform now preserves ground contact in Canvas pixels. The adapter supplies no jump state. | MIT, [notice](../licenses/mark-stent-runner.txt) |
 | `src/runner-perspective.ts` | [Jake Gordon and contributors, road projection](https://github.com/jakesgordon/javascript-racer/blob/3e8a060b5900755db27f899612a74a77427c853e/common.js). Adapted to a fixed camera and normalized lane/depth values. | MIT, [notice](../licenses/jake-gordon-racer.txt) |
-| `src/art/kenney-oopi.webp` | [Kenney Platformer Kit 4.1](https://opengameart.org/content/platformer-kit-0), `Models/GLB format/character-oopi.glb`. Baked eight frames each of idle, sprint and crouch to a transparent 1280 × 480 WebP with a fixed rear camera. Only the 44,768-byte atlas ships. | CC0 1.0, [archive notice](../licenses/kenney-platformer.txt) |
+| `src/art/kenney-oopi.webp` | [Kenney Platformer Kit 4.1](https://opengameart.org/content/platformer-kit-0), `Models/GLB format/character-oopi.glb`. Baked eight frames each of idle, sprint and crouch from the character with a fixed rear camera. Added pink and orange renders of `Models/GLB format/crate-strong.glb` for normal and incoming step obstacles. Only the 48,062-byte 1280 × 640 atlas ships. | CC0 1.0, [archive notice](../licenses/kenney-platformer.txt) |
 
-Upstream model SHA-256 `faaecd9c4a9648c8c51115cf09e3b3895685f30edaf57a298a768471f5355e2e`. Shipped atlas SHA-256 `c494a16eac518507ffe0548892b600174e60d366ab0a321cb5c253a037b2cdc1`. The private release bundles all three notices in `third-party.txt`. Three.js was used in temporary research and offline baking only. The browser downloads no 3D runtime or whole asset pack.
+Upstream model SHA-256 `faaecd9c4a9648c8c51115cf09e3b3895685f30edaf57a298a768471f5355e2e`. Crate model SHA-256 `287aee4d599c4097cf7d386b47bad8b9c141b30633447d7905883ddee64340a0`. Shipped atlas SHA-256 `000b7707538bcfb7dbd0c1006a0d424555bbbc57b82dfae14e44a8d59cc37e45`. The private release bundles all three notices in `third-party.txt`. Three.js was used in temporary research and offline baking only. The browser downloads no 3D runtime or whole asset pack.
 
 [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) is CC0. The official download returned 403 in this environment. Existing opt-in procedural reward cues remain. New music and the full audio system are still sequenced after physical gameplay reliability per the operator.
 
 ## Performance and acceptance
 
-Chrome smoke checked an animated avatar, a scored obstacle, compact camera hide/show while the tracker stays active, Escape/Stop/replay, and mobile overflow. A forced sprite download failure rendered the capsule fallback. Two local Chrome sessions completed Tactical Obstacle Duel with a confirmed counter, correct final scores and shared result. Enhanced and lightweight screenshots use synthetic joints. The private arcade chunk is 33.30 kB (12.63 kB gzip), up from 31.03 kB (11.50 kB gzip). The optional local sprite is 44.77 kB. Runtime libraries are unchanged.
+Chrome smoke checked an animated avatar, a scored obstacle, compact camera hide/show while the tracker stays active, Escape/Stop/replay, and mobile overflow. A forced sprite download failure rendered the capsule fallback. Two local Chrome sessions completed Tactical Obstacle Duel with a confirmed counter, correct final scores and shared result. Enhanced and lightweight screenshots use synthetic joints. The private arcade chunk is 33.47 kB (12.71 kB gzip), up from 31.03 kB (11.50 kB gzip). The optional local sprite is 48.06 kB. Runtime libraries are unchanged.
 
 | Concurrent synthetic video input | Lightweight | Enhanced |
 |---|---:|---:|

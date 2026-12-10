@@ -86,8 +86,16 @@ export function drawCourse(canvas: HTMLCanvasElement, now: number, run: Obstacle
         ctx.textAlign = 'center'; ctx.fillText(lane === -1 ? '←' : lane === 1 ? '→' : '↑', x, y-5);
       } else if (item.action === 'step' || lane === item.lane) {
         const bottom = item.action === 'duck' ? y - height*.92 : y;
-        polygon([[x-width/2,bottom],[x+width/2,bottom],[x+width/2,bottom-height],[x-width/2,bottom-height]], hazard, ink, 3);
-        polygon([[x-width/2,bottom-height],[x+width/2,bottom-height],[x+width*.62,bottom-height*1.16],[x-width*.38,bottom-height*1.16]], '#ff8bd0', ink, 2);
+        if (art?.atlas && !rapid && item.action === 'step') {
+          // Two baked versions of Kenney's crate retain the ordinary/incoming palette.
+          ctx.drawImage(art.atlas,(incoming ? 160 : 0)+28,509,104,102,
+            x-width*.5,bottom-height*1.42,width,height*1.42);
+          ctx.fillStyle = hazard;
+          ctx.fillRect(x-width*.17,bottom-height*.61,width*.34,height*.5);
+        } else {
+          polygon([[x-width/2,bottom],[x+width/2,bottom],[x+width/2,bottom-height],[x-width/2,bottom-height]], hazard, ink, 3);
+          polygon([[x-width/2,bottom-height],[x+width/2,bottom-height],[x+width*.62,bottom-height*1.16],[x-width*.38,bottom-height*1.16]], '#ff8bd0', ink, 2);
+        }
         ctx.fillStyle = ink; ctx.textAlign = 'center';
         ctx.font = '900 ' + Math.max(12, width*.28) + 'px system-ui';
         ctx.fillText(item.action === 'duck' ? '↓' : '×', x, bottom-height*.23);

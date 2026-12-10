@@ -212,10 +212,13 @@ try {
       select.dispatchEvent(new Event('change', {bubbles:true}));
       window.stageSamples = [];
       window.spriteFrames = new Set();
+      window.propDraws = 0;
       const draw = CanvasRenderingContext2D.prototype.drawImage;
       CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
-        if (this.canvas.parentElement?.classList.contains('arcade-stage') && source instanceof HTMLImageElement)
-          window.spriteFrames.add(args[0]);
+        if (this.canvas.parentElement?.classList.contains('arcade-stage') && source instanceof HTMLImageElement) {
+          if (args[1] < 480) window.spriteFrames.add(args[0]);
+          else window.propDraws++;
+        }
         return draw.call(this,source,...args);
       };
       const raf = window.requestAnimationFrame;
@@ -241,7 +244,10 @@ try {
     }
     await until("document.querySelector('.game-hud strong')?.textContent === '100'");
     if (graphics) {
-      if (graphics === 'high') await until('window.spriteFrames.size >= 3');
+      if (graphics === 'high') {
+        await until('window.spriteFrames.size >= 3');
+        if (!rapid) assert.ok(await evaluate('window.propDraws > 0'));
+      }
       else assert.equal(await evaluate('window.spriteFrames.size'),0);
       await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Hide preview').click()");
       await until("document.querySelector('.arcade-live').hidden && window.arcadeFixture.stops === 0");
