@@ -214,3 +214,34 @@ it('keeps the neutral reference through projected shoulder narrowing during a du
   expect(tracker.ready).toBe(false);
   expect(tracker.visible).toBe(true);
 });
+
+it('recovers arcade practice after a hidden ankle during a gradual step', () => {
+  const {tracker} = setup();
+  const base = tracker.calibration;
+  const practice = new ArcadePractice();
+  let time = 2350;
+  let id = 100;
+  function move(from: number, to: number, occlude = false) {
+    for (let i = 0; i < 28; i++) {
+      time += 33;
+      const hipProgress = Math.min(1, i / 12);
+      const footProgress = Math.max(0, Math.min(1, (i - 3) / 14));
+      const hip = from + (to - from) * hipProgress + Math.sin(i) * 1.3;
+      const feet = from + (to - from) * footProgress;
+      const frame = fixture(time, ++id, hip, feet);
+      const hidden = occlude && i >= 9 && i <= 11;
+      if (hidden) frame.joints[27].visibility = .4;
+      const observation = tracker.observe(frame, time);
+      expect(tracker.visible).toBe(!hidden);
+      expect(tracker.calibration).toBe(base);
+      practice.observe(observation ?? null, tracker.calibration);
+    }
+  }
+  move(0, 0);
+  move(0, -63, true);
+  expect(practice.progress.left).toBe(false);
+  move(-63, 0);
+  expect(tracker.ready).toBe(true);
+  move(0, -63);
+  expect(practice.progress.left).toBe(true);
+});
