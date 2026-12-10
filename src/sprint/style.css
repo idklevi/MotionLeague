@@ -39,12 +39,13 @@
 .sprint-results .result-count { font-size:clamp(2.5rem,10vmin,5rem); }
 .sprint-results .controls { margin-top:8px; }
 @media(max-width:530px) {
+  .sprint-stage iframe { height:clamp(365px,calc(100svh - 135px),1000px); }
   .sprint-hud .game-hud { padding:5px; }
   .sprint-hud .game-hud .chip { font-size:.72rem; }
   .sprint-toolbar { gap:4px; }
   .sprint-toolbar button { min-height:40px; padding:4px 6px; font-size:.75rem; }
 }
 @media(max-height:520px) and (orientation:landscape) {
-  .sprint-stage iframe { height:calc(100svh - 75px); min-height:265px; }
+  .sprint-stage iframe { height:calc(100svh - 102px); min-height:230px; }
   .sprint-camera { top:auto; bottom:12px; width:95px; }
 }

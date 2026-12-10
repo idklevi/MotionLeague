@@ -23,8 +23,12 @@ The [public hackathon listing](https://luma.com/8w3h53m6) requires a Codex-built
 
 ## Performance and browser evidence
 
-On headless Mac Chrome at 1280×800 with the reduced 3D preset, a four-second animation sample measured 241 callbacks without MediaPipe and 236 alongside real CPU inference on a generated 24 fps canvas stream made from a public pose still. Both p95 callback spacings were 16.8 ms. MediaPipe returned 33 joints on 95/95 observed calls with p95 inference 20.2 ms. This short benchmark does not measure device thermals, real motion accuracy, or mobile GPU performance.
+Headless Mac Chrome at 1280×800 with reduced 3D reported 242 render callbacks in four seconds, and 237 with the shared MediaPipe CPU pipeline processing a generated 24 fps canvas stream. Both runs had 16.7 ms p95 callback spacing. CPU inference returned 33 joints on 96/96 calls with 19.0 ms p95. The earlier runner build measured 241 and 236 callbacks respectively, with 20.2 ms p95 inference. Short headless runs do not establish an improvement in physical tracking, sustained device performance or end-to-end gesture latency.
 
 Chromium exercises include input selection and launch, original and imported runners, character, equipment, missions, daily and upgrade menus, lane changes and sliding, collecting a coin and magnet, generated trains, collision/results, namespaced storage and desktop/mobile staging. Test fixtures insert predictable coins and obstacles to drive existing physics and callbacks. Generated landmark sequences also drive the actual 3D player to step, slide and jump, then verify pause, neutral recovery and camera cleanup. A separate browser run claimed a daily reward, used fixture coins for a magnet upgrade, activated the hoverboard and completed Word Hunt through the original letter handler. The upgrade persisted across re-entry. Extended progression, every unlock, every equipment combination and every power-up were not individually assessed. The environment selector now preserves the selected theme when starting and updating the run.
 
 For live testing, include side-step and neutral returns, duck, genuine hop and explicitly selected low-impact jump timing, train warning lead time, framing and PiP visibility, MacBook/OnePlus sustained performance and playback, audio audibility, collision/revive recovery and fallback. Keep physical acceptance pending and competition ranking disabled.
+
+## Preview rollback
+
+The isolated Worker is `motionleague-duel-validation`. Restore the preceding known release with `wrangler rollback 3547cbc0-2085-462a-8d96-75474cd6ffbd --name motionleague-duel-validation`. Verify `build-info.json` and the Obstacle Run route after rollback. The production Worker uses its own release path.

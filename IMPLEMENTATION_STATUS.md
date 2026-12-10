@@ -5,6 +5,7 @@
 - Added native MotionLeague menus, setup and practice, a 3D-first HUD, camera picture-in-picture, pause, revive, progression and results. The imported MIT engine still owns the scene, collisions and casual progression.
 - Standard motion now requires a coordinated hop. Knee bending with planted feet qualifies a slide. A low-impact hand gesture is available as a separate input. Local bests are separated by input type. Motion obstacle schedules and speed are distinct from keyboard and touch.
 - Automated evidence: `npm test` passed 103 tests and `npm run build` passed. The Chromium synthetic landmark fixture drove real character lane transitions, slide and jump, rejected hands-only jumping in standard motion and verified pause, recovery and camera cleanup.
+- Chromium native runner suite exercised desktop, portrait and landscape viewports, menus, gear, reward actions, keyboard or touch input, collision, results, replay and exit. Reduced 3D with generated camera input measured 16.7 ms p95 render callback spacing and 19.0 ms p95 CPU inference (96/96 pose returns). Both figures are browser measurements.
 - Physical acceptance remains **NOT TESTED** for the new controls. Prior evidence and failures still apply. Keep the production release, ranking gates and competitive renderer unchanged.
 
 

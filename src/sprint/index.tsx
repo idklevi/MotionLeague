@@ -238,7 +238,7 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
 
   const setup=phase==='setup'&&motionInput(input);
   const stage=phase!=='menu'&&!setup&&phase!=='practice'&&!graphicsError&&!error;
-  const instructions=<>
+  const instructions=!motionInput(input)?<p>{input==='keyboard'?'Use the arrow keys to change lanes, jump and slide.':'Swipe left or right to change lanes. Swipe up to jump or down to slide.'}</p>:<>
     <ul className="sprint-guide">{(['left','right','slide','jump'] as const).map(action=><li key={action}>
       <svg viewBox="0 0 54 44" aria-hidden="true"><circle cx={action==='left'?20:action==='right'?34:27} cy={action==='slide'?21:11} r="5"/>
         <path d={{left:'M20 17L27 28L18 41M27 28L38 37M24 21L11 28M24 21L36 25',

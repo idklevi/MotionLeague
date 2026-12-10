@@ -177,9 +177,9 @@ class WorldManager {
     this.waterTankBandMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8 });
 
     // Realistic Architectural Signage & Brand Textures (SAURABH SPRINT, STATION & TUNNEL)
-    this.texSaurabhSprint = this.createBuildingSignTexture('SAURABH SPRINT', 'gold');
-    this.texSaurabhStation = this.createBuildingSignTexture('SAURABH METRO STATION', 'station');
-    this.texSaurabhTunnel = this.createBuildingSignTexture('SAURABH METRO TUNNEL', 'tunnel');
+    this.texSaurabhSprint = this.createBuildingSignTexture('MOTIONLEAGUE', 'gold');
+    this.texSaurabhStation = this.createBuildingSignTexture('MOTIONLEAGUE METRO STATION', 'station');
+    this.texSaurabhTunnel = this.createBuildingSignTexture('MOTIONLEAGUE METRO TUNNEL', 'tunnel');
 
     const signMatOpt = { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2.5, polygonOffsetUnits: -2.5 };
     this.matSaurabhSprint = this.texSaurabhSprint ? new THREE.MeshBasicMaterial({ map: this.texSaurabhSprint, ...signMatOpt }) : this.windowAmberMat;
@@ -581,9 +581,9 @@ class WorldManager {
   // Refresh all building sign textures when webfonts finish loading
   refreshAllBuildingSignTextures() {
     const list = [
-      { key: 'texSaurabhSprint', text: 'SAURABH SPRINT', style: 'gold' },
-      { key: 'texSaurabhStation', text: 'SAURABH METRO STATION', style: 'station' },
-      { key: 'texSaurabhTunnel', text: 'SAURABH METRO TUNNEL', style: 'tunnel' }
+      { key: 'texSaurabhSprint', text: 'MOTIONLEAGUE', style: 'gold' },
+      { key: 'texSaurabhStation', text: 'MOTIONLEAGUE METRO STATION', style: 'station' },
+      { key: 'texSaurabhTunnel', text: 'MOTIONLEAGUE METRO TUNNEL', style: 'tunnel' }
     ];
 
     list.forEach(item => {
@@ -601,8 +601,8 @@ class WorldManager {
   renderSignToContext(ctx, text, style = 'gold') {
     ctx.clearRect(0, 0, 1024, 320);
 
-    let line1 = 'SAURABH';
-    let line2 = 'SPRINT';
+    let line1 = 'MOTION';
+    let line2 = 'LEAGUE';
     if (text) {
       const parts = text.trim().split(/\s+/);
       if (parts.length === 1) {
