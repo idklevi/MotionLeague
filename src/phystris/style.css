@@ -63,3 +63,23 @@
 @media (orientation:landscape) and (max-height: 540px) {
   .phystris-match-active .phystris-playfield { width: min(100%,max(118px,calc((100svh - 110px) / 2))); }
 }
+
+.phystris-gesture-guide { list-style:none; margin:14px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:6px; }
+.phystris-gesture-guide li { display:grid; flex:1 1 88px; justify-items:center; text-align:center; padding:5px; border:2px solid var(--ink); border-radius:8px; }
+.phystris-gesture-guide svg { width:43px; height:38px; }
+.phystris-gesture-guide span { font-size:.85rem; }
+.phystris-gesture-check { font-weight:750; padding:0 4px; }
+.phystris-gesture-check[data-detected] { background:var(--lime); }
+.phystris .game-hud .phystris-gesture-hud { justify-items:center; text-align:center; flex:1; min-width:0; }
+.phystris #phystris-gesture { min-height:2.2em; margin-top:3px; line-height:1.1; font-weight:900; font-size:clamp(.85rem,2.6vw,1.6rem); }
+.phystris #phystris-gesture[data-detected] { color:var(--lime); }
+.phystris .game-controls #phystris-gesture-hint { font-size:clamp(.81rem,2vw,1.15rem); }
+.phystris .gesture-report { width:100%; min-height:12rem; margin-block:10px; }
+.phystris #phystris-developer { margin-top:18px; }
+.phystris .preparation-panel { padding:clamp(12px,2vw,22px); }
+.phystris #phystris-tutorial-panel { margin-top:14px; }
+.phystris #phystris-tutorial-panel .phystris-gesture-guide { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.phystris #phystris-tutorial-feedback { margin-top:8px; font-weight:800; }
+@media (max-width:480px) {
+  .phystris #phystris-tutorial-panel .phystris-gesture-guide { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

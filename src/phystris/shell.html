@@ -4,9 +4,9 @@
     <label>Game mode <select id="phystris-mode"></select></label>
     <p id="phystris-mode-detail"></p>
     <label>Input method <select id="phystris-input"><option value="motion">Motion</option><option value="keyboard">Keyboard</option><option value="touch">Touch</option></select></label>
-    <div class="controls"><button id="phystris-start" class="primary play-cta">Play</button><button data-dialog="scores">Records &amp; achievements</button></div>
+    <div class="controls"><button id="phystris-start" class="primary play-cta">Play</button><button id="phystris-tutorial">Try gestures</button><button data-dialog="scores">Records &amp; achievements</button></div>
     <details><summary>Game options</summary><button data-dialog="help">How to play</button> <button data-dialog="settings">Motion settings</button> <a href="#settings">Audio and advanced settings</a></details>
-  </div></div>
+  </div><div id="phystris-instructions"></div></div>
   <div id="phystris-art"></div>
 </section>
 
@@ -14,15 +14,16 @@
   <div id="phystris-camera-origin">
     <div id="phystris-camera" class="squat-preview"><video id="phystris-video" autoplay muted playsinline hidden></video><p id="phystris-camera-placeholder" class="preview-placeholder">Camera preview</p></div>
   </div>
-  <div class="preparation-panel"><p class="preparation-kicker">Get ready</p><h2 class="setup-status" id="phystris-setup-status" role="status">Allow camera access</h2><progress id="phystris-progress" aria-label="Camera readiness" max="3" value="0"></progress>
-    <div class="controls"><button id="phystris-back">Back</button><button data-sound>Sound off</button><button id="phystris-use-pose" hidden>Use current posture</button></div>
+  <div class="preparation-panel"><p id="phystris-setup-kicker" class="preparation-kicker">Get ready</p><h2 class="setup-status" id="phystris-setup-status" role="status">Allow camera access</h2><progress id="phystris-progress" aria-label="Camera readiness" max="3" value="0"></progress>
+    <div class="controls"><button id="phystris-back">Back</button><button data-sound>Sound off</button><button id="phystris-use-pose" hidden>Use current posture</button><button id="phystris-start-round" class="primary" hidden>Start round</button></div>
+    <div id="phystris-tutorial-panel" hidden><p>Keep both wrists in view. Lift just above shoulder height, with elbows bent. Use your own left and right.</p><div id="phystris-tutorial-instructions"></div><p id="phystris-tutorial-feedback" role="status"></p></div>
     <details id="phystris-diagnostics" class="diagnostics" hidden><summary>Advanced camera tools</summary><output id="phystris-camera-detail"></output><button id="phystris-recalibrate">Recalibrate</button></details>
   </div>
 </section>
 
 <section class="phystris-station" id="phystris-station" aria-label="PhysTris game" hidden>
   <header class="game-hud"><div><span id="phystris-points-label">POINTS</span><div id="phystris-score-view"></div><output id="phystris-score" hidden>0</output></div>
-    <span id="phystris-tracking" class="chip" role="status">Camera off</span>
+    <div class="phystris-gesture-hud"><span id="phystris-tracking" class="chip" role="status">Camera off</span><p id="phystris-gesture" role="status"></p></div>
     <div id="phystris-versus" class="duel-board" hidden><span><b>Opponent</b><strong id="phystris-opponent-score">0</strong></span></div>
     <div><span>LEVEL</span><strong id="phystris-level">01</strong></div>
   </header>
@@ -43,7 +44,7 @@
       <canvas id="phystris-room-board" width="80" height="160" aria-label="Opponent board" hidden></canvas></aside>
   </div>
   <div class="phystris-touch" aria-label="Game controls"><button data-action="left" aria-label="Move left">←</button><button data-action="right" aria-label="Move right">→</button><button data-action="ccw" aria-label="Rotate counterclockwise">↶</button><button data-action="cw" aria-label="Rotate clockwise">↷</button><button data-action="down" aria-label="Soft drop">↓</button><button data-action="drop" aria-label="Hard drop">⤓</button><button data-action="hold" aria-label="Hold piece">C</button></div>
-  <div class="game-controls"><p id="phystris-gesture" role="status"></p><button id="phystris-preview" hidden>Hide preview</button><button id="phystris-pause">Pause</button><button id="phystris-restart">Restart</button><button data-sound>Sound off</button><button id="phystris-exit">Exit</button></div>
+  <div class="game-controls"><p id="phystris-gesture-hint" hidden></p><button id="phystris-preview" hidden>Hide preview</button><button id="phystris-pause">Pause</button><button id="phystris-restart">Restart</button><button data-sound>Sound off</button><button id="phystris-exit">Exit</button></div>
 
 </section>
 
@@ -58,4 +59,5 @@
   <p id="phystris-room-status" role="status"></p>
   <div class="controls"><button id="phystris-room-create" class="primary">Create room</button><label>Room code <input id="phystris-room-code" maxlength="8"></label><button id="phystris-room-join">Join</button><button id="phystris-camera-toggle" hidden>Enable camera</button><button id="phystris-room-ready">Ready</button><button id="phystris-room-start" class="primary">Start match</button><button id="phystris-room-copy">Copy invitation</button><button id="phystris-room-rematch" class="primary">Rematch</button><button id="phystris-room-leave">Leave</button></div>
 </details>
+<div class="controls" id="phystris-developer" hidden><button id="phystris-gesture-diagnostics">Gesture diagnostics</button></div>
 <dialog class="camera-recovery" id="phystris-dialog"><div class="controls"><h2 id="phystris-dialog-title"></h2><button id="phystris-close" aria-label="Close dialog">×</button></div><div id="phystris-dialog-content"></div></dialog>

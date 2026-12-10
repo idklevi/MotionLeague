@@ -1,6 +1,6 @@
 import {Game, dayKey, hash, modes} from './engine.mjs';
 import {renderer,preview} from './render.mjs';
-import {Gestures,measure} from './gestures.mjs';
+import {Gestures,gestureRules,measure} from './gestures.mjs';
 import {Camera} from './camera.mjs';
 import {ArenaAudio} from '../arena-audio';
 import {cameraAdvanced} from '../game-entry';
@@ -92,7 +92,22 @@ function syncMatch(next, deadline) {
     if (game.state==='lost') finish();
   }
 }
-const gestureNames={left:'Move left',right:'Move right',cw:'Rotate clockwise',ccw:'Rotate left',down:'Soft drop',drop:'Hard drop',hold:'Hold'};
+const gestureNames={left:'Left detected',right:'Right detected',cw:'Rotate right',ccw:'Rotate left',down:'Soft drop',drop:'Hard drop',hold:'Hold'};
+const advanced=cameraAdvanced();
+const reports=[];
+let learning=false,lastReport=-Infinity;
+function report(points,frame,now,action,result) {
+  if (!advanced || (!action && now-lastReport<125)) return;
+  lastReport=now;
+  reports.push({ms:Math.round(now),phase,...gestures.diagnostics(points,frame),recognized:action||null,
+    dispatched:result?.dispatched??false,accepted:result?.accepted??false,engine:result?.reason??null});
+  if(reports.length>192)reports.shift();
+}
+function gestureCue(label,detected=false){
+  const field=$('gesture');
+  if(field.textContent!==label)field.textContent=label;
+  field.toggleAttribute('data-detected',detected);
+}
 const view=renderer($('board'));
 const prefs={...defaults,...read('settings',{})};
 let records=read('scores',[]);
@@ -132,7 +147,7 @@ function overlay(title,info,button,alternate='') {
 }
 function seed() { return mode==='daily' ? hash(dayKey()) : crypto.getRandomValues(new Uint32Array(1))[0]; }
 function ready() {
-  usedSources.clear();
+  usedSources.clear();learning=false;gestureShownUntil=0;
   stopCamera();music(false);held.clear();
   phase='ready';game=new Game({mode,seed:seed()});input=selected='keyboard';
   ui.clear();
@@ -146,6 +161,7 @@ function begin(source=selected) {
   countdown();
 }
 function countdown() {
+  gestures?.resetInput();gestureShownUntil=0;
   phase='count';countEnd=performance.now()+3000;lastCount=0;
   overlay('Get ready','','');$('overlay-title').classList.add('countdown');
 }
@@ -182,19 +198,25 @@ function changed(event,now) {
   if (game.state!=='playing') finish();
 }
 function act(action,source='keyboard') {
-  if (phase!=='playing' || $('dialog').open || (match && source==='motion' && performance.now()-lastValid>900)) return;
+  if(phase!=='playing')return {dispatched:false,accepted:false,reason:'Round is not playing'};
+  if($('dialog').open)return {dispatched:false,accepted:false,reason:'Dialog is open'};
+  if(match && source==='motion' && performance.now()-lastValid>900)return {dispatched:false,accepted:false,reason:'Pose observation is stale'};
   usedSources.add(source);
   input=usedSources.size>1?'mixed':source;
   const previous=game.score;
+  const piece=game.piece.id;
   const event=game.action(action,source==='motion');
   if(game.score>previous)ui.points(game.score-previous);
   changed(event,performance.now());
+  return {dispatched:true,accepted:!!event,reason:event ||
+    (['cw','ccw'].includes(action)&&piece===1?'Square piece does not rotate':
+      action==='hold'?'Hold already used for this piece':'Movement blocked by board or piece')};
 }
 function stopCamera() {
   camera?.stop(); camera=null;
   $('video').hidden=true;$('camera-placeholder').hidden=false;
   $('camera-toggle').textContent='Enable camera';
-  $('gesture').textContent='';
+  gestureCue('');$('gesture-hint').hidden=true;
   feedback('Camera off');
 }
 function startCamera(recalibrate=false) {
@@ -218,47 +240,82 @@ function startCamera(recalibrate=false) {
   });
   camera.start();
 }
-function onPose(points,now,aspect) {
-  const frame=measure(points ?? [],aspect);
+function onPose(points=[],now,aspect) {
+  points ??= [];
+  const frame=measure(points,aspect);
   if (frame) lastValid=now;
   if (match && !gestures.base) {
     if(gestures.calibrate(frame)){preparingMatch=false;feedback('Motion controls ready');}
     else feedback('Show both shoulders and lower your hands.');
-    return;
+    report(points,frame,now);return;
   }
   if (phase==='calibrate') {
     $('use-pose').hidden=now-calibrationAt<8500 || !frame;
     feedback(!frame?'Show both shoulders and improve lighting.':gestures.upper || frame.full?'Hold still with hands lowered.':'Partial view. Upper-body gestures still work.');
     if (gestures.calibrate(frame)) {
-      feedback('Tracking ready');begin('motion');
+      motionReady();
     } else if (frame) gestures.lastFrame=frame;
-    return;
+    report(points,frame,now);return;
   }
-  const action=gestures.update(frame,now,aspect);
-  if (!frame) { feedback('Looking for your pose…');$('gesture').textContent='';recoverAt=0;return; }
+  const action=gestures.update(frame,now,aspect,phase==='playing'||phase==='tutorial');
+  if (!frame) {
+    feedback('Looking for your pose…');gestureCue('Show both shoulders');recoverAt=0;
+    report(points,frame,now);return;
+  }
+  if(phase==='tutorial'){
+    if(action){
+      const entry=root.querySelector('[data-gesture="'+action+'"]');
+      if(entry){entry.textContent='Detected';entry.dataset.detected='';}
+      $('tutorial-feedback').textContent=gestureNames[action]+' · Lower both hands to reset';
+      effect('rotate');
+    }else if(!gestures.neutral)$('tutorial-feedback').textContent='Return to neutral';
+    report(points,frame,now,action);return;
+  }
   feedback('Tracking · '+(frame.full && !gestures.upper?'Full body':'Upper body'));
   if (phase==='tracking') {
-    if (!gestures.neutral || action) { recoverAt=0;return; }
-    recoverAt ||= now;
-    if (now-recoverAt>700) countdown();
+    if (!gestures.neutral || action) recoverAt=0;
+    else {
+      recoverAt ||= now;
+      if(now-recoverAt>700)countdown();
+    }
   }
   if (action && phase==='playing') {
-    $('gesture').textContent=gestureNames[action];
-    gestureShownUntil=now+650;
-    act(action,'motion');
+    const result=act(action,'motion');
+    if(phase==='playing'){
+      gestureCue(result.accepted?gestureNames[action]:gestureNames[action]+' · '+result.reason,result.accepted);
+      gestureShownUntil=now+750;
+    }
+    report(points,frame,now,action,result);
+  }else{
+    if(phase==='playing'&&!gestureShownUntil)gestureCue(!gestures.neutral?'Return to neutral':
+      frame.left===null||frame.right===null?'Show both wrists for hand controls':'Ready for a gesture');
+    report(points,frame,now);
   }
+}
+function motionReady(){
+  if(!learning){feedback('Tracking ready');begin('motion');return;}
+  phase='tutorial';feedback('Try a move');
+  $('tutorial-feedback').textContent='Lower both hands between gestures.';
 }
 for(const [id,config] of Object.entries(modes)) $('mode').add(new Option(config.name,id));
 function modeDetail(){ $('mode-detail').textContent=modes[$('mode').value].detail; }
 $('mode').onchange=modeDetail;modeDetail();
 $('input').value='motion';
 function start() {
-  mode=$('mode').value;
+  learning=false;mode=$('mode').value;
   const source=$('input').value;
   if(source==='motion')startCamera();
   else begin(source);
 }
 $('start').onclick=start;
+$('tutorial').onclick=()=>{
+  learning=true;mode=$('mode').value;
+  for(const entry of root.querySelectorAll('[data-gesture]')){
+    entry.textContent='Try it';delete entry.dataset.detected;
+  }
+  startCamera();
+};
+$('start-round').onclick=()=>{learning=false;$('input').value='motion';begin('motion');};
 $('replay').onclick=start;
 $('modes').onclick=ready;
 function backFromCamera(){
@@ -267,9 +324,11 @@ function backFromCamera(){
 }
 $('back').onclick=backFromCamera;
 $('exit').onclick=()=>{if(match)$('room-leave').click();else ready();};
-$('use-pose').onclick=()=>{if(gestures?.lastFrame){gestures.base=gestures.lastFrame;begin('motion');}};
+$('use-pose').onclick=()=>{if(gestures?.lastFrame){gestures.base=gestures.lastFrame;motionReady();}};
 $('recalibrate').onclick=()=>startCamera(true);
-$('diagnostics').hidden=!cameraAdvanced();
+$('diagnostics').hidden=!advanced;
+$('developer').hidden=!advanced;
+$('gesture-diagnostics').onclick=()=>dialog('gesture-report');
 $('play').onclick=()=>{if(phase==='paused')countdown();};
 $('camera-play').onclick=()=>{
   if(phase==='tracking'){stopCamera();input='mixed';selected='keyboard';countdown();}
@@ -321,11 +380,25 @@ const panels={
   credits:['Credits','<p>An independently implemented motion arcade game inspired by the PhysTris project concept. Game visuals, effects and music were created for this build.</p><p>Pose estimation uses Google MediaPipe Tasks Vision. Typefaces include Barlow Condensed, DM Sans and Space Mono.</p>']
 };
 function dialog(kind) {
-  pause();
+  if(kind!=='gesture-report')pause();
   const target=$('dialog-content');
-  $('dialog-title').textContent=panels[kind]?.[0] ?? {modes:'Game modes',scores:'Local scores',settings:'Settings'}[kind];
+  $('dialog-title').textContent=panels[kind]?.[0] ?? {modes:'Game modes',scores:'Local scores',settings:'Settings','gesture-report':'Gesture diagnostics'}[kind];
   target.replaceChildren();
   if(panels[kind]) target.innerHTML=panels[kind][1];
+  if(kind==='gesture-report'){
+    const content=document.createElement('textarea');
+    content.className='gesture-report';content.setAttribute('aria-label','Local gesture report');content.readOnly=true;
+    const refresh=document.createElement('button');refresh.textContent='Refresh report';
+    refresh.onclick=()=>{content.value=JSON.stringify({rules:gestureRules,sensitivity:prefs.sensitivity,
+      mirrored:prefs.mirrored,observations:reports},null,2);};
+    const copy=document.createElement('button');copy.textContent='Copy report';
+    copy.onclick=async()=>{
+      refresh.onclick();
+      try{await navigator.clipboard.writeText(content.value);copy.textContent='Copied';}
+      catch{content.select();copy.textContent='Use your browser’s copy command';}
+    };
+    refresh.onclick();target.append(content,copy,refresh);
+  }
   if(kind==='scores'){
     const chooser=document.createElement('select');
     chooser.setAttribute('aria-label','Score mode');
@@ -395,6 +468,7 @@ const resize=new ResizeObserver(()=>{dirty=true;});
 resize.observe($('board'));
 function background(){
   if (!document.hidden) return;
+  if(['calibrate','tutorial'].includes(phase)||preparingMatch){backFromCamera();return;}
   held.clear();pause();stopCamera();
   if(selected==='motion'){
     selected='keyboard'; input='mixed';
@@ -405,7 +479,7 @@ document.addEventListener('visibilitychange',background,options);
 addEventListener('pagehide',()=>{pause();stopCamera();close();},options);
 let layoutKey='';
 function syncLayout() {
-  const setup=phase==='calibrate'||preparingMatch;
+  const setup=phase==='calibrate'||phase==='tutorial'||preparingMatch;
   const active=['count','playing','tracking','paused'].includes(phase) || !!match && (phase==='ended'||!!match.start);
   const key=[phase,setup,active,!!match,!!camera,previewVisible,setup?cameraMessage:''].join('|');
   if(key===layoutKey)return;
@@ -415,6 +489,10 @@ function syncLayout() {
   root.classList.toggle('phystris-match-active',!!match&&!match.done&&active&&phase!=='ended');
   $('intro').hidden=phase!=='ready'||!!match;
   $('setup').hidden=!setup;
+  $('tutorial-panel').hidden=phase!=='tutorial';
+  $('setup-kicker').textContent=phase==='tutorial'?'Gesture tutorial':'Get ready';
+  $('start-round').hidden=phase!=='tutorial';
+  if(phase==='tutorial')$('use-pose').hidden=true;
   $('station').hidden=!active;
   $('versus').hidden=!match||!active;
   $('points-label').textContent=match?'DETECTED POINTS':'POINTS';
@@ -422,7 +500,7 @@ function syncLayout() {
   if(setup) {
     $('setup-status').textContent=cameraMessage;
     $('camera-detail').textContent=cameraMessage;
-    $('progress').value=lastValid?2:0;
+    $('progress').value=phase==='tutorial'?3:lastValid?2:0;
   }
   const target=setup ? $('camera-origin') : $('pip');
   if ((setup || active) && target!==$('camera').parentNode) {
@@ -437,13 +515,14 @@ function syncLayout() {
 }
 function frame(now) {
   const delta=Math.min(100,now-clock);clock=now;
-  if(gestureShownUntil && now>gestureShownUntil){$('gesture').textContent=selected==='motion'?'Lean to move · Raise hands to rotate or drop':'Arrows to move · Space to drop';gestureShownUntil=0;}
+  if(gestureShownUntil && now>gestureShownUntil){gestureShownUntil=0;gestureCue(gestures?.neutral?'Ready for a gesture':'Return to neutral');}
   if(camera && selected==='motion' && ['playing','count'].includes(phase) && now-lastValid>900) pause(true);
   if(phase==='count'){
     const left=Math.max(0,Math.ceil((countEnd-now)/1000));
     if(left!==lastCount){lastCount=left;if(left)effect('count');}
     if(left){$('overlay-title').textContent=String(left);}
-    else{phase='playing';$('gesture').textContent=selected==='motion'?'Lean to move · Raise one hand to rotate, both to drop':'Arrows to move · Space to drop';$('overlay').hidden=true;if(root.contains(document.activeElement)) document.activeElement.blur();debt=0;music(true);effect('start');}
+    else{phase='playing';gestureCue(selected==='motion'?'Ready for a gesture':'Arrows to move · Space to drop');
+      $('gesture-hint').hidden=selected!=='motion';$('gesture-hint').textContent='Lean left or right to move · Left hand rotates left · Right hand rotates right · Both hands drop';$('overlay').hidden=true;if(root.contains(document.activeElement)) document.activeElement.blur();debt=0;music(true);effect('start');}
   } else if(phase==='playing'){
     for(const command of held.values()){
       const other=[...held.values()].some(h=>h.action===(command.action==='left'?'right':'left'));

@@ -14,6 +14,17 @@ Current goal: autonomous homepage, gameplay, arcade, audio and isolated Live Riv
 | 8 | PARTIAL overall; hosted and automated acceptance PASS | Local and hosted Supabase, restricted HTTPS, and two Chrome contexts for both games; physical acceptance NOT TESTED | Goal 8 hosted validation commit |
 | E, 9 | OPTIONAL / NOT STARTED | — | — |
 
+## PhysTris hand-gesture reliability — autonomous checks PASS, physical retest pending
+
+- MacBook Chrome hand-gesture gate **FAILED pending retest** on `8d32da4`: the operator saw “Tracking · Upper body” but no rotation or drop. No original trace was available to attribute the failure to a particular check.
+- The integrated recognizer matched the authorized standalone. Comparative replay reproduced rejection of a modest wrist raise and misclassification of a staggered two-hand raise as rotation. The old dispatcher also let countdown frames consume one-shot gestures. The engine still intentionally rejects square-piece rotation and blocked moves.
+- PhysTris now uses shoulder-relative wrist elevation and independent wrist confidence, treats occlusion as missing data, arbitrates paired raises before single-hand rotation, requires measured neutral to rearm and gates gameplay dispatch during countdown/recovery. Anatomical handedness, preview-relative lean direction, held repeat and the additional hold, soft-drop and optional full-body controls are preserved.
+- Added an illustrated guide, optional gesture tutorial and distinct gameplay cues for tracking, neutral rearm and engine-accepted actions. The advanced local report records confidence, elevation, lean, rejection, cooldown, rearm, dispatch and engine acceptance. No raw video, landmark stream or reports are uploaded.
+- PASS: 95 unit tests, TypeScript/release builds, desktop and mobile dynamic gesture browser fixtures asserting real piece rotation, translation and lock, optional tutorial, direct Play, occlusion safety, tracking recovery and clipboard report. The seven-mode keyboard/touch and camera recovery smoke passed locally and over HTTPS. Local private match smoke passed, including a genuine two-line clear sent as one garbage row, score exchange, reconnect and rematch.
+- The pose-switch fixture simulates a discontinuity in the single returned pose. Actual multi-person camera selection, native latency and genuine MacBook gesture success remain **NOT TESTED** on this revision.
+- Only [isolated validation](https://motionleague-duel-validation.motionleague.workers.dev/#phystris) was deployed. Worker `cf4e02fd-d466-45f7-a14b-39bb412d0e65`; rollback `9552df08-d289-47ad-8050-5ba1b8958ee6`. Production artifact verified unchanged; no migration.
+
+
 ## PhysTris native MotionLeague interface — PASS (autonomous scope)
 
 - Replaced the standalone shell with the shared MotionLeague header, arcade cover sizing, game introduction, preparation and recovery styling, buttons, duel panels, HUD, score popups, result ticket and preferences. Play follows game mode and input selection. Motion opens the camera on Play and transitions automatically after neutral calibration. Keyboard and touch start without accessing the camera.

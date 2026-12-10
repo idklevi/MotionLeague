@@ -10,6 +10,26 @@ import './style.css';
 
 const markup={__html:shell};
 
+const gestures = [
+  {id:'left',move:'Lean left',action:'Move left',head:19,arms:'M14 25L8 36 M27 27L31 39'},
+  {id:'right',move:'Lean right',action:'Move right',head:35,arms:'M26 27L21 39 M40 25L46 36'},
+  {id:'ccw',move:'Raise left hand',action:'Rotate left',head:27,arms:'M18 25L11 29L8 14 M36 25L40 39'},
+  {id:'cw',move:'Raise right hand',action:'Rotate right',head:27,arms:'M18 25L14 39 M36 25L43 29L46 14'},
+  {id:'drop',move:'Raise both hands',action:'Hard drop',head:27,arms:'M18 25L11 29L8 14 M36 25L43 29L46 14'},
+];
+function MotionGuide({check=false}:{check?:boolean}) {
+  return <ul className="phystris-gesture-guide" aria-label="Motion controls">
+    {gestures.map(({id,move,action,head,arms})=><li key={id}>
+      <svg viewBox="0 0 54 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx={head} cy="12" r="6" fill="var(--lime)"/>
+        <path d={`M${head} 20L27 37M${head-9} 25h18 ${arms}`}/>
+      </svg>
+      <strong>{move}</strong><span>{action}</span>
+      {check && <span data-gesture={id} className="phystris-gesture-check">Try it</span>}
+    </li>)}
+  </ul>;
+}
+
 export default function PhysTris({chrome}:{chrome:ReactNode}) {
   const root=useRef<HTMLElement>(null);
   const sequence=useRef(0);
@@ -35,6 +55,8 @@ export default function PhysTris({chrome}:{chrome:ReactNode}) {
   };
   return <>{!playing && chrome}<main ref={root} className="wrap challenge phystris" tabIndex={-1} dangerouslySetInnerHTML={markup}/>
     {portal('art',<PhysTrisCover/>)}
+    {portal('instructions',<MotionGuide/>)}
+    {portal('tutorial-instructions',<MotionGuide check/>)}
     {portal('score-view',<ScoreValue value={score}/>)}
     {portal('feedback',<ScoreFeedback events={events.filter(event=>event.kind==='points')}/>)}
     {portal('record-feedback',<ScoreFeedback events={events.filter(event=>event.kind==='record')} result/>)}
