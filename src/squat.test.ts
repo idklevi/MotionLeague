@@ -5,7 +5,7 @@ function setup(scale = 1, tilt = 0) {
   const probe = new SquatProbe();
   let time = 0;
   let id = 0;
-  function hold(ms: number, pose: 'top' | 'bottom' | 'partial' | 'lost' | 'lean', stale = false) {
+  function hold(ms: number, pose: 'top' | 'bottom' | 'partial' | 'lost' | 'lean', stale = false, offset = 0) {
     const coords = {
       top: [[200, 80], [200, 180], [200, 280], [200, 380]],
       bottom: [[150, 160], [140, 290], [235, 290], [200, 380]],
@@ -16,7 +16,7 @@ function setup(scale = 1, tilt = 0) {
     for (let elapsed = 0; elapsed < ms; elapsed += 50) {
       time += 50;
       const joints: Joint[] = [];
-      coords.forEach(([x, y], i) => { joints[[11, 23, 25, 27][i]] = {x: .47 + (x / 640 - .31) * scale + (y / 480 - .5) * tilt, y: .5 + (y / 480 - .5) * scale, visibility: .99}; });
+      coords.forEach(([x, y], i) => { joints[[11, 23, 25, 27][i]] = {x: .47 + ((x + offset) / 640 - .31) * scale + (y / 480 - .5) * tilt, y: .5 + (y / 480 - .5) * scale, visibility: .99}; });
       probe.observe({id: ++id, time, joints, width: 640, height: 480}, time + (stale ? 151 : 0));
     }
   }
@@ -204,5 +204,21 @@ it('tracks a dynamic diagonal squat through projection changes and modest foot d
   expect(probe.count).toBe(0);
   frames(35, lower);
   frames(40, rise);
+  expect(probe.count).toBe(1);
+});
+
+it('rejects excessive foot travel without losing a visible pose or neutral calibration', () => {
+  const {probe, hold} = setup();
+  hold(2700, 'top');
+  hold(800, 'bottom');
+  hold(200, 'bottom', false, 80);
+  expect(probe.valid).toBe(true);
+  expect(probe.cue).toMatch(/stand tall|feet in place/i);
+  expect(probe.diagnostics().calibration).toBe('complete');
+  hold(800, 'top', false, 80);
+  expect(probe.count).toBe(0);
+  expect(probe.ready).toBe(true);
+  hold(1700, 'bottom', false, 80);
+  hold(1400, 'top', false, 80);
   expect(probe.count).toBe(1);
 });
