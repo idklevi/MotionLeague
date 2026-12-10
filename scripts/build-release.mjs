@@ -42,7 +42,7 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mod
 
 if (privateValidation) cpSync('public/sprint', join(dist,'sprint'), {recursive:true});
 else rmSync(join(dist,'sprint'), {recursive:true,force:true});
-const sprintFiles=/^sprint\/(?:index\.html|host\.js|LICENSE\.txt|THREE-LICENSE\.txt|css\/style\.css|lib\/three\.min\.js|js\/(?:audio|chaser|collectibles|input|main|missions|player|storage|ui|world)\.js)$/;
+const sprintFiles=/^sprint\/(?:index\.html|host\.js|LICENSE\.txt|THREE-LICENSE\.txt|IRLSURFER-LICENSE\.txt|css\/style\.css|lib\/three\.min\.js|js\/(?:audio|chaser|collectibles|input|main|missions|player|storage|ui|world)\.js)$/;
 const permit = [
   /^index\.html$/, /^assets\/[A-Za-z0-9_-]+\.(?:js|css)$/,
   /^assets\/kenney-oopi-[A-Za-z0-9_-]+\.webp$/,
@@ -132,7 +132,7 @@ for (const name of ['react', 'react-dom', 'scheduler', 'tslib', '@supabase/auth-
   if (!license) throw Error('Missing redistribution notice: ' + name);
   notices.push(name + '\n' + readFileSync(join(directory, license), 'utf8'));
 }
-if(privateValidation) for(const file of ['LICENSE.txt','THREE-LICENSE.txt'])
+if(privateValidation) for(const file of ['LICENSE.txt','THREE-LICENSE.txt','IRLSURFER-LICENSE.txt'])
   notices.push(readFileSync(join(dist,'sprint',file),'utf8'));
 if (privateValidation) for (const [name, file] of [['qrcode', 'license'], ['dijkstrajs', 'LICENSE.md']]) {
   notices.push(name + '\n' + readFileSync(join('node_modules', name, file), 'utf8'));

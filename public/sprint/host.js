@@ -5,7 +5,7 @@
   let watched, revivePending=false, recordBefore=0;
   const audioEvents={playJump:'jump',playSpringJump:'jump',playSlide:'slide',playCoin:'coin',playKey:'coin',
     playPowerUp:'power',playHoverboard:'power',playCrash:'collision',playRevive:'reward',playReward:'reward',
-    playChestOpen:'reward',playClaimReward:'reward',playWheelWin:'reward',playWhoosh:'move',playWhistle:'start'};
+    playChestOpen:'reward',playClaimReward:'reward',playWheelWin:'reward',playWhoosh:'move'};
   // The parent owns the only audio context. Keep gameplay's original event sites.
   Audio.enabled=false;
   Audio.init=()=>{};
@@ -218,7 +218,6 @@
       if(action==='right')return player.moveRight();
       if(action==='jump'){const before=player.isGrounded;player.jump();return before&&!player.isGrounded;}
       if(action==='slide'){const before=player.isSliding;player.slide();return !before&&player.isSliding;}
-      if(action==='stand'&&player.isSliding){player.slideTimer=0;return true;}
       return false;
     },
     pause(){if(game.currentState===game.STATE.PLAYING)game.togglePause();},

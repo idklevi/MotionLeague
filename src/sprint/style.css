@@ -15,10 +15,8 @@
 .sprint-toolbar { justify-content:flex-end; }
 .sprint-toolbar button { pointer-events:auto; min-height:42px; padding:4px 9px; font-size:.88rem; }
 .sprint-camera { position:absolute; z-index:3; left:12px; top:clamp(230px,60vh,610px); width:clamp(100px,15vw,190px); border:2px solid var(--ink); border-radius:8px; overflow:hidden; }
-.sprint-camera video,.sprint-setup video { aspect-ratio:4/3; object-fit:contain; }
+.sprint-camera video,.sprint-setup video { aspect-ratio:auto; object-fit:contain; }
 .sprint-setup .preparation-panel { padding:16px; }
-.sprint-loss { position:absolute; z-index:4; inset:0; display:grid; place-content:center; justify-items:center; gap:8px; padding:16px; text-align:center; background:#18151bdc; color:var(--paper); }
-.sprint-loss .countdown { position:static; color:var(--yellow); }
 .sprint-cue { position:absolute; top:37%; right:12px; color:var(--ink); background:var(--lime); border:3px solid var(--ink); border-radius:8px; box-shadow:4px 4px var(--ink); font-size:clamp(1.1rem,4vmin,2.45rem); font-weight:950; padding:4px 12px; pointer-events:none; }
 .sprint-cue:empty { display:none; }
 .sprint-events { position:absolute; top:25%; left:50%; transform:translateX(-50%); pointer-events:none; }
@@ -49,3 +47,30 @@
   .sprint-stage iframe { height:calc(100svh - 102px); min-height:230px; }
   .sprint-camera { top:auto; bottom:12px; width:95px; }
 }
+
+.sprint .squat-preview canvas { transform:none; }
+.sprint-transition { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; z-index:4; }
+.sprint-count {
+  color:var(--paper);
+  font:950 clamp(5rem,17vmin,11rem)/1 system-ui,sans-serif;
+  paint-order:stroke fill;
+  -webkit-text-stroke:.065em var(--ink);
+  text-shadow:.055em .085em var(--ink);
+  animation:sprint-count-in .24s cubic-bezier(.22,1,.36,1) both;
+}
+.sprint-count.sprint-go { color:var(--lime); }
+@keyframes sprint-count-in { from { transform:scale(.78); } to { transform:scale(1); } }
+.sprint-loss {
+  position:absolute; z-index:4; display:grid; place-content:center; justify-items:center; text-align:center;
+  inset:auto max(12px,9%) 12px;
+  padding:12px;
+  gap:6px;
+  background:var(--paper);
+  color:var(--ink);
+  border:3px solid var(--ink);
+  border-radius:10px;
+  box-shadow:4px 4px var(--ink);
+}
+.sprint-loss h2,.sprint-loss p { margin:0; }
+.sprint-loading { position:absolute; inset:auto 12px 12px; display:flex; gap:8px; align-items:center; color:var(--paper); }
+@media(prefers-reduced-motion:reduce) { .sprint-count { animation:none; } }

@@ -12,9 +12,9 @@ const nativeCamera = process.env.MOTIONLEAGUE_NATIVE_CAMERA === '1';
 const localTls = /^https:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(origin);
 const profile = await mkdtemp(join(tmpdir(), 'motionleague-smoke-'));
 const processExited = Promise.withResolvers();
-const browser = spawn(chrome, ['--headless', '--no-first-run', '--remote-debugging-port=0',
+const browser = spawn(chrome, ['--headless', '--no-first-run', '--disable-dev-shm-usage', '--use-fake-device-for-media-stream', '--remote-debugging-port=0',
   ...localTls ? ['--ignore-certificate-errors'] : [],
-  ...nativeCamera ? ['--use-fake-device-for-media-stream'] : [], '--user-data-dir=' + profile, 'about:blank']);
+  '--user-data-dir=' + profile, 'about:blank']);
 browser.once('close', processExited.resolve);
 let socket;
 try {
@@ -99,6 +99,16 @@ try {
   await call('Browser.setPermission', {permission: {name: 'camera'}, setting: 'denied', origin});
   await call('Page.navigate', {url: origin + '/'});
   await until("document.querySelector('h1')?.getAttribute('aria-label') === 'Feeling lazy today?'");
+  // The fake capture device supplies hardware on runners without cameras. The browser
+  // still enforces the origin's denied permission, with no fake permission UI.
+  let permission;
+  for(let attempt=0;attempt<20;attempt++){
+    const result=await call('Runtime.evaluate',{expression:"navigator.permissions.query({name:'camera'}).then(p=>p.state)",awaitPromise:true,returnByValue:true});
+    permission=result.result.value;
+    if(permission==='denied')break;
+    await delay(50);
+  }
+  assert.equal(permission,'denied','Chrome must deny camera access before exercising Play');
   assert.equal(await evaluate("document.querySelector('video') === null"), true);
   assert.equal(await evaluate("document.querySelectorAll('.choices a').length"),2);
   assert.equal(await evaluate("document.querySelector('.catalogue')===null"),true);

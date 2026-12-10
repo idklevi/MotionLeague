@@ -24,3 +24,8 @@ Use the [isolated HTTPS preview](https://motionleague-duel-validation.motionleag
 - On MacBook Chrome and OnePlus Chrome, check low head-on setup, hands and shoulder visibility, automatic ready and countdown restart on leaving the position. Include both landscape and portrait.
 - Check natural complete and incomplete push-ups, one-arm occlusion, recovery after leaving the frame, and one point per complete repetition. Compare actual starts and scoring to the original Head-on experience where practical.
 - Check camera/skeleton alignment, timing and audibility from the floor, local best, private sync and mutual video revocation on independent physical devices. Include Safari opt-in audio and browser speech where supported.
+
+### Obstacle Run 3D with IRLSurfer (NOT TESTED)
+
+- Retest automatic torso calibration, small and repeated hops, planted crouches, both lateral steps, hands-only negatives, return to neutral, sustained occlusion recovery, and real obstacle clearance on MacBook and OnePlus.
+- Check preview alignment while mirroring, visible dots from playing distance, audio/countdown timing and sustained 3D plus actual GPU/CPU inference. Preserve the separately selected low-impact, keyboard and touch controls.

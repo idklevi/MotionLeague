@@ -3,11 +3,11 @@ import {Arcade} from '../arcade';
 import {ArcadeCover} from '../arcade-art';
 import {ArenaAudio} from '../arena-audio';
 import {getAudioPreferences,subscribeAudioPreferences,updateAudioPreferences} from '../audio-preferences';
-import {Camera} from '../camera';
+import {RunnerCamera} from './runner-camera';
 import {cameraAdvanced,cameraCpu,CameraRecovery,Preparation} from '../game-entry';
 import {MovementDiagnostics} from '../movement-diagnostics';
 import {ScoreFeedback,ScoreValue,useScoreFeedback} from '../score-feedback';
-import {SkeletonPreview} from '../skeleton';
+import {RunnerOverlay} from './runner-overlay';
 import {SprintMotion,type RunnerAction} from './motion';
 import {SprintDialog,SprintPanel,titles,type Panel,type Profile} from './panels';
 import './style.css';
@@ -19,9 +19,9 @@ type Bridge={configure(input:Input,graphics:Quality):void;start(revive?:boolean)
   resume():void;focus():void;dispose():void;skipRevive():void;menu():void;profile():Profile;progress(panel:Panel,id?:string):string};
 type Stats={score:number;coins:number;multiplier:number;word:{word:string;collected:string[]}};
 type Result={score:number;coins:number;distance:number;best:number;record:boolean;cost:number};
-const actions:Record<RunnerAction,string>={left:'Step left',right:'Step right',slide:'Duck',stand:'Stand',jump:'Hop'};
+const actions:Record<RunnerAction,string>={left:'Step left',right:'Step right',slide:'Duck',jump:'Hop'};
 const gear:Panel[]=['skins','boards','theme','upgrade','mission','achievement','daily','spin','mystery'];
-const audioCues={jump:'start',slide:'counter',coin:'rep',power:'ready',collision:'miss',reward:'record',move:'opponent',start:'start'} as const;
+const audioCues={jump:'start',slide:'counter',coin:'rep',power:'ready',collision:'miss',reward:'record',move:'opponent'} as const;
 const motionInput=(input:Input)=>input==='motion'||input==='low-impact';
 
 export default function Sprint({chrome}:{chrome:ReactNode}) {
@@ -42,7 +42,7 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
   const [stats,setStats]=useState<Stats>();
   const [reviveCost,setReviveCost]=useState(2);
   const [preview,setPreview]=useState(true);
-  const [skeleton,setSkeleton]=useState(false);
+  const [skeleton,setSkeleton]=useState(true);
   const [tracking,setTracking]=useState(false);
   const [lost,setLost]=useState(false);
   const [status,setStatus]=useState('Camera off');
@@ -52,6 +52,7 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
   const [cue,setCue]=useState('');
   const [warning,setWarning]=useState('');
   const [count,setCount]=useState(3);
+  const [go,setGo]=useState(false);
   const [checks,setChecks]=useState<RunnerAction[]>([]);
   const prefs=useSyncExternalStore(subscribeAudioPreferences,getAudioPreferences);
   const sound=prefs.enabled&&!prefs.muted;
@@ -61,32 +62,36 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
   const iframe=useRef<HTMLIFrameElement>(null);
   const video=useRef<HTMLVideoElement>(null);
   const canvas=useRef<HTMLCanvasElement>(null);
-  const overlay=useRef<SkeletonPreview | undefined>(undefined);
-  const camera=useRef<Camera | undefined>(undefined);
+  const overlay=useRef<RunnerOverlay | undefined>(undefined);
+  const camera=useRef<RunnerCamera | undefined>(undefined);
   const bridge=useRef<Bridge | undefined>(undefined);
-  const detector=useRef(new SprintMotion());
+  const [initialDetector]=useState(()=>new SprintMotion());
+  const detector=useRef(initialDetector);
   const lastAction=useRef<Record<string,unknown>>({});
   const selection=useRef({input,quality});
   selection.current={input,quality};
   const gamePhase=useRef<Phase>('menu');
   const target=useRef<'run'|'practice'|'revive' | undefined>(undefined);
-  const lastSeen=useRef(-Infinity), interrupted=useRef(false), recovered=useRef(0);
-  const countdown=useRef<number | undefined>(undefined), cueTimer=useRef<number | undefined>(undefined), reviveTimer=useRef<number | undefined>(undefined);
+  const lastSeen=useRef(-Infinity), interrupted=useRef(false);
+  const countdown=useRef<number | undefined>(undefined), cueTimer=useRef<number | undefined>(undefined), goTimer=useRef<number | undefined>(undefined), reviveTimer=useRef<number | undefined>(undefined);
   const ready=useRef(false);
   const advanced=cameraAdvanced();
+  const showOverlay=useRef(true);
+  showOverlay.current=skeleton&&(phase==='setup'||phase==='practice'||preview);
 
   function phaseTo(value:Phase){gamePhase.current=value;setPhase(value);}
   function refresh(){if(bridge.current)setProfile(bridge.current.profile());}
   function unlock(){if(getAudioPreferences().enabled)void audio.current.enable();}
   function toggleSound(){updateAudioPreferences({enabled:!sound,muted:false});unlock();}
   function freeTimers(){
-    clearInterval(countdown.current);clearTimeout(cueTimer.current);clearTimeout(reviveTimer.current);
-    countdown.current=cueTimer.current=reviveTimer.current=undefined;
+    clearInterval(countdown.current);clearTimeout(cueTimer.current);clearTimeout(reviveTimer.current);clearTimeout(goTimer.current);
+    countdown.current=cueTimer.current=goTimer.current=reviveTimer.current=undefined;
+    setGo(false);
   }
   const stopCamera=useCallback(()=>{
     camera.current?.stop();camera.current=undefined;
     overlay.current?.clear();
-    lastSeen.current=-Infinity;interrupted.current=false;recovered.current=0;ready.current=false;
+    lastSeen.current=-Infinity;interrupted.current=false;ready.current=false;
     setLost(false);setTracking(false);setStatus('Camera off');
   },[]);
   function menu(){
@@ -108,7 +113,8 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
       if(motionInput(selection.current.input)&&performance.now()-lastSeen.current>250){remaining=3;setCount(3);return;}
       if(--remaining>0){setCount(remaining);audio.current.feedback('countdown');return;}
       clearInterval(countdown.current);
-      phaseTo('run');setWarning('');setStats(undefined);setResult(undefined);feedback.clear();
+      detector.current.prepareRun();
+      phaseTo('run');setGo(true);goTimer.current=window.setTimeout(()=>setGo(false),650);setWarning('');setStats(undefined);setResult(undefined);feedback.clear();
       runner.start(next==='revive');audio.current.setTheme('arcade');audio.current.feedback('start');
       if(selection.current.input==='keyboard')runner.focus();
     },1000);
@@ -118,34 +124,31 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
     stopCamera();
     detector.current=new SprintMotion(selection.current.input==='low-impact');
     phaseTo('setup');setError('');setStatus('Waiting for camera permission');
-    const device=camera.current=new Camera(video.current);
-    if(canvas.current)overlay.current=new SkeletonPreview(canvas.current);
+    const device=camera.current=new RunnerCamera(video.current);
+    if(canvas.current)overlay.current=new RunnerOverlay(canvas.current);
     void device.start(cameraCpu(),(frame,inference)=>{
       const now=performance.now();
       const {current:motion}=detector;
-      const action=motion.observe(frame,now,['run','practice'].includes(gamePhase.current)&&!interrupted.current);
-      const visible=motion.tracker.visible;
+      const movements=motion.observe(frame,now,['run','practice'].includes(gamePhase.current)&&!interrupted.current);
+      const visible=motion.visible;
       if(visible)lastSeen.current=now;
-      if(visible&&now-frame.time<=150)overlay.current?.draw(frame);else overlay.current?.clear();
+      if(showOverlay.current&&now-frame.time<=150)overlay.current?.draw(frame);else overlay.current?.clear();
       setTracking(visible);setStatus(motion.message);
       ready.current=motion.ready;
       if(ready.current){
         if(gamePhase.current==='setup')start();
         if(interrupted.current){
-          recovered.current||=now;
-          if(now-recovered.current>=400){
-            interrupted.current=false;setLost(false);bridge.current?.resume();
-          }
+          interrupted.current=false;setLost(false);bridge.current?.resume();audio.current.setTheme('arcade');
         }
-      }else recovered.current=0;
-      if(action){
+      }
+      for(const action of movements){
         const dispatchedAt=performance.now();
         const practice=gamePhase.current==='practice';
         const accepted=practice||!!bridge.current?.move(action);
         lastAction.current={action,accepted,inferenceMs:inference,recognitionMs:dispatchedAt-now,
           dispatchMs:performance.now()-dispatchedAt,callbackAgeMs:now-frame.time};
         if(practice)setChecks(value=>value.includes(action)?value:[...value,action]);
-        if(accepted&&action!=='stand'){
+        if(accepted){
           setCue(({left:'LEFT',right:'RIGHT',slide:'DUCK',jump:'JUMP'})[action]);
           clearTimeout(cueTimer.current);cueTimer.current=window.setTimeout(()=>setCue(''),700);
         }
@@ -221,7 +224,7 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
     };
     function interrupt(){
       if(!motionInput(selection.current.input)||gamePhase.current!=='run'||!camera.current||interrupted.current)return;
-      interrupted.current=true;recovered.current=0;detector.current.reset();bridge.current?.pause();setLost(true);
+      interrupted.current=true;detector.current.reset();bridge.current?.pause();audio.current.setTheme(undefined);setLost(true);
     }
     const heartbeat=window.setInterval(()=>{if(performance.now()-lastSeen.current>800)interrupt();},200);
     const visibility=()=>{if(document.hidden&&gamePhase.current==='run'){
@@ -288,8 +291,10 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
       hidden={!setup&&phase!=='practice'&&(!stage||!motionInput(input)||!tracking||!preview||phase==='result')}>
       <div className="squat-preview"><video ref={video} muted playsInline/><canvas ref={canvas} hidden={!skeleton} aria-hidden="true"/></div>
       {setup&&<Preparation loaded={!/permission|loading/i.test(status)} waiting={status.includes('permission')}
-        tracking={tracking} ready={false} guide="Keep your whole body, both feet and space above your head in view."
-        cue={status} mode="play" busy={false} duel={false} back={menu} sound={sound} toggleSound={toggleSound}/>}
+        tracking={tracking} ready={false} guide="Keep shoulders and hips visible. Use a clear space with room above your head."
+        cue={status} mode="play" busy={false} duel={false} back={menu} sound={sound} toggleSound={toggleSound}>
+        <p>Keep shoulders and hips visible. Clear space around you and above your head.</p>
+      </Preparation>}
       {phase==='practice'&&<div className="preparation-panel"><h2>Practice moves</h2>{instructions}
         <ul className="sprint-practice" aria-label="Detected movements">{(['left','right','jump','slide'] as const).map(action=>
           <li className="chip" key={action}>{action==='jump'&&input==='low-impact'?'Raise both hands':actions[action]}{checks.includes(action)?' ✓':''}</li>)}</ul>
@@ -299,7 +304,7 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
 
     {opened&&<section className="sprint-stage" data-phase={phase} hidden={!stage} aria-label="Obstacle Run 3D">
       <iframe ref={iframe} src="/sprint/index.html" title="Obstacle Run 3D viewport" allow="camera 'none'; microphone 'none'"/>
-      {phase==='setup'&&!loaded&&<p className="notice-panel" role="status">Loading 3D game…</p>}
+      {phase==='setup'&&!loaded&&<p className="sprint-loading" role="status"><span className="entry-loader" aria-hidden="true"/> Loading 3D game…</p>}
       {['countdown','run','paused','revive'].includes(phase)&&<div className="sprint-hud">
         <div className="game-hud"><div><span>SCORE</span><ScoreValue value={stats?.score??0}/></div>
           {motionInput(input)&&<span className={'chip '+(tracking?'tracking':'warning')}>{tracking?'Body detected':'Tracking unavailable'}</span>}
@@ -308,8 +313,12 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
           {motionInput(input)&&<button aria-pressed={preview} onClick={()=>setPreview(v=>!v)}>{preview?'Hide camera':'Show camera'}</button>}
           <button onClick={()=>bridge.current?.pause()} disabled={phase!=='run'}>Pause</button><button onClick={menu}>Exit</button></div>
       </div>}
-      {phase==='countdown'&&<div className="sprint-loss"><div className="countdown" role="status" aria-label={'Starting in '+count}>{count}</div></div>}
-      {lost&&<div className="sprint-loss"><h2>Tracking paused</h2><p>Return to center with both feet visible.</p><button onClick={menu}>Exit run</button></div>}
+      {(phase==='countdown'||phase==='run'&&go)&&<div className="sprint-transition" role="status"
+        aria-label={phase==='countdown'?'Starting in '+count:'Go'}>
+        <span key={phase==='countdown'?count:'go'} className={phase==='run'?'sprint-count sprint-go':'sprint-count'}>
+          {phase==='countdown'?count:'GO!'}</span>
+      </div>}
+      {lost&&<div className="sprint-loss"><h2>Tracking paused</h2><p>Show both shoulders and hips to resume.</p><button onClick={menu}>Exit run</button></div>}
       {phase==='run'&&!lost&&<><div className="sprint-events"><ScoreFeedback events={feedback.events}/></div>
         <p className="sprint-cue" role="status">{warning||cue}</p>
         {stats?.word&&<span className="chip sprint-word" aria-label="Word Hunt">{stats.word.word.split('').map(letter=>stats.word.collected.includes(letter)?letter:'·').join(' ')}</span>}</>}

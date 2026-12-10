@@ -1,91 +1,79 @@
 import {expect,it} from 'vitest';
 import type {Joint} from '../squat';
 import {SprintMotion,type RunnerAction} from './motion';
+import {Frame} from './irlsurfer/landmarks';
+import {GestureDetector,GestureEvent} from './irlsurfer/detector';
 
-function setup(lowImpact=false,scale=1){
-  const controller=new SprintMotion(lowImpact);
+function setup(lowImpact=false){
+  const motion=new SprintMotion(lowImpact);
+  const reference=new GestureDetector();
   let time=0,id=0;
-  function feed(count:number,{hip=0,feet=hip,duck=0,raised=false,missing=false,active=true,one=false,lift=0,tip=0,dt=33,width=1}:{hip?:number;feet?:number;duck?:number;raised?:boolean;missing?:boolean;active?:boolean;one?:boolean;lift?:number;tip?:number;dt?:number;width?:number}={}){
-    const results:RunnerAction[]=[];
+  function feed(count:number,options:{x?:number;y?:number;hands?:boolean;missing?:boolean;active?:boolean}={}){
+    const {x=0,y=0,hands=false,missing=false,active=true}=options;
+    const actual:RunnerAction[]=[];
+    const expected:GestureEvent[]=[];
     for(let i=0;i<count;i++){
-      const joints:Joint[]=[];
-      const point=(j:number,x:number,y:number)=>{joints[j]={x:1-x/640,y:(380+(y-380)*scale)/480,visibility:.99};};
-      point(0,320,88-lift);
-      for(let side=0;side<2;side++){
-        const offset=side?1:-1;
-        point(11+side,320+hip+offset*35*width,100+duck*45-lift-tip);
-        point(23+side,320+hip+offset*22,200+duck*32-lift-tip);
-        point(25+side,320+(hip+feet)/2+offset*(22+duck*42),290+duck*8-lift-tip);
-        point(27+side,320+feet+offset*22,380-lift-tip);
-        point(31+side,320+feet+offset*24,386-lift);
-        point(15+side,320+hip+offset*45,raised&&(!one||side===0)?78:190);
+      const joints:Joint[]=Array.from({length:33},()=>({x:.5,y:.5,visibility:0}));
+      if(!missing){
+        for(const side of [0,1]){
+          const direction=side?1:-1;
+          joints[11+side]={x:.5-x/640+direction*.076,y:(112+y)/480,visibility:.97};
+          joints[23+side]={x:.5-x/640+direction*.05,y:(237+y)/480,visibility:.97};
+          joints[15+side]={x:.5-x/640+direction*.1,y:(hands?54:205)/480,visibility:.97};
+        }
       }
-      time+=dt;
-      const action=controller.observe({id:++id,time,width:640,height:480,joints:missing?[]:joints},time,active);
-      if(action)results.push(action);
+      time+=34;
+      actual.push(...motion.observe({id:++id,time,width:640,height:480,joints},time,active));
+      expected.push(...reference.processFrame(Frame.fromMediaPipe(joints,time/1000)));
     }
-    return results;
+    return {actual,expected};
   }
-  feed(90,{active:false});
-  expect(controller.ready).toBe(true);
-  return {controller,feed};
+  feed(67,{active:false});
+  expect(motion.ready).toBe(true);
+  return {motion,feed};
 }
 
-it('dispatches one lateral action per qualifying body and foot step',()=>{
+it('preserves upstream movement events without standing-exercise qualification',()=>{
   const {feed}=setup();
-  expect(feed(12,{hip:-63,feet:0})).toEqual([]);
-  expect(feed(14,{hip:-63})).toEqual(['left']);
-  expect(feed(12,{hip:-63})).toEqual([]);
-  expect(feed(14)).toEqual(['right']);
-  expect(feed(14,{hip:63})).toEqual(['right']);
-});
-
-const takeoff=[0,3,7,12,18,22,24,20,15,9,3,0];
-
-it.each([.72,1,1.12])('detects small hops once before landing and rearms (%s body scale)',scale=>{
-  const {feed}=setup(false,scale);
-  for(let hop=0;hop<2;hop++){
-    const results=takeoff.map(lift=>feed(1,{lift}));
-    expect(results.flat()).toEqual(['jump']);
-    expect(results.findIndex(actions=>actions.length)).toBeLessThan(7);
-    feed(7);
+  for(const options of [{x:-70},{x:70},{x:0},{y:-18},{y:0},{y:30},{y:0}]){
+    const {actual,expected}=feed(12,options);
+    expect(actual).toEqual(expected.map(event=>({
+      LANE_LEFT:'left',LANE_RIGHT:'right',JUMP:'jump',DUCK:'slide',HOVERBOARD:'hoverboard',
+    })[event]));
   }
 });
 
-it('recognizes planted crouch and standing without turning either into a jump',()=>{
+it('detects consecutive small hops with the upstream cooldown',()=>{
   const {feed}=setup();
-  feed(6);
-  expect(feed(14,{duck:1})).toEqual(['slide']);
-  expect(feed(8,{duck:1})).toEqual([]);
-  expect(feed(12)).toEqual(['stand']);
-  expect(feed(12,{raised:true})).toEqual([]);
+  for(let hop=0;hop<2;hop++){
+    const result=[0,-3,-8,-14,-18,-23,-20,-12,-5,0].flatMap(y=>feed(1,{y}).actual);
+    expect(result).toEqual(['jump']);
+    feed(20);
+  }
 });
 
-it('rejects tiptoes, noise, and camera changes',()=>{
-  const {feed}=setup();
-  expect(takeoff.flatMap(tip=>feed(1,{tip}))).toEqual([]);
-  expect([2,-2,1,-1,0,3,-3].flatMap(lift=>feed(1,{lift}))).toEqual([]);
-  expect(feed(1,{lift:32})).toEqual([]);
-  feed(7);
-  expect(takeoff.flatMap(lift=>feed(1,{lift,width:1+lift/30}))).toEqual([]);
+it('rejects hands alone in standard mode and retains the optional alternative',()=>{
+  const normal=setup(),alternative=setup(true);
+  normal.feed(7);alternative.feed(7);
+  expect(normal.feed(12,{hands:true}).actual).toEqual([]);
+  expect(alternative.feed(12,{hands:true}).actual).toEqual(['jump']);
+  expect(alternative.feed(12,{hands:true}).actual).toEqual([]);
 });
 
-it('cancels takeoff across tracking loss or delayed observations',()=>{
+it('slides then rearms at neutral, and tolerates mild landmark jitter',()=>{
   const {feed}=setup();
-  [0,3,7].forEach(lift=>feed(1,{lift}));
-  expect(feed(1,{lift:16,dt:200})).toEqual([]);
-  feed(7);
-  [0,3,7].forEach(lift=>feed(1,{lift}));
-  expect(feed(1,{missing:true})).toEqual([]);
-  expect([14,22,18,10,0].flatMap(lift=>feed(1,{lift}))).toEqual([]);
-  feed(15);
-  expect(takeoff.flatMap(lift=>feed(1,{lift}))).toEqual(['jump']);
+  const duck=[5,11,17,23,32,38,40].flatMap(y=>feed(1,{y}).actual);
+  expect(duck).toEqual(['slide']);
+  expect([37,29,20,12,3,0].flatMap(y=>feed(1,{y}).actual)).toEqual([]);
+  expect([-2,2,1,-1,3,-3,0].flatMap(y=>feed(1,{y}).actual)).toEqual([]);
 });
 
-it('accepts a paired-hand jump only in explicitly selected low-impact mode',()=>{
-  const {feed}=setup(true);
-  feed(8);
-  expect(feed(8,{raised:true,one:true})).toEqual([]);
-  expect(feed(8,{raised:true})).toEqual(['jump']);
-  expect(feed(8,{raised:true})).toEqual([]);
+it('recovers with the existing standing calibration after tracking loss',()=>{
+  const {motion,feed}=setup();
+  expect(feed(30,{missing:true}).actual).toEqual([]);
+  motion.reset();
+  expect(motion.ready).toBe(false);
+  expect(feed(5,{active:false}).actual).toEqual([]);
+  expect(motion.ready).toBe(true);
+  expect(feed(6,{x:70}).actual).toEqual(['right']);
 });

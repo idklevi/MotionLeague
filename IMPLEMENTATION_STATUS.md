@@ -1,5 +1,12 @@
 # Implementation status
 
+## Obstacle Run 3D IRLSurfer integration
+
+- Replaced the original Sprint activity detector with IRLSurfer's MIT-licensed browser pose, calibration, and movement engine. Kept Saurabh's Sprint's Three.js player and native MotionLeague UI. Added IRLSurfer's upper-body skeleton and compact recovery. Removed the same-color countdown tile and full-scene scrim.
+- Original suite passed 58 tests. MotionLeague suite passed 107 tests. Identical synthetic sequences gave matching movement events. The real 3D player stepped, slid, jumped over a barrier, and recovered from tracking loss in Chrome. CPU inference and render cadence were measured on generated input. See [IRLSurfer integration and rollback](docs/IRLSURFER.md).
+- Physical acceptance remains **NOT TESTED**. Production and ranking gates are unchanged. GitHub synchronization was deferred.
+
+
 ## Push-up Battle
 
 - Added the native 45-second fitness challenge, untimed practice, Standard Duel and consent-gated Live Rival. Front-only raised-plank setup and countdown are automatic. One complete down-and-up cycle earns one point. Local form tips and optional browser speech are separate from scoring.
