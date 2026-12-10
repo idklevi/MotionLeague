@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.pem
+*.key
+/references/gaming-landing-page.jpg
+/MotionLeague_Complete_Research_Archive/
