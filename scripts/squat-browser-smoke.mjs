@@ -242,6 +242,18 @@ try {
     await until("document.querySelector('h1')?.textContent === 'Run stopped'");
     assert.equal(await evaluate("window.arcadeFixture.stops"), 2);
     console.log('Synthetic ' + arcadeTitle + ' browser PASS: countdown, step cue, +100, stop, replay reset and Escape cleanup.');
+    if (rapid) {
+      await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Play again').click()");
+      await until("window.arcadeFixture.starts === 3");
+      await until("[...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run')?.disabled === false");
+      await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent === 'Start unranked run').click()");
+      await until("document.querySelector('.countdown') === null && document.querySelector('.game-hud strong')?.textContent === '0'");
+      await evaluate("window.arcadeFixture.width = 800");
+      await until("document.querySelector('h1')?.textContent === 'Run stopped'");
+      assert.equal(await evaluate("window.arcadeFixture.stops"), 3);
+      console.log('Synthetic Rapid Dodge browser PASS: a live frame-size change stops the round.');
+    }
+
 
     await call('Page.navigate', {url: origin + '/?fitness-fixture-preview#squats'});
     await until("!!window.arcadeFixture && location.search === '?fitness-fixture-preview' && document.querySelector('h1')?.textContent === 'Squat Challenge'");

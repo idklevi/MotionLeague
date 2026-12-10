@@ -53,7 +53,7 @@ export class Camera {
           joints[index+i] = {x: 1-(320 + x + side*px)/640, y: y/480, visibility: .99};
         }
       }
-      onFrame({id: ++id, time, joints, width: 640, height: 480}, 0);
+      onFrame({id: ++id, time, joints, width: window.arcadeFixture.width ?? 640, height: 480}, 0);
     }, 50);
   }
   stop() {
