@@ -24,3 +24,22 @@ Limit the `validation` environment to `develop`. Limit `production` to `main` an
 `/build-info.json` identifies the commit, build environment and timestamp on workflow-built deployments. The current release and preview addresses are listed in the README. The deployment script records the prior single Worker version and rolls back automatically if hosted verification fails. If manual rollback is required, run `npx wrangler@4.173.0 rollback PREVIOUS_VERSION --name EXACT_WORKER` using the prior version from the workflow summary. Verify the target URL and metadata again. These workflows never apply database migrations.
 
 For the pre-automation fallback, see the last known Worker versions in [Implementation status](../IMPLEMENTATION_STATUS.md).
+
+## Synchronize an original development checkpoint
+
+The original workspace is the source of truth. Keep its private Git history
+local. After tests, build, privacy and license review, commit the verified work.
+Run `bash scripts/sync-publication.sh --check`, review the files and binary
+assets, then run `bash scripts/sync-publication.sh --push`. Both invocations
+require a clean worktree, Gitleaks and access to the existing GitHub repository.
+The script applies the authorized delta to a fresh public checkout and records a
+`MotionLeague-Source` trailer linking to the original checkpoint. It excludes
+physical operator logs and local reference material. A failed patch or privacy
+scan requires a reviewed sanitized delta in the public checkout with the same
+trailer convention. Keep the private source history out of the public repository.
+
+Check the GitHub Actions run, the preview build metadata and the reported Worker
+version after the push. A preview job needs the validation environment's
+`CLOUDFLARE_API_TOKEN` with Workers Scripts deployment permission and the
+existing account ID and Supabase publishable key. Store the token as a secret
+scoped to the validation environment.

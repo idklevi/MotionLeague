@@ -14,3 +14,8 @@
 | Reference artwork, downloaded research, physical records | Excluded from publication. The screenshots in this repository are synthetic or keyboard-driven gameplay captures without camera images of people. |
 
 See [licenses](../licenses/) and the deployed `third-party.txt`. This inventory does not create a project-wide license.
+
+## Tracking integrations
+
+- [IRLSurfer](https://github.com/OJ102/IRLSurfer/tree/ec4454e7d2c954ed88b8f345887f63b71760848f), MIT. The adapted One Euro filter, pose measurements, gesture state machine and skeleton renderer live in `src/sprint`. MotionLeague connects the adapter to its existing MediaPipe camera lifecycle and runner. See the [file inventory and retained notice](IRLSURFER.md).
+- [Push-up Form Coach](https://github.com/jarrodredden/pushup-form-coach/tree/15d9842c6bbd2dce8073f9e797364c086fe3f750) served as a behavioral reference. MotionLeague implemented its own head-on exercise detector and renderer. The source and assets from the reference are excluded. See [Push-up Battle](PUSHUP_BATTLE.md).

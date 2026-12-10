@@ -6,19 +6,22 @@
 
 The preview includes experimental features and allowlisted private multiplayer. Screenshot input and automated testing do not establish real-world movement accuracy.
 
-![Obstacle Run in the validation preview with keyboard input](docs/media/obstacle-run.png)
+![Obstacle Run in the validation preview with synthetic pose input](docs/media/obstacle-run.png)
+
+[Mobile countdown screenshot](docs/media/obstacle-run-mobile.png)
 
 ## Games
 
 | Category | Activity | Implementation |
 | --- | --- | --- |
-| Motion Arcade | Obstacle Run | Timed runner and private tactical competition. The validation preview also includes a casual endless Three.js runner based on Saurabh’s Sprint. |
+| Motion Arcade | Obstacle Run | Timed runner and private tactical competition. The validation preview also includes a casual endless Three.js runner based on Saurabh’s Sprint, with IRLSurfer standing calibration, motion controls and a compact skeleton camera preview. |
 | Motion Arcade | Rapid Dodge | Camera-driven steps and ducks against nine timed cues. |
-| Motion Arcade | PhysTris | Falling-block motion, keyboard and touch play with seven solo variations. The preview includes private rooms and an optional gesture tutorial. |
+| Motion Arcade | PhysTris | Falling-block motion, keyboard and touch play with seven solo variations. Includes daily challenges, achievements and local records. Private rooms and the gesture tutorial are validation features. |
 | Fitness Arena | Squat Challenge | Side-on controlled repetitions, practice and a timed challenge. |
 | Fitness Arena | Jumping Jacks | Jump or step variations, practice and a timed challenge. |
+| Fitness Arena | Push-up Battle | Validation preview. Head-on raised-plank calibration, hands-free countdown, untimed practice and a 45-second challenge. Standard Duel and Live Rival require pilot access. |
 
-Physical verification and feature availability are tracked in [Implementation status](IMPLEMENTATION_STATUS.md). Ranked categories remain disabled pending physical acceptance. Push-up Battle is not implemented in this checkpoint.
+Physical verification and feature availability are tracked in [Implementation status](IMPLEMENTATION_STATUS.md). Ranked categories remain disabled pending physical acceptance.
 
 ![PhysTris scoring feedback from a browser fixture](docs/media/phystris.png)
 
@@ -27,6 +30,17 @@ Physical verification and feature availability are tracked in [Implementation st
 React and TypeScript drive the Vite application. MediaPipe Pose Landmarker Lite runs on-device. One shared camera lifecycle feeds timestamped landmark observations to game-specific calibration and movement detectors. Canvas 2D renders the lightweight games. An isolated Three.js document renders the preview’s casual endless runner and receives discrete game actions.
 
 Supabase handles anonymous authentication, RLS, private room state, score claims and Realtime updates. The server validates scoring protocol and timing. Private Live Rival video uses mutually authorized WebRTC sessions. The pose pipeline does not send camera frames, continuous landmarks or microphone audio. Read the [technical specification](docs/TECHNICAL_SPEC.md), [private duel design](docs/DUELS.md) and [Live Rival boundaries](docs/LIVE_RIVAL.md).
+
+```mermaid
+flowchart LR
+    Camera --> Pose["On-device MediaPipe"]
+    Pose --> Movement["Activity-specific tracking and gestures"]
+    Movement --> Game["Game rules, rendering and audio"]
+    Game --> Backend["Supabase Auth, RLS and Realtime"]
+    Camera -. "Mutual consent in a private room" .-> Rival["Live Rival WebRTC"]
+```
+
+Opt-in procedural music and sound cues share music, effects and master mute preferences. Large score and repetition popups provide the same essential feedback without sound. Tactical Duel and Live Rival are restricted pilot features. Physical movement and two-device acceptance remain separate from the automated checks.
 
 ## Run locally
 

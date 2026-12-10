@@ -23,9 +23,17 @@ tracking_version() {
 previous="$(tracking_version)"
 "${wrangler[@]}" deploy --name "$worker" --assets "./$output" --message "$GITHUB_SHA"
 version="$(tracking_version)"
-if ! node scripts/verify-hosted.mjs "$url" "$output"; then
-  "${wrangler[@]}" rollback "$previous" --name "$worker" --message "Hosted verification failed for $GITHUB_SHA"
-  echo "::error::Hosted verification failed. Rollback was requested for version $previous."
+if ! node scripts/verify-hosted.mjs "$url" "$output" || [[ "$(tracking_version)" != "$version" ]]; then
+  if [[ "$(tracking_version)" == "$version" && "$version" != "$previous" ]]; then
+    "${wrangler[@]}" rollback "$previous" --name "$worker" --message "Hosted verification failed for $GITHUB_SHA"
+  fi
+  echo "::error::Hosted verification or Worker version check failed. Previous version: $previous."
   exit 1
 fi
 printf 'Verified %s\nCommit: %s\nWorker version: %s\nRollback version: %s\n' "$url" "$GITHUB_SHA" "$version" "$previous" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+source_commit="$(git log -1 --format='%(trailers:key=MotionLeague-Source,valueonly)' | tr -d '\n')"
+printf 'Branch: %s\nSource checkpoint: %s\nWorkflow: %s\nArtifact: %s\n' \
+  "${GITHUB_REF_NAME:-unknown}" "${source_commit:-$GITHUB_SHA}" \
+  "${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}" \
+  "$output/build-info.json" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
