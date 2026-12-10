@@ -39,7 +39,9 @@ scan requires a reviewed sanitized delta in the public checkout with the same
 trailer convention. Keep the private source history out of the public repository.
 
 Check the GitHub Actions run, the preview build metadata and the reported Worker
-version after the push. A preview job needs the validation environment's
+version after the push. Each deployment workflow retains the checked release
+build for 30 days as an artifact named by environment, commit and run attempt.
+A preview job needs the validation environment's
 `CLOUDFLARE_API_TOKEN`, existing account ID and Supabase publishable key.
 Use a Cloudflare account-owned token with Editor access scoped to the single
 existing Worker `motionleague-duel-validation`. In the Cloudflare dashboard,

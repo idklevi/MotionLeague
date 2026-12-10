@@ -40,6 +40,13 @@ jobs:
       - run: |
           curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o public/pose/lite-v1.task
           npm run build:release -- --private-validation
+      - name: Retain release build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: validation-build-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist-private-validation/
+          if-no-files-found: error
+          retention-days: 30
       - run: bash scripts/deploy-verified.sh validation
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -75,6 +82,13 @@ jobs:
       - run: |
           curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o public/pose/lite-v1.task
           npm run build:release
+      - name: Retain release build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: production-build-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist-release/
+          if-no-files-found: error
+          retention-days: 30
       - run: bash scripts/deploy-verified.sh production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
