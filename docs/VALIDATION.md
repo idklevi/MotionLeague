@@ -103,7 +103,7 @@ Physical status **NOT TESTED**. At each supported playing distance on the MacBoo
 1. Start with one side-on or slightly diagonal Squat Challenge practice rep. Record whether body detection stays visible and the count goes from zero to one. Continue with a timed squat, then Rapid Dodge readiness, left/right/duck practice and unranked scoring. Record a movement diagnostics report if readiness or scoring fails. Complete the other live movement checks above during the same session.
 2. On each device, repeat the same unranked Obstacle Run course with **Graphics → Lightweight**, then **Graphics → Enhanced** and the same camera delegate, position and lighting. Use the in-app validation report to capture camera resolution, rate, latency proxy, coverage and observed scoring. Note visible animation stutter or delayed cues separately from model metrics. Repeat with **Auto** if either mode stutters.
 3. During Enhanced play, hide and show the camera preview once. Confirm the camera-use indicator stays on, the avatar responds to steps and ducks, and a valid action awards points once. On OnePlus, check portrait and landscape. In Tactical Obstacle Duel, verify the incoming obstacle is distinguishable at playing distance and both players see the confirmed result.
-4. Record physical evidence in [the validation log](PHYSICAL_VALIDATION_LOG.md) by device, build and graphics setting. Keep art readability, audibility, tracking reliability and physical scoring as separate results.
+4. Record physical evidence in the private operator evidence log by device, build and graphics setting. Keep art readability, audibility, tracking reliability and physical scoring as separate results.
 
 ### Revised isolated build handoff
 

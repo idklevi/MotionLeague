@@ -63,7 +63,7 @@ Current goal: autonomous homepage, gameplay, arcade, audio and isolated Live Riv
 - The preview mirrors horizontal coordinates once for arcade movement and preserves frame aspect ratio. Local **Movement diagnostics** captures gate state, confidence, normalized movement measures, thresholds and rejection details. It uploads no data.
 - `npm run build`, `npm test` and `git diff --check` passed. The regression suite ran 69 tests, including synthetic variation in scale, projection and standing sway and rejection of incomplete movements. Local Chrome fixtures passed Obstacle Run countdown, scoring and replay, and Squat Challenge countdown, repetition and results.
 - Isolated Worker `0086295b-4184-4f4e-a898-168b7b0c0224` served the matching HTTPS artifact. Hosted Chrome passed four activity routes, permission denial and cleanup, the ranking gate and the request audit. The optional hosted model-boot run did not complete. Production and database were untouched.
-- Revised-preview physical acceptance is **NOT TESTED** for calibration, movement recognition, start and scored gameplay. Natural posture, camera angle and distance, clothing, lighting and background variation require live evidence. See [Physical validation log](docs/PHYSICAL_VALIDATION_LOG.md).
+- Revised-preview physical acceptance is **NOT TESTED** for calibration, movement recognition, start and scored gameplay. Natural posture, camera angle and distance, clothing, lighting and background variation require live evidence. See [Physical validation log](the private operator evidence log).
 
 ### Follow-up physical failure and reliability redesign
 
