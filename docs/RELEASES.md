@@ -51,7 +51,7 @@ checkpoint `b46baec3548b2341eb6d92ee5ef7eeb6a5aad0f0`, whose sanitized
 equivalent is [1cc2f63](https://github.com/idklevi/MotionLeague/commit/1cc2f634082b00a95f70c85c3a1b423163516a65).
 Production serves Worker version `f8a5035b-0bff-4438-913b-0d7d6a15f23a`.
 If rollback is authorized, use
-`npx wrangler@4.173.0 rollback 936da193-3ba7-4455-bba6-11ed1531ac12 --name motionleague`
+`npx wrangler@4.173.0 rollback 1940ce9e-f8ce-4614-982f-b6d0781327bb --name motionleague`
 and confirm that the active version and public smoke checks match the recovered release.
 This direct deploy had no GitHub Actions deployment run. Production workflow dispatch
 still requires the exact tag and approved SHA on `main`.
