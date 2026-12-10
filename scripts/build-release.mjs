@@ -82,6 +82,11 @@ const connect = ["'self'", ...(origin ? [origin.origin, 'wss://' + origin.host] 
 const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; " +
   "media-src 'self' blob:; worker-src 'self' blob:; connect-src " + connect +
   "; font-src 'self'; " + (privateValidation?"frame-src 'self'; ":"") + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+writeFileSync(join(dist,'build-info.json'),JSON.stringify({
+  commit, version:commit.slice(0,12), environment:offline?'offline':privateValidation?'validation':'production',
+  builtAt:new Date().toISOString()
+})+'\n');
 writeFileSync(join(dist, '_headers'), `/*
   Content-Security-Policy: ${csp}
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
