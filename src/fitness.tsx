@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
+import {CameraRecovery,EntryActions,Preparation,cameraAdvanced,cameraCpu,useAutoCountdown,type EntryMode} from './game-entry';
 import {MovementDiagnostics} from './movement-diagnostics';
 import {Camera} from './camera';
 import type {DuelGame} from './duel-client';
@@ -43,9 +44,12 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   const validation = useRef(new ValidationCapture());
   const delegate = useRef('Unknown');
   const [status, setStatus] = useState('Camera off');
+  const [entry,setEntry]=useState<EntryMode|null>(null);
+  const [advanced]=useState(cameraAdvanced);
+  const opening=useRef(false);
   const [metrics, setMetrics] = useState('');
   const [cue, setCue] = useState('');
-  const [cpu, setCpu] = useState(false);
+  const [cpu, setCpu] = useState(cameraCpu);
   const audio = useRef<ArenaAudio>(null!);
   audio.current ??= new ArenaAudio();
   const soundEnabled=useSyncExternalStore(subscribeAudioPreferences,getAudioPreferences).enabled;
@@ -109,6 +113,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   }
 
   function stop() {
+    opening.current=false;
     audio.current.close();
     if (duelRef.current) {
       if (runIsActive() || duelRef.current.snapshot.meReady) duelRef.current.cancel();
@@ -123,7 +128,7 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
       setScore(round.current.score);
       round.current = null;
       setPhase('cancelled');
-    }
+    } else setEntry(null);
     setReady(false);
     lastFrame.current = -Infinity;
     probe.current = createProbe();
@@ -256,12 +261,16 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     };
   }, []);
 
-  function start() {
+  function start(mode:EntryMode=entry ?? 'play') {
+    if (opening.current) return;
     const element = video.current;
     if (!element || !overlay.current) return;
     skeleton.current ??= new SkeletonPreview(overlay.current);
     camera.current ??= new Camera(element);
     stop();
+    opening.current=true;
+    setEntry(mode);
+    setStatus('Waiting for camera permission');
     if (getAudioPreferences().enabled) void audio.current.enable();
     feedback.clear();
     movementTrail.current = [];
@@ -345,8 +354,8 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
         p95('inference') + ' ms p95 inference');
     }, message => {
       const expected = ['GPU', 'CPU', 'Waiting for camera permission', 'Loading pose model', 'GPU failed. Loading CPU fallback'];
-      if (!expected.includes(message)) stop();
-      if (message === 'CPU' || message === 'GPU') delegate.current = message;
+      if (!expected.includes(message)) {stop(); setEntry(mode);}
+      if (message === 'CPU' || message === 'GPU') {opening.current=false; delegate.current = message;}
       setStatus(message);
     });
   }
@@ -383,13 +392,22 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
   const loaded = status === 'GPU' || status === 'CPU';
   const busy = status.startsWith('Loading') || status.startsWith('Waiting') || status.startsWith('GPU failed');
   const trouble = !loaded && !busy && status !== 'Camera off';
+  const preparing=!!entry && !finished && phase!=='active';
+  useAutoCountdown(!!entry && entry!=='practice' && !duel && loaded && ready && !playing && !finished && !starting,
+    ()=>void beginRound(entry==='ranked'));
+  function backFromCamera() {
+    stop();
+    setEntry(null);
+    setPhase('practice');
+  }
+
 
   useEffect(() => {
-    if (playing || finished) {
+    if (preparing || playing || finished) {
       window.scrollTo(0, 0);
       document.querySelector<HTMLElement>('main')?.focus({preventScroll: true});
     }
-  }, [playing, finished]);
+  }, [preparing,playing,finished]);
 
   useEffect(() => {
     if (!playing) return;
@@ -398,70 +416,55 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
     return () => window.removeEventListener('keydown', escape);
   }, [playing]);
 
-  return <>{!playing && chrome}<main className={playing ? 'game-screen'+(duel?.rival ? ' rival-fitness' : '') : 'wrap challenge'} tabIndex={-1}>
-    {!playing && !finished && <section className="challenge-intro">
-      <div><a href="#fitness">← Fitness Arena</a><h1>{jacks ? 'Jumping Jacks' : 'Squat Challenge'}</h1><p>{jacks ? 'Raise both arms and widen your stance, then return to arms down and feet close. Controlled step-jacks can qualify. The game scores open–close movement, without detecting flight.' : 'Stand tall, lower into a squat, then return to standing. Complete as many qualifying reps as you comfortably can in 45 seconds.'}</p></div>
-      {jacks ? <JackArt/> : <SquatArt/>}
+  return <>{!playing && (!entry || !!duel || finished) && chrome}<main className={preparing ? 'game-preparing' :
+    playing ? 'game-screen'+(duel?.rival ? ' rival-fitness' : '') : 'wrap challenge'} tabIndex={-1}>
+    {!entry && !finished && <section className="challenge-intro">
+      <div><a href="#fitness">← Fitness Arena</a><h1>{jacks ? 'Jumping Jacks' : 'Squat Challenge'}</h1>
+        <p>{jacks ? 'Open your arms and stance together, then close. Step-jacks count.' :
+          'Stand sideways or slightly diagonal. Lower into a squat, then stand tall.'}</p>
+        <EntryActions activity={categoryId} duel={!!duel} ranked={!!enabledCategory && profileReady} start={start}/>
+      </div>{jacks ? <JackArt/> : <SquatArt/>}
     </section>}
     {connection && !finished && <p className="connection-note" role="status">{connection}</p>}
-    {playing && duel && <DuelBoard game={duel}/>}
-    {duel?.rival && <RivalVideo room={duel.snapshot.room} round={duel.snapshot.round}
+    {phase==='active' && duel && <DuelBoard game={duel}/>}
+    {entry && duel?.rival && <RivalVideo room={duel.snapshot.room} round={duel.snapshot.round}
       camera={()=>video.current?.srcObject instanceof MediaStream ? video.current.srcObject : null}
-      playing={playing} exit={()=>{duel.cancel();location.hash='#home';}}/>}
+      playing={phase==='active'} exit={()=>{duel.cancel();location.hash='#home';}}/>}
 
-    {playing && <div className="game-hud">
+    {phase==='active' && <div className="game-hud">
       <div><span>{duel || online.current ? 'DETECTED REPS' : 'REPS'}</span><ScoreValue value={score}/></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Body detected' : 'Tracking unavailable'}</span>
-      <div><span>SECONDS</span><strong>{phase === 'countdown' ? duration / 1000 : seconds}</strong></div>
+      <div><span>SECONDS</span><strong>{seconds}</strong></div>
     </div>}
     {playing && <ScoreFeedback events={feedback.events}/>}
-    <div className={finished ? 'preview-set hidden' : 'preview-set'}>
-      <div className="squat-preview" style={playing ? {width: 'min(calc(100vw - 38px), calc(min(50dvh, 540px) * ' + aspect + '))', aspectRatio: aspect} : undefined}>
+    <div className="preview-set game-entry-preview" hidden={!entry || finished || trouble}>
+      <div className="squat-preview" style={phase==='active' ? {width: 'min(calc(100vw - 38px), calc(min(50dvh, 540px) * ' + aspect + '))', aspectRatio: aspect} : undefined}>
         <video ref={video} muted playsInline />
         <canvas ref={overlay} aria-hidden="true" />
-        {!loaded && !playing && <p className="preview-placeholder">{busy ? status : 'Camera preview'}</p>}
-        {loaded && !playing && <div className="framing-guide" aria-hidden="true"/>}
+        {!loaded && <p className="preview-placeholder">Camera preview</p>}
+        {loaded && preparing && <div className="framing-guide" aria-hidden="true"/>}
         {phase === 'countdown' && <div className="countdown" role="status" aria-label={'Starting in ' + seconds}>{seconds}</div>}
       </div>
-      {!playing && <section className="setup-panel">
-        <h2>Camera setup</h2>
-        <p>{jacks ? 'Face forward. Keep your head, hands overhead and both feet in view. Stand with arms down and feet close to calibrate.' :
-          'Start side-on or slightly diagonal. Keep your head and both feet in view, with the near shoulder, hip, knee and ankle visible. Set your device on a stable surface and clear the area.'}</p>
-        <p>Video is processed here. No microphone is requested.</p>
-        <p className={trouble ? 'setup-status warning' : 'setup-status'} role="status">{trouble
-          ? /denied|notallowed/i.test(status) ? 'Camera permission denied. Allow camera access in Chrome’s site settings, then retry.'
-          : /notfound|not found/i.test(status) ? 'Camera not found. Connect a camera and retry.'
-          : /notreadable|could not start/i.test(status) ? 'Camera unavailable. Close other apps using the camera, then retry.'
-          : status + ' Check your connection or try Chrome on localhost or HTTPS, then retry.'
-          : loaded ? (poseSeen ? 'Body detected' : 'Looking for your body') + ' · ' + status
-          : status}</p>
-        <div className="controls">
-          <button className="primary" onClick={start} disabled={busy}>{trouble ? 'Retry camera' : loaded ? 'Reset camera' : 'Enable camera'}</button>
-          <button onClick={stop}>Stop camera</button>
-          <button type="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()}>Sound {soundEnabled ? 'on' : 'off'}</button>
-        </div>
+      {entry && preparing && <Preparation loaded={loaded} waiting={status.startsWith('Waiting')}
+        tracking={poseSeen} ready={ready} guide={jacks?'Face the camera. Keep both feet visible.':'Stand sideways with both feet visible.'}
+        cue={phase==='countdown'?'Stand tall.':loaded ? cue : ''} mode={entry} busy={starting} duel={!!duel}
+        back={backFromCamera} cancelCountdown={phase==='countdown'} sound={soundEnabled} toggleSound={()=>void toggleSound()}>
+        {phase==='countdown' && <p>Starting in {seconds}</p>}
         {audioError && <p role="status">Sound unavailable. Visual cues are still on.</p>}
-        <details className="diagnostics">
-          <summary>Camera diagnostics</summary>
-          <label><input type="checkbox" checked={cpu} onChange={event => setCpu(event.target.checked)} /> Force CPU on next start</label>
-          <output>{metrics}</output>
+        {entry==='practice' && <p role="status">{count} {count===1?'rep':'reps'}</p>}
+        {advanced && <details className="diagnostics"><summary>Advanced camera tools</summary>
+          <p>{status}</p><output>{metrics}</output>
+          <label><input type="checkbox" checked={cpu} onChange={event=>setCpu(event.target.checked)}/> Force CPU on next start</label>
+          <button onClick={()=>start(entry)}>Reset camera</button>
           <ValidationControls capture={validation.current} label={categoryId} available={loaded && tracking}/>
-        </details>
-        <MovementDiagnostics read={() => ({activity:categoryId,...probe.current.diagnostics(),transitions:movementTrail.current})}/>
-      </section>}
+          <MovementDiagnostics read={()=>({activity:categoryId,...probe.current.diagnostics(),transitions:movementTrail.current})}/>
+        </details>}
+      </Preparation>}
     </div>
-    {!playing && !finished && <section className="practice-panel">
-      <div><h2>Unranked practice · {count} {count === 1 ? 'rep' : 'reps'}</h2>
-        <p role="status">{ready ? 'Ready to start' : cue || 'Enable the camera to begin setup.'}</p>
-        {enabledCategory && !profileReady && <a href="#rankings">Set a display name for online scores</a>}</div>
-      {!duel && <div className="controls">
-        <button className="primary" disabled={!ready || starting} onClick={() => void beginRound(false)}>Start {duration / 1000}-second challenge</button>
-        {enabledCategory && profileReady && <button disabled={!ready || starting} onClick={() => void beginRound(true)}>{starting ? 'Connecting…' : 'Start ranked challenge'}</button>}
-      </div>}
-    </section>}
-    {playing && <div className="game-controls">
-      <p role="status" className={cue === 'Rep counted' ? 'rep-cue' : ''}>{phase === 'countdown' ? 'Stand tall' : cue === 'Rep counted' ? 'Ready for the next rep' : cue}</p>
-      <button onClick={stop}>Stop camera</button>
+    {entry && trouble && <CameraRecovery error={status} retry={()=>start(entry)} back={backFromCamera}/>}
+    {phase==='active' && <div className="game-controls">
+      <p role="status" className={cue === 'Rep counted' ? 'rep-cue' : ''}>{cue === 'Rep counted' ? 'Ready for the next rep' : cue}</p>
+      <button aria-pressed={soundEnabled} onClick={()=>void toggleSound()}>Sound {soundEnabled?'on':'off'}</button><button onClick={stop}>Exit</button>
     </div>}
     {finished && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
     {finished && !duel && <section className="results-frame" aria-label="Results">
@@ -473,12 +476,12 @@ export default function Challenge({chrome, duel, jacks = false}: {chrome: ReactN
         <p className="result-count">{receipt?.state === 'confirmed' ? receipt.score : score}</p>
         <p>{jacks ? 'Jumping Jacks · 30 sec challenge' : 'Bodyweight squats · 45 sec challenge'}</p>
         <p>Local personal best: <strong>{best}</strong></p>
-        <ValidationControls capture={validation.current} label={categoryId} available={false}/>
+        {advanced && <ValidationControls capture={validation.current} label={categoryId} available={false}/>}
         {sending && <p role="status">Confirming score…</p>}
         {receiptError && <p role="status">Score confirmation is unavailable. Your local count is shown.</p>}
         {receiptError && <button onClick={() => { if (pending.current) void submitResult(pending.current); }}>Retry confirmation</button>}
         {receipt?.state === 'confirmed' && <a href="#rankings">View rankings</a>}
-        <div className="controls"><button className="primary" onClick={start}>Play again</button><a className="button" href="#fitness">Change activity</a></div>
+        <div className="controls"><button className="primary" onClick={()=>start(entry==='ranked'?'ranked':'play')}>Play again</button><a className="button" href="#fitness">Change game</a><a className="button" href="#home">Return home</a></div>
       </div>
     </section>}
   </main></>;

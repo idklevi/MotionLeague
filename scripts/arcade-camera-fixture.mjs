@@ -11,6 +11,7 @@ export class Camera {
     this.stop();
     status('GPU');
     window.arcadeFixture.starts++;
+    if (window.arcadeFixture.followCountdown) window.arcadeFixture.roundStart=Infinity;
     let id = 0;
     if (location.hash.startsWith('#rival')) {
       this.media=document.createElement('canvas');
@@ -28,6 +29,8 @@ export class Camera {
         ctx.fillRect(0,0,160,120);
       }
       const time = performance.now();
+      if (window.arcadeFixture.followCountdown && window.arcadeFixture.roundStart===Infinity &&
+          document.querySelector('.countdown')?.textContent==='3') window.arcadeFixture.roundStart=time+3000;
       const t = time - window.arcadeFixture.roundStart;
       const x = t > 1700 ? -63 * Math.min(1, (t - 1700) / 400) : 0;
       const joints = Array.from({length: 33}, () => ({x: .5, y: .5, visibility: 0}));

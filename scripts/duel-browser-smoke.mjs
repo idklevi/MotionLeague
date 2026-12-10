@@ -205,25 +205,22 @@ try {
   const [host,guest] = await Promise.all(sessions.map(tab));
   if (offline) {
     await host.go(origin+'/#'+route);
-    await host.available('Enable camera');
-    await host.click('Enable camera');
-    const button = arcade ? 'Start unranked run' : 'Start '+seconds+'-second challenge';
-    await host.available(button);
+    await host.available('Play');
+    await host.click('Play');
+    await host.until("document.querySelector('.preparation-panel')!==null");
     await host.setOffline(true);
     assert.equal(await host.evaluate('navigator.onLine'),false);
-    await host.evaluate("window.arcadeFixture.roundStart=performance.now()+3000");
-    await host.click(button);
+    await host.evaluate("window.arcadeFixture.followCountdown=true");
     await host.until("document.querySelector('.countdown')!==null");
     const score = arcade ? 100 : 1;
     await host.until("window.feedbackEvents?.filter(e=>e.kind==="+JSON.stringify(arcade?'obstacle':'rep')+").length===1",100);
     assert.equal(await host.evaluate("Number(document.querySelector('.game-hud strong')?.textContent)"),score);
-    await host.evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Stop camera'&&b.getBoundingClientRect().height>0).click()");
+    await host.evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Exit'&&b.getBoundingClientRect().height>0).click()");
     await host.until("document.querySelector('.score-ticket .chip')?.textContent==='Cancelled'");
     assert.equal(await host.evaluate('window.arcadeFixture.stops'),1);
     assert.deepEqual(errors,[]);
     console.log('PASS '+activity+' remained playable after network loss once loaded; Stop released the synthetic camera.');
   } else if (solo) {
-    const button = arcade ? 'Start ranked run' : 'Start ranked challenge';
     admin("do $$ begin update public.competition_rules set enabled=true where id='"+rule+"' and not enabled; if not found then raise exception 'Expected disabled local rule'; end if; end $$;");
     restoreRule = true;
     await guest.go(origin+'/#rankings');
@@ -233,12 +230,11 @@ try {
     await selectRule(guest);
     await guest.until("document.querySelector('.board-paper')?.textContent.includes('Be the first to set a score.')");
     await host.go(origin+'/#'+route);
-    await host.available('Enable camera');
-    await host.click('Enable camera');
-    await host.available(button);
+    await host.available('Play');
+    await host.until("document.querySelector('.entry-actions input[type=checkbox]')!==null");
+    await host.evaluate("document.querySelector('.entry-actions input[type=checkbox]').click();window.arcadeFixture.followCountdown=true");
+    await host.click('Play');
     await host.evaluate("document.body.insertAdjacentHTML('afterbegin','<div style=\"position:fixed;bottom:0;z-index:10;background:white;color:black\">Synthetic camera fixture</div>')");
-    await host.evaluate("window.arcadeFixture.roundStart=performance.now()+3050");
-    await host.click(button);
     await host.until("document.querySelector('.countdown')!==null");
     const score = arcade ? 100 : 1;
     const kind = arcade ? 'obstacle' : 'rep';
@@ -272,13 +268,14 @@ try {
     await Promise.all([host.capture('duel-lobby-1440',1440,900),guest.capture('duel-lobby-390',390,844)]);
     for(const page of [host,guest]) await page.evaluate("document.body.insertAdjacentHTML('afterbegin','<div style=\"position:fixed;bottom:0;z-index:10;background:white;color:black\">Synthetic camera fixture</div>')");
     await Promise.all([host,guest].map(async page=>{
-      await page.available('Enable camera');
-      await page.click('Enable camera');
+      await page.available('Play');
       if (tactical) await page.evaluate("window.arcadeFixture.mode='tactical';window.arcadeFixture.sender="+(page===host)+
         ";window.arcadeFixture.skipCounter="+counterMiss+
         ";const quality=document.querySelector('.arcade-quality select');quality.value='high';quality.dispatchEvent(new Event('change',{bubbles:true}))");
       if (!arcade) await page.evaluate("window.arcadeFixture.mode="+JSON.stringify(activity));
+      await page.click('Play');
       await page.available('Confirm ready');
+      assert.equal(await page.evaluate("document.querySelector('.countdown')===null"),true);
       await page.click('Confirm ready');
     }));
     if (rival) {
@@ -291,6 +288,8 @@ try {
 
     }
     await host.available('Start duel');
+    for(const page of [host,guest])
+      assert.equal(await page.evaluate("document.querySelector('.countdown')===null"),true);
     await Promise.all([host,guest].map(page=>page.evaluate("window.arcadeFixture.roundStart=performance.now()+3050")));
     await host.click('Start duel');
     await Promise.all([host,guest].map(page=>page.until("document.querySelector('.countdown')!==null")));
@@ -376,13 +375,13 @@ try {
       console.log('Hosted %s: browser offline-to-rematch snapshot %d ms', title,
         Math.round(performance.now() - restoring));
     }
-    await guest.available('Enable camera');
-    await guest.click('Enable camera');
+    await guest.available('Play');
+    await guest.click('Play');
     await guest.evaluate('window.arcadeFixture.roundStart=Infinity');
     await guest.available('Confirm ready');
     await guest.click('Confirm ready');
     await guest.until("document.querySelector('.duel-players > div p')?.textContent==='Ready'");
-    await guest.click('Stop camera');
+    await guest.evaluate("[...document.querySelectorAll('.preparation-panel button')].find(b=>b.textContent==='Back').click()");
     await Promise.all([host,guest].map(page=>page.until("document.querySelector('.duel-result h2')?.textContent==='Match cancelled'")));
     assert.ok(await guest.evaluate('window.arcadeFixture.stops >= 2'));
     assert.deepEqual(errors,[]);

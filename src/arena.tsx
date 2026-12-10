@@ -1,4 +1,5 @@
 import {lazy, Suspense, useEffect, useRef, useState} from 'react';
+import {AdvancedCameraSettings} from './game-entry';
 import {AudioSettings} from './audio-settings';
 import {ArcadeCover} from './arcade-art';
 
@@ -135,7 +136,7 @@ export function Shell() {
     </>}
     {page === 'settings' && <section className="catalogue"><h1>Settings</h1>
       <p>Camera access is requested when you enable it inside a game.</p>
-      <AudioSettings/>
+      <AudioSettings/><AdvancedCameraSettings/>
     </section>}
     {page === 'rankings' && <Suspense fallback={<p className="notice-panel" role="status">Loading rankings…</p>}><Rankings/></Suspense>}
     {page === 'arcade' && <>

@@ -3,6 +3,14 @@ import {POSE_MODEL_PATH, POSE_WASM_PATH} from './pose-assets';
 import type { PoseFrame } from './squat';
 import {FrameGate, scheduleVideoFrame} from './video-frames';
 
+let visionFiles: ReturnType<typeof FilesetResolver.forVisionTasks> | undefined;
+function resolveVisionFiles() {
+  return visionFiles ??= FilesetResolver.forVisionTasks(POSE_WASM_PATH).catch(error=>{
+    visionFiles=undefined;
+    throw error;
+  });
+}
+
 export class Camera {
   private generation = 0;
   private stream?: MediaStream;
@@ -31,7 +39,7 @@ export class Camera {
     const fail = (error: unknown) => {
       if (!current()) return;
       this.stop();
-      status(error instanceof Error ? error.message : String(error));
+      status(error instanceof Error ? error.message || error.name : String(error));
     };
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw Error('Open this probe on localhost or trusted HTTPS.');
@@ -49,7 +57,7 @@ export class Camera {
       await this.video.play();
       if (!current()) return;
       status('Loading pose model');
-      const files = await FilesetResolver.forVisionTasks(POSE_WASM_PATH);
+      const files = await resolveVisionFiles();
       const load = async () => {
         if (!current()) return;
         const model = await PoseLandmarker.createFromOptions(files, {

@@ -13,6 +13,7 @@ import {OBSTACLE_PROFILE, RAPID_PROFILE, TACTICAL_PROFILE, ArcadePractice, Arcad
 import {COUNTDOWN_MS} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, type Category, type OnlineResult} from './competition';
 import {ArcadeCover} from './arcade-art';
+import {CameraRecovery,EntryActions,Preparation,cameraAdvanced,cameraCpu,useAutoCountdown,type EntryMode} from './game-entry';
 import {MovementDiagnostics} from './movement-diagnostics';
 import {AttackGesture} from './tactical';
 import {ScoreFeedback, ScoreValue, isNewRecord, useScoreFeedback} from './score-feedback';
@@ -58,14 +59,16 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const practice = useRef(new ArcadePractice());
   const [phase, setPhase] = useState<'setup' | 'countdown' | 'active' | 'result' | 'stopped'>('setup');
   const [status, setStatus] = useState('Camera off');
+  const [entry,setEntry]=useState<EntryMode|null>(null);
+  const [advanced]=useState(cameraAdvanced);
+  const opening=useRef(false);
   const [message, setMessage] = useState('Enable the camera to begin.');
   const [tracking, setTracking] = useState(false);
   const [ready, setReady] = useState(false);
   const [aspect, setAspect] = useState(4/3);
-  const [calibrated, setCalibrated] = useState(false);
   const [steps, setSteps] = useState({left: false, right: false, duck: false});
   const [diag, setDiag] = useState('');
-  const [cpu, setCpu] = useState(false);
+  const [cpu, setCpu] = useState(cameraCpu);
   const [showCamera,setShowCamera] = useState(true);
   const [quality,setQuality] = useState<RenderQuality>('auto');
   const qualityRef = useRef(quality);
@@ -85,6 +88,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const [sending, setSending] = useState(false);
   const [networkError, setNetworkError] = useState('');
   const playing = phase === 'countdown' || phase === 'active';
+  const inGame=phase==='active';
   const done = phase === 'result' || phase === 'stopped';
   useEffect(()=>{
     audio.current.setTheme(playing ? 'arcade' : phase==='result' && !duel ? 'results' : undefined);
@@ -134,6 +138,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   }
 
   function stop() {
+    opening.current=false;
     audio.current.close();
     gesture.current.reset();
     if (duelRef.current) {
@@ -145,7 +150,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       setScore(run.current.score);
       run.current = null;
       setPhase('stopped');
-    }
+    } else setEntry(null);
     dispose(true);
     setMessage('Camera stopped. Enable it to recalibrate.');
   }
@@ -238,7 +243,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   }
 
   useEffect(() => {
-    const canvas = playing ? stage.current : null;
+    const canvas = inGame ? stage.current : null;
     if (!canvas) return;
     const resize = ({width,height}: Pick<DOMRectReadOnly,'width'|'height'>) => {
       const ratio = Math.min(devicePixelRatio || 1, quality === 'lite' ? 1 : 1.5);
@@ -251,7 +256,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     const observer = new ResizeObserver(([entry]) => resize(entry.contentRect));
     observer.observe(canvas);
     return () => observer.disconnect();
-  },[playing,quality]);
+  },[inGame,quality]);
 
   useEffect(() => {
     let handle = 0;
@@ -354,13 +359,16 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     return () => cancelAnimationFrame(handle);
   }, []);
 
-  function enable() {
+  function enable(mode:EntryMode=entry ?? 'play') {
+    if (opening.current || !video.current || !overlay.current) return;
     if (getAudioPreferences().enabled) void audio.current.enable();
     audio.current.setTheme();
     audio.current.resetEvents();
     streak.current=0;
-    if (!video.current || !overlay.current) return;
     dispose(true);
+    opening.current=true;
+    setEntry(mode);
+    setStatus('Waiting for camera permission');
     pending.current = null;
     setResult(null);
     setSending(false);
@@ -368,7 +376,6 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     setPhase('setup');
     setMessage('Face the camera with both feet visible.');
     setDiag('');
-    setCalibrated(false);
     setSteps({left: false, right: false, duck: false});
     practice.current = new ArcadePractice();
     tracker.current = new ArcadeTracking();
@@ -381,7 +388,8 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       const dimensions = frame.width + ' × ' + frame.height;
       if (size && size !== dimensions) {
         stop();
-        setMessage('Camera framing changed. Enable it again to recalibrate.');
+        setEntry(mode);
+        setStatus('Camera framing changed. Try again to recalibrate.');
         return;
       }
       if (!size) setAspect(frame.width / frame.height);
@@ -423,7 +431,6 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       if (frame.time - report < 400) return;
       report = frame.time;
       setTracking(detector.visible);
-      setCalibrated(!!detector.calibration);
       setReady(!!detector.ready);
       setMessage(detector.message);
       const duration = frame.time - samples[0].time;
@@ -439,8 +446,8 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
         (validTime/duration*100).toFixed(1) + '% coverage · ' + p95.toFixed(1) +
         ' ms p95 callback-to-result proxy · ' + inference.toFixed(1) + ' ms latest inference');
     }, value => {
-      if (!['GPU','CPU','Waiting for camera permission','Loading pose model','GPU failed. Loading CPU fallback'].includes(value)) stop();
-      if (value === 'CPU' || value === 'GPU') delegate.current = value;
+      if (!['GPU','CPU','Waiting for camera permission','Loading pose model','GPU failed. Loading CPU fallback'].includes(value)) {stop();setEntry(mode);}
+      if (value === 'CPU' || value === 'GPU') {opening.current=false; delegate.current = value;}
       setStatus(value);
     });
   }
@@ -501,79 +508,70 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const loaded = status === 'GPU' || status === 'CPU';
   const busy = /waiting|loading/i.test(status);
   const error = !loaded && !busy && status !== 'Camera off';
-  return <>{!playing && chrome}<main className={playing ? 'game-screen arcade-game' : 'wrap challenge arcade-challenge'} tabIndex={-1}>
-    {!playing && !done && <section className="challenge-intro arcade-intro">
-      <div><a href="#arcade">← Motion Arcade</a><h1>{title}</h1>
-        <p>{rapid ? 'Clear nine dodge cues in 30 seconds. Step when an arrow appears and duck only on the low-bar cue.' : 'Step between three lanes and duck under overhead blocks. Follow the cue, then hold your position as the obstacle arrives.'}</p></div><ArcadeCover rapid={rapid}/>
-    </section>}
-    {playing && duel && <DuelBoard game={duel}/>}
-    {duel?.rival && <RivalVideo room={duel.snapshot.room} round={duel.snapshot.round}
-      camera={()=>video.current?.srcObject instanceof MediaStream ? video.current.srcObject : null}
-      playing={playing} exit={()=>{duel.cancel();location.hash='#home';}}/>}
+  const preparing=!!entry && !done && !inGame;
+  useAutoCountdown(!!entry && entry!=='practice' && !duel && loaded && ready && !playing && !done && !starting,
+    ()=>void begin(entry==='ranked'));
+  function backFromCamera() {
+    stop();
+    setEntry(null);
+    setPhase('setup');
+  }
+  useEffect(()=>{
+    if (preparing) document.querySelector<HTMLElement>('main')?.focus({preventScroll:true});
+  },[preparing]);
 
-    {playing && <div className="game-hud">
+  return <>{!playing && (!entry || !!duel || done) && chrome}<main className={preparing ? 'game-preparing' :
+    inGame ? 'game-screen arcade-game' : 'wrap challenge arcade-challenge'} tabIndex={-1}>
+    {!entry && !done && <section className="challenge-intro arcade-intro">
+      <div><a href="#arcade">← Motion Arcade</a><h1>{title}</h1>
+        <p>{rapid?'Step or duck on nine timed cues.':'Step between three lanes and duck beneath overhead barriers.'}</p>
+        {tactical && <p>Clear obstacles to build charge. Hold both hands up between cues to send an attack.</p>}
+        <EntryActions activity={activity.id} duel={!!duel} ranked={!!category && profile} start={enable} options={
+          <label className="arcade-quality">Graphics <select value={quality}
+            onChange={event=>setQuality(event.currentTarget.value as RenderQuality)}>
+            <option value="auto">Auto</option><option value="high">Enhanced</option>
+            <option value="lite">Lightweight</option>
+          </select></label>}/>
+      </div><ArcadeCover rapid={rapid}/>
+    </section>}
+    {inGame && duel && <DuelBoard game={duel}/>}
+    {entry && duel?.rival && <RivalVideo room={duel.snapshot.room} round={duel.snapshot.round}
+      camera={()=>video.current?.srcObject instanceof MediaStream ? video.current.srcObject : null}
+      playing={inGame} exit={()=>{duel.cancel();location.hash='#home';}}/>}
+
+    {inGame && <div className="game-hud">
       <div><span>{duel || network.current ? 'DETECTED POINTS' : 'POINTS'}</span><ScoreValue value={score}/></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Body detected' : 'Tracking unavailable'}</span>
-      <div><span>SECONDS</span><strong>{phase === 'countdown' ? activity.duration / 1000 : seconds}</strong></div>
+      <div><span>SECONDS</span><strong>{seconds}</strong></div>
     </div>}
     {playing && <ScoreFeedback events={feedback.events}/>}
-    <div className={'preview-set' + (done ? ' hidden' : playing ? ' arcade-live' : '')} hidden={playing && !showCamera}>
-      <div className="squat-preview" style={playing ? {aspectRatio: aspect} : undefined}>
+    <div className={'preview-set game-entry-preview'+(inGame?' arcade-live':'')}
+      hidden={!entry || done || error || (inGame&&!showCamera)}>
+      <div className="squat-preview" style={inGame ? {aspectRatio:aspect} : undefined}>
         <video ref={video} muted playsInline/><canvas ref={overlay} aria-hidden="true"/>
-        {!loaded && <p className="preview-placeholder">{busy ? status : 'Camera preview'}</p>}
-        {loaded && !playing && <div className="framing-guide" aria-hidden="true"/>}
+        {!loaded && <p className="preview-placeholder">Camera preview</p>}
+        {loaded && preparing && <div className="framing-guide" aria-hidden="true"/>}
+        {phase==='countdown' && <div className="countdown" role="status" aria-label={'Starting in '+seconds}>{seconds}</div>}
       </div>
-      <section className="setup-panel">
-        <label className="arcade-quality">Graphics <select value={quality}
-          onChange={event=>setQuality(event.currentTarget.value as RenderQuality)}>
-          <option value="auto">Auto</option><option value="high">Enhanced</option>
-          <option value="lite">Lightweight</option>
-        </select></label>
-        <h2>Set up your camera</h2><p>Face the camera with both feet visible. Stand in the center with space on both sides. Move comfortably; no jumping needed.</p>
-        {tactical && <p>Clear ordinary obstacles to earn charge. At center between cues, hold both hands overhead to send a counter for three charge.</p>}
-      <p>Video is processed in your browser. No microphone is requested.</p>
-        <p className={'setup-status' + (error ? ' warning' : '')} role="status">{error
-          ? /denied|notallowed/i.test(status) ? 'Camera permission denied. Allow access in Chrome, then retry.'
-          : status + ' Check the camera and retry.' : loaded ? status + ' · ' + message : status}</p>
-        <div className="controls"><button className="primary" disabled={busy} onClick={enable}>{error ? 'Retry camera' : loaded ? 'Reset camera' : 'Enable camera'}</button>
-          {loaded && <button onClick={() => {
-            tracker.current = new ArcadeTracking();
-            practice.current = new ArcadePractice();
-            setSteps(practice.current.progress);
-            setReady(false);
-            setCalibrated(false);
-            setMessage('Recalibrating. Face forward and hold briefly.');
-          }}>Recalibrate stance</button>}
-          <button onClick={stop}>Stop camera</button><button aria-pressed={sound} onClick={() => void toggleSound()}>Sound {sound ? 'on' : 'off'}</button></div>
-        <details className="diagnostics"><summary>Camera diagnostics</summary>
-          <label><input type="checkbox" checked={cpu} onChange={e => setCpu(e.target.checked)}/> Force CPU on next start</label>
-          <output>{diag}</output>
-          <ValidationControls capture={validation.current} label={activity.id} available={loaded && tracking}/>
-        </details>
-        <MovementDiagnostics read={() => ({activity:activity.id,...tracker.current.diagnostics(),
-          practice:practice.current.diagnostic, gameplay:run.current?.diagnostics()})}/>
-      </section>
-    </div>
-    {!playing && !done && <section className="practice-panel">
-      <div><h2>Practice the controls</h2>
-        <p>{!calibrated ? 'Calibrate in the center first.' : 'From center, try a left step, a right step and a duck. Return to center between moves. Practice is optional.'}</p>
-        <div className="controls" aria-live="polite">
-          <span className={'chip '+(steps.left?'tracking':'')}>Left {steps.left ? '✓ done' : 'waiting'}</span>
-          <span className={'chip '+(steps.right?'tracking':'')}>Right {steps.right ? '✓ done' : 'waiting'}</span>
-          <span className={'chip '+(steps.duck?'tracking':'')}>Duck {steps.duck ? '✓ done' : 'waiting'}</span>
-        </div>
+      {entry && preparing && <Preparation loaded={loaded} waiting={status.startsWith('Waiting')} tracking={tracking}
+        ready={ready} guide="Face the camera. Keep both feet visible." cue={phase==='countdown'?'Stand in center.':message}
+        mode={entry} busy={starting} duel={!!duel} back={backFromCamera} cancelCountdown={phase==='countdown'} sound={sound} toggleSound={()=>void toggleSound()}>
+        {entry==='practice' && <p role="status">Left {steps.left?'✓':'waiting'} · Right {steps.right?'✓':'waiting'} · Duck {steps.duck?'✓':'waiting'}</p>}
         {networkError && <p role="status">{networkError}</p>}
-      </div>
-      {!duel && <div className="controls">
-        <button disabled={!ready || starting} className="primary" onClick={() => void begin(false)}>Start unranked run</button>
-        {category && profile && <button disabled={!ready || starting} onClick={() => void begin(true)}>{starting ? 'Connecting…' : 'Start ranked run'}</button>}
-        {category && !profile && <a href="#rankings">Set a display name for ranked play</a>}
-      </div>}
-    </section>}
-    {playing && <>
+        {advanced && <details className="diagnostics"><summary>Advanced camera tools</summary>
+          <p>{status}</p><output>{diag}</output>
+          <label><input type="checkbox" checked={cpu} onChange={event=>setCpu(event.target.checked)}/> Force CPU on next start</label>
+          <button onClick={()=>enable(entry)}>Reset camera</button>
+          <ValidationControls capture={validation.current} label={activity.id} available={loaded && tracking}/>
+          <MovementDiagnostics read={()=>({activity:activity.id,...tracker.current.diagnostics(),
+            practice:practice.current.diagnostic,gameplay:run.current?.diagnostics()})}/>
+        </details>}
+      </Preparation>}
+    </div>
+    {entry && error && <CameraRecovery error={status} retry={()=>enable(entry)} back={backFromCamera}/>}
+    {inGame && <>
       <div className="arcade-stage">
         <canvas ref={stage} aria-hidden="true"/><span className="stage-index">{rapid ? 'DODGES' : 'OBSTACLES'} {index} / {activity.course.length}</span>
-        {phase === 'countdown' && <div className="countdown" role="status" aria-label={'Starting in ' + seconds}>{seconds}</div>}
       </div>
       {tactical && duel && <p className="tactical-status" role="status">
         Charge {duel.snapshot.charge ?? 0} / 6
@@ -584,18 +582,18 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       </p>}
       <div className="game-controls"><p role="status">{cue}</p>
         <button aria-pressed={showCamera} onClick={()=>setShowCamera(value=>!value)}>{showCamera ? 'Hide preview' : 'Show preview'}</button>
-        <button onClick={stop}>Stop camera</button></div>
+        <button aria-pressed={sound} onClick={()=>void toggleSound()}>Sound {sound?'on':'off'}</button><button onClick={stop}>Exit</button></div>
     </>}
     {done && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
     {done && !duel && <section className="results-frame" aria-label="Results"><div className="score-ticket">
       <span className="chip">{result?.state === 'confirmed' ? 'Confirmed' : sending || pending.current && networkError ? 'Pending' : phase === 'stopped' ? 'Cancelled' : 'Unranked'}</span>
       <h1>{phase === 'stopped' ? 'Run stopped' : 'Run complete'}</h1><ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/><p className="result-count">{result?.state === 'confirmed' ? result.score : score}</p>
-      <p>Points out of {maximum} · {title}</p><ValidationControls capture={validation.current} label={activity.id} available={false}/><p>Local personal best: <strong>{best}</strong></p>
+      <p>Points out of {maximum} · {title}</p>{advanced && <ValidationControls capture={validation.current} label={activity.id} available={false}/>}<p>Local personal best: <strong>{best}</strong></p>
       {sending && <p role="status">Confirming score…</p>}
       {networkError && <p role="status">{networkError}</p>}
-      <div className="controls"><button className="primary" onClick={enable}>Play again</button>
+      <div className="controls"><button className="primary" onClick={()=>enable(entry==='ranked'?'ranked':'play')}>Play again</button>
         {pending.current && networkError && <button onClick={() => { if (pending.current) void send(pending.current); }}>Retry confirmation</button>}
-        <a className="button" href={result?.state === 'confirmed' ? '#rankings' : '#arcade'}>{result?.state === 'confirmed' ? 'View rankings' : 'Back to Arcade'}</a></div>
+        <a className="button" href={'#arcade'}>Change game</a>{result?.state==='confirmed' && <a href="#rankings">View rankings</a>}<a className="button" href="#home">Return home</a></div>
     </div></section>}
   </main></>;
 }
