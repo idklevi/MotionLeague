@@ -43,3 +43,16 @@ Chrome smoke checked an animated avatar, a scored obstacle, compact camera hide/
 | Canvas draw p95 with software GPU delegate | 0.9 ms | 1.0 ms |
 
 The inference comparison used blank synthetic camera frames at 640 × 480, with zero pose returns and only six GPU inference callbacks per mode. Treat those GPU figures as software-rendered smoke measurements. Actual body tracking, native GPU/mobile performance, distance readability and audibility remain physical acceptance items. No leaderboard or production changes were made.
+
+### Landmark-return benchmark
+
+A second Chrome run used the [MediaPipe benchmark fixture](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/python/benchmark/vision/pose_landmarker/pose_landmarker_benchmark.py) `pose.jpg`, held in temporary research storage only. The harness captured the public still into a 640 × 480 canvas stream at approximately 30 fps with a three-pixel oscillation, used the actual MotionLeague Camera and Pose Landmarker Lite, and rendered a 900 × 500 arcade canvas concurrently. Each mode was measured for seven seconds after a 1.1-second warmup.
+
+| Delegate | Renderer | 33-landmark returns | Inference p95 | Canvas draw p95 | Frame interval p95 |
+|---|---|---:|---:|---:|---:|
+| GPU via SwiftShader | Lightweight | 54/54 | 50.2 ms | 1.0 ms | 33.5 ms |
+| GPU via SwiftShader | Enhanced | 56/56 | 51.6 ms | 1.0 ms | 50.0 ms |
+| CPU | Lightweight | 206/206 | 12.1 ms | 1.0 ms | 16.7 ms |
+| CPU | Enhanced | 205/205 | 12.2 ms | 1.0 ms | 16.7 ms |
+
+The static-image workload verifies concurrent detection and rendering. It does not exercise physical movement, show native GPU acceleration, or establish a production frame-rate target. The SwiftShader runs showed weaker frame pacing with Enhanced graphics even though direct Canvas callback timings were similar.
