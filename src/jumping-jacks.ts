@@ -2,6 +2,8 @@ import {kneeAngle, type PoseFrame} from './squat';
 
 export const JACKS_RULES = 'jumping-jacks-v1';
 const joints = [11, 12, 15, 16, 23, 24, 25, 26, 27, 28] as const;
+const jointLabels = ['left shoulder','right shoulder','left wrist','right wrist','left hip','right hip',
+  'left knee','right knee','left ankle','right ankle'];
 type Point = {x: number; y: number};
 type Measurements = {width: number; torso: number; separation: number; wrists: [number, number]; center: number};
 type State = 'unarmed' | 'closed' | 'opening' | 'open' | 'closing';
@@ -38,6 +40,10 @@ export class JackProbe {
   private current?: Measurements;
   private knees?: number[];
   private confidence: (number|null)[] = [];
+  private rejection?: {
+    time: number; reason: string; ankleSpan: number; requiredAnkleSpan: number;
+    wrists: number[]; departureMs: (number | null)[];
+  };
 
   diagnostics() {
     const now=this.current, base=this.baseline;
@@ -48,7 +54,8 @@ export class JackProbe {
       kneeAngles:this.knees,
       normalized:now && base ? {ankleSeparation:now.separation/base.width, hipX:(now.center-base.center)/base.width,
         wristHeights:now.wrists.map(y=>y/base.torso)} : null,
-      requiredJointConfidence:this.confidence,
+      requiredJointConfidence:Object.fromEntries(jointLabels.map((label,i)=>[label,this.confidence[i] ?? null])),
+      lastMovementRejection:this.rejection ?? null,
       thresholds:{visibility:base ? .65 : .70, closedAnkles:1.1,openAnkles:1.6,
         minimumIncrease:.5,coordinationMs:400,ageMs:FRESH_MS},
     };
@@ -91,9 +98,16 @@ export class JackProbe {
     const raw = joints.map(index => frame.joints[index]);
     const confidence = this.baseline ? .65 : .70;
     this.confidence = raw.map(joint=>Number.isFinite(joint?.visibility) ? joint.visibility : null);
-    if (frame.time > now || now - frame.time > FRESH_MS || !(frame.width > 0 && frame.height > 0) ||
-      raw.some(p => !p || !(p.visibility >= confidence && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1))) {
-      this.lose('Show both shoulders, wrists, hips, knees and feet.');
+    if (frame.time > now || now - frame.time > FRESH_MS || !(frame.width > 0 && frame.height > 0)) {
+      this.lose('Camera frame is delayed or unusable. Hold still while tracking recovers.');
+      return false;
+    }
+    const missing = raw.findIndex(p => !p || !(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1));
+    const low = raw.findIndex(p => !(p?.visibility >= confidence));
+    if (missing >= 0 || low >= 0) {
+      this.lose(!frame.joints.length ? 'No pose detected. Step back into view.' : missing >= 0 ?
+        'Keep your ' + jointLabels[missing] + ' in frame.' :
+        'Low visibility at your ' + jointLabels[low] + '. Improve the lighting or face the camera.');
       return false;
     }
     const points = raw.map(p => ({x: p.x * frame.width, y: p.y * frame.height}));
@@ -140,6 +154,11 @@ export class JackProbe {
     this.valid = true;
     this.neutral = closed(pose) && closed(instant);
     const time = frame.time;
+    const reject = (reason: string) => {
+      this.rejection = {time,reason,ankleSpan:pose.separation/base.width,
+        requiredAnkleSpan:Math.max(1.6,this.closedSeparation+.5),wrists:pose.wrists.map(y=>y/base.torso),
+        departureMs:[0,1,2].map(index=>this.movement[index] === undefined ? null : this.movement[index]! - this.started)};
+    };
     const rememberClosed = () => {
       this.closedSeparation = pose.separation / base.width;
       this.closedWrists = pose.wrists;
@@ -157,6 +176,7 @@ export class JackProbe {
       if (this.neutral) rememberClosed();
       else { this.state = 'opening'; this.started = time; }
     } else if (time - this.started > 10000) {
+      reject('cycle-timeout');
       this.resetCycle();
       this.cue = 'Return to the starting position.';
     } else if (this.state === 'opening') {
@@ -167,6 +187,7 @@ export class JackProbe {
       const earliest = Math.min(...departures);
       const coordinated = departures.length === 3 && Math.max(...departures) - earliest <= 400;
       if (!coordinated && time - earliest > 400) {
+        reject('limbs-not-coordinated');
         this.resetCycle();
         this.cue = 'Move both arms and legs together.';
       } else if (this.held(coordinated && open(pose) && open(instant),time,100)) {
@@ -174,6 +195,7 @@ export class JackProbe {
         this.endpoint = undefined;
         this.cue = 'Lower both arms and bring your feet together.';
       } else if (this.neutral) {
+        reject('returned-before-opening-qualified');
         this.resetCycle();
         this.cue = 'Open both arms and legs together.';
       }
@@ -183,11 +205,13 @@ export class JackProbe {
       if (this.state === 'closing' && this.held(this.neutral,time,150)) {
         this.state = 'closed';
         this.endpoint = undefined;
-        rememberClosed();
         if (time - this.started < 800) {
+          reject('cycle-too-short');
+          rememberClosed();
           this.cue = 'Use a controlled open and close.';
           return false;
         }
+        rememberClosed();
         this.completedCycle = {start: this.started, end: time};
         this.cue = 'Rep counted';
         return true;

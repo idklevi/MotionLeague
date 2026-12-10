@@ -131,3 +131,17 @@ it.each(['open','step'] as const)('retains calibration through a dynamic %s with
   }
   expect(awarded).toBe(1);
 });
+
+it('captures an incomplete jack without classifying it as tracking loss', () => {
+  const test = sequence();
+  test.observe('arms', 1000);
+  expect(test.probe.valid).toBe(true);
+  expect(test.points()).toBe(0);
+  expect(test.probe.diagnostics().lastMovementRejection).toMatchObject({
+    reason: 'limbs-not-coordinated',
+    departureMs: [expect.any(Number), expect.any(Number), null],
+  });
+  test.observe('lost', 50);
+  expect(test.probe.valid).toBe(false);
+  expect(test.probe.cue).toContain('left ankle');
+});
