@@ -306,7 +306,21 @@ try {
       for (const [page,scores] of [[host,scoresByPlayer[0]],[guest,scoresByPlayer[1]]]) {
         assert.equal(await page.evaluate("[...document.querySelectorAll('.duel-result .duel-board strong')].map(e=>e.textContent).join(',')"),scores);
       }
-    } else await Promise.all([host,guest].map(page=>page.until("document.querySelector('.duel-result h2')?.textContent==='Draw'",520)));
+    } else {
+      const sustainedLoss = process.env.MOTIONLEAGUE_DUEL_SUSTAINED_LOSS === '1';
+      if (sustainedLoss) {
+        assert.equal(arcade,true);
+        await guest.evaluate('window.arcadeFixture.occluded = true');
+        await guest.until("document.querySelector('.setup-status')?.textContent.includes('feet visible')");
+        assert.equal(await host.evaluate("!document.querySelector('.duel-result')"),true);
+      }
+      const result = sustainedLoss ? 'Match cancelled' : 'Draw';
+      await Promise.all([host,guest].map(page=>page.until("document.querySelector('.duel-result h2')?.textContent===" + JSON.stringify(result),520)));
+      if (sustainedLoss) {
+        await guest.evaluate('window.arcadeFixture.occluded = false');
+        console.log('Synthetic duel PASS: sustained tracking loss cancels the result for both players.');
+      }
+    }
     await Promise.all([host.capture('duel-result-1440',1440,900),guest.capture('duel-result-390',390,844)]);
     await host.available('Rematch');
     if (hosted) await guest.setOffline(true);
