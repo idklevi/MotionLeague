@@ -57,3 +57,7 @@ RPCs check current pilot membership and room membership, and the room table deni
 - Chromium desktop and mobile synthetic pose fixtures exercised shoulder calibration, hard-drop scoring and re-arm, tracking pause, neutral recovery, route cleanup, reduced motion and horizontal layout. Screenshots are labeled synthetic.
 - Independent Chromium contexts exercised allowlist denial, invitation, countdown, equal seeded piece queues, opponent score, transient disconnect/reconnect, match outcomes, rematch and leave against local Supabase and the isolated HTTPS deployment. Hosted test identities and their rooms were removed. A separate local prepared-board fixture cleared two lines through the game engine and verified exactly one garbage row on the opponent board. Web Audio opt-in, oscillator creation, mute and context teardown passed.
 - Real camera gesture success, false positives, gesture-to-action latency, resource usage on physical devices and physical two-device play remain unverified.
+
+## Native MotionLeague interface
+
+The isolated preview uses the existing MotionLeague typography, palette, arcade cover dimensions, navigation, preparation and camera recovery UI, score feedback and result ticket. PhysTris uses the same ArenaAudio manager as other games. The board renderer, game modes, tracking thresholds and private room protocol remain as described above. The public build retains the previous shell pending separate release approval. The isolated redesign can be reverted with Worker version `3564f959-6eb9-4db3-87b8-99ac9cd7c773`.

@@ -14,6 +14,16 @@ Current goal: autonomous homepage, gameplay, arcade, audio and isolated Live Riv
 | 8 | PARTIAL overall; hosted and automated acceptance PASS | Local and hosted Supabase, restricted HTTPS, and two Chrome contexts for both games; physical acceptance NOT TESTED | Goal 8 hosted validation commit |
 | E, 9 | OPTIONAL / NOT STARTED | — | — |
 
+## PhysTris native MotionLeague interface — PASS (autonomous scope)
+
+- Replaced the standalone shell with the shared MotionLeague header, arcade cover sizing, game introduction, preparation and recovery styling, buttons, duel panels, HUD, score popups, result ticket and preferences. Play follows game mode and input selection. Motion opens the camera on Play and transitions automatically after neutral calibration. Keyboard and touch start without accessing the camera.
+- Preserved the seven modes, engine, gesture thresholds, camera profile, private match rules, local records, daily seed and achievements. Replaced route-specific audio playback with the shared ArenaAudio manager. The new layout fits the board, touch controls and compact camera preview in desktop, mobile portrait and mobile landscape views.
+- PASS: 88 unit tests, TypeScript production and private release builds, all four existing synthetic gameplay entry/scoring flows, seven PhysTris modes in Chromium, permission denial/retry, synthetic automatic motion entry, hard-drop deduplication and loss recovery, preview hide/show, audio opt-in/mute/teardown and route cleanup. Local Supabase prepared-board and isolated HTTPS pilot tests exercised independent sessions, synchronized seed, live score, temporary reconnect, outcome, rematch and cancellation. The attack fixture verified one garbage row from two lines. Temporary hosted accounts and rooms were removed.
+- Chrome keyboard-board sample measured 240 animation callbacks over four seconds at 16.7 ms p95 on the public baseline and 239 at 16.8 ms p95 in the redesign. This is a short headless browser sample without camera workload. PhysTris-specific CSS dropped from 10.70 kB to 4.61 kB before gzip.
+- Captured and reviewed before/after browser screenshots on 1440×960, 390×844 and 844×390 viewports. Fixed side-panel text wrapping and controls overlapping the live board. Physical camera, mobile GPU performance and distance readability remain deferred per the [physical acceptance checklist](docs/PHYSICAL_ACCEPTANCE.md).
+- Deployed only to [isolated validation](https://motionleague-duel-validation.motionleague.workers.dev/#phystris), Worker `9552df08-d289-47ad-8050-5ba1b8958ee6`. Preview rollback is `3564f959-6eb9-4db3-87b8-99ac9cd7c773`. Public Worker `1940ce9e-f8ce-4614-982f-b6d0781327bb` and rank gates were preserved. No database migration ran.
+
+
 ## PhysTris integration and tracking comparison — PARTIAL
 
 - Public [PhysTris solo](https://motionleague.motionleague.workers.dev/#phystris) released on Worker `1940ce9e-f8ce-4614-982f-b6d0781327bb`. [Isolated private pilot](https://motionleague-duel-validation.motionleague.workers.dev/#phystris) released on Worker `3564f959-6eb9-4db3-87b8-99ac9cd7c773`. Production Supabase received no migration. Public game routes stay unranked. Private multiplayer uses `VITE_PRIVATE_DUEL_VALIDATION`, the existing isolated pilot allowlist, and migration `202612110002`.

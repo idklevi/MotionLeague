@@ -47,11 +47,3 @@
   .arcade-game .game-controls { flex-wrap: wrap; }
   .arcade-game .game-controls p { flex-basis: 100%; }
 }
-
-.phystris-cover { min-height: 160px; display: grid; place-items: center; position: relative; overflow: hidden; background: #30205b; color: var(--lime); }
-.phystris-cover span { font: 900 96px/1 system-ui; text-shadow: 5px 5px var(--ink); transform: rotate(-12deg); }
-.phystris-cover i { position: absolute; width: 16px; height: 16px; border: 2px solid var(--ink); background: var(--pink); bottom: 20px; left: 20%; }
-.phystris-cover i:nth-of-type(2) { left: 27%; bottom: 36px; background: var(--yellow); }
-.phystris-cover i:nth-of-type(3) { left: 72%; bottom: 29px; background: var(--cyan); }
-.phystris-cover i:nth-of-type(4) { left: 79%; bottom: 45px; }
-.phystris-cover i:nth-of-type(5) { left: 82%; bottom: 23px; background: var(--yellow); }

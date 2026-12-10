@@ -1,21 +1,21 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
-export type FeedbackKind = 'obstacle' | 'rep' | 'counter' | 'bonus' | 'ready' | 'incoming' | 'record';
+export type FeedbackKind = 'obstacle' | 'rep' | 'counter' | 'bonus' | 'ready' | 'incoming' | 'record' | 'points';
 const labels: Record<FeedbackKind,string> = {
   obstacle:'+100', rep:'+1 REP', counter:'+150 COUNTERED', bonus:'+50 ATTACK BONUS',
-  ready:'ATTACK READY', incoming:'INCOMING COUNTER', record:'NEW RECORD',
+  ready:'ATTACK READY', incoming:'INCOMING COUNTER', record:'NEW RECORD', points:'',
 };
-type Event = {id:string; kind:FeedbackKind; pending:boolean; expires:number};
+type Event = {id:string; kind:FeedbackKind; pending:boolean; expires:number; points?:number};
 
 export class FeedbackLedger {
   private seen = new Set<string>();
   private confirmed = new Set<string>();
   private events: Event[] = [];
 
-  push(id:string,kind:FeedbackKind,pending:boolean,now:number) {
+  push(id:string,kind:FeedbackKind,pending:boolean,now:number,points?:number) {
     if (this.seen.has(id)) return false;
     this.seen.add(id);
-    this.events = [...this.active(now),{id,kind,pending,expires:now+820}].slice(-2);
+    this.events = [...this.active(now),{id,kind,pending,expires:now+820,points}].slice(-2);
     return true;
   }
 
@@ -42,9 +42,9 @@ export class FeedbackLedger {
 export function useScoreFeedback() {
   const ledger = useRef(new FeedbackLedger());
   const [events,setEvents] = useState<Event[]>([]);
-  const emit = useCallback((id:string,kind:FeedbackKind,pending=false) => {
+  const emit = useCallback((id:string,kind:FeedbackKind,pending=false,points?:number) => {
     const now=performance.now();
-    if (!ledger.current.push(id,kind,pending,now)) return false;
+    if (!ledger.current.push(id,kind,pending,now,points)) return false;
     setEvents(ledger.current.active(now));
     return true;
   },[]);
@@ -70,7 +70,7 @@ export function useScoreFeedback() {
 export function ScoreFeedback({events,result=false}:{events:Event[];result?:boolean}) {
   return <div className={'score-feedback' + (result ? ' score-feedback-result' : '')} aria-live="polite" aria-atomic="false">
     {events.map(event=><div key={event.id} className={'score-popup score-popup-'+event.kind} data-feedback={event.kind}>
-      {labels[event.kind]}{event.pending && <small>Detected · Pending</small>}
+      {event.kind==='points' ? '+'+event.points : labels[event.kind]}{event.pending && <small>Detected · Pending</small>}
     </div>)}
   </div>;
 }

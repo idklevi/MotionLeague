@@ -21,3 +21,22 @@ export function ArcadeCover({rapid = false}: {rapid?: boolean}) {
     <path stroke="#00d4e8" d="m35 129 17-11m226 7 19 16M86 55l12-8m-38-5 10-5"/>
   </svg>;
 }
+
+export function PhysTrisCover() {
+  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" aria-hidden="true">
+    <rect width="320" height="240" fill="#6900c8"/>
+    <g transform="translate(0 28) scale(1.142857)">
+    <path d="M0 32h280M0 64h280M0 96h280M0 128h280M40 0v160M80 0v160m40-160v160m40-160v160m40-160v160m40-160v160" stroke="#fff9ed" opacity=".24"/>
+    <g stroke="#18151b" strokeWidth="4" strokeLinejoin="round">
+      <path d="M84 34h27v27h54v27H84z" fill="#18151b" transform="translate(5 5)"/>
+      <path d="M84 34h27v27h54v27H84z" fill="#a7d82e"/>
+      <path d="M84 61h27v27m27-27v27" fill="none"/>
+      <path d="M151 99h28v-28h28v56h-56z" fill="#18151b" transform="translate(5 5)"/>
+      <path d="M151 99h28v-28h28v56h-56z" fill="#ffd900"/>
+      <path d="M179 99h28m-28 0v28" fill="none"/>
+      <path d="M46 104l8-14 8 14 15 8-15 8-8 14-8-14-15-8z" fill="#f50092"/>
+      <path d="M224 40l6-11 6 11 11 6-11 6-6 11-6-11-11-6z" fill="#fff9ed"/>
+    </g>
+    </g>
+  </svg>;
+}

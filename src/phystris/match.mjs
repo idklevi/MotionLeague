@@ -30,10 +30,16 @@ export function privateMatch(root, options, onState, readBoard) {
       start:!next?.host || !next.ready || !next.otherReady || next.start || next.done,
       rematch:!next?.host || !next.done || next.cancelled,leave:!next,copy:!next?.token
     }[name]);
-    status.textContent = !next ? 'Create a room or enter an invitation code.' : next.done
+    find('code').parentElement.hidden=!!next;
+    for(const name of controls){
+      find(name).hidden = Boolean({create:next,join:next,ready:!next||next.start,start:!next?.host||next.start,
+        rematch:!next?.done||!next.host||next.cancelled,leave:!next,copy:!next?.token||next.start}[name]);
+    }
+    const message = !next ? 'Create a room or enter an invitation code.' : next.done
       ? (next.cancelled ? 'Match cancelled' : next.outcome) + ' · ' + next.myScore + '–' + next.otherScore
       : 'Room ' + next.code + ' · ' + (next.start ? 'Opponent score ' + next.otherScore
         : !next.other ? 'Waiting for opponent' : next.otherReady ? 'Opponent ready' : 'Opponent joined');
+    if(status.textContent!==message)status.textContent=message;
     draw(next?.board);
     onState(next, deadline);
   }

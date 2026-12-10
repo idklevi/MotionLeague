@@ -1,7 +1,7 @@
 import {lazy, Suspense, useEffect, useRef, useState} from 'react';
 import {AdvancedCameraSettings} from './game-entry';
 import {AudioSettings} from './audio-settings';
-import {ArcadeCover} from './arcade-art';
+import {ArcadeCover,PhysTrisCover} from './arcade-art';
 
 const PhysTris=lazy(()=>import('./phystris'));
 const LIVE_RIVAL=import.meta.env.VITE_LIVE_RIVAL_VALIDATION === 'true';
@@ -103,7 +103,7 @@ export function Shell() {
   const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
 
   const loader = <main className="wrap"><p className="notice-panel" role="status">Loading arena…</p></main>;
-  if (page==='phystris') return <Suspense fallback={<>{header}{loader}</>}><PhysTris/></Suspense>;
+  if (page==='phystris') return <Suspense fallback={<>{header}{loader}</>}><PhysTris chrome={header}/></Suspense>;
   if (PRIVATE_DUEL && (page==='duel' || page==='rival')) return <Suspense fallback={loader}><Duel key={page} chrome={header} rival={page==='rival'}/></Suspense>;
   if (page === 'obstacles' || page === 'rapid-dodge' || page === 'squats' || page === 'jacks') return <Suspense fallback={<>{header}{loader}</>}>
     {page === 'obstacles' || page === 'rapid-dodge' ? <Arcade key={page} chrome={header} rapid={page === 'rapid-dodge'}/> :
@@ -174,7 +174,7 @@ function Catalogue({title, arcade = false}: {title: string; arcade?: boolean; fi
         </div>
       </div>
     </article>)}{arcade && <article className="activity-card">
-      <div className="phystris-cover" aria-hidden="true"><span>▦</span><i/><i/><i/><i/><i/></div>
+      <PhysTrisCover/>
       <div><h3>PhysTris</h3><p>Stack falling blocks with motion, keyboard or touch controls.</p>
         <div className="controls mode-links"><a className="button primary" href="#phystris">Play PhysTris</a></div>
       </div>
