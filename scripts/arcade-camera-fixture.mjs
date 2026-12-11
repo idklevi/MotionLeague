@@ -69,12 +69,13 @@ export class Camera {
         for (const index of [0,1,2,5,7,8]) joints[index]={x:.5,y:(upperY-22)/480,visibility:.97};
         if (window.arcadeFixture.occluded) for (const index of [13,14]) joints[index].visibility=0;
       } else if (location.hash === '#jacks' || window.arcadeFixture.mode === 'jacks') {
-        const opened = t >= 650 && t < 2400;
+        const opened = t >= 650 && t < 900;
+        const feetOpen = t >= 650 && t < 1150;
         for (let i = 0; i < 2; i++) {
           const side = i ? 1 : -1;
-          const ankle = opened ? 65 : 24;
-          for (const [index, px, y] of [[11,35,100],[15,opened ? 65 : 36,opened ? 70 : 205],
-            [23,25,200],[25,(25+ankle)/2,292],[27,ankle,384]]) {
+          const ankle = feetOpen ? 65 : 24;
+          for (const [index, px, y] of [[11,35,opened ? 92 : 100],[15,opened ? 68 : 36,opened ? 62 : 205],
+            [23,25,opened ? 192 : 200],[25,(25+ankle)/2,292],[27,ankle,384]]) {
             joints[index+i] = {x:(320+side*px)/640,y:y/480,visibility:.99};
           }
         }

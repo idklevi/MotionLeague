@@ -6,7 +6,7 @@ export const DUEL_ACTIVITIES = {
   'obstacle-duel-v1': {title:'Tactical Obstacle Duel', duration:45000, slots:17},
   'obstacle-run-v1': {title:'Obstacle Duel', duration:45000, slots:17},
   'pushups-v1': {title:'Push-up Battle Duel', duration:45000, slots:0},
-  'jumping-jacks-v1': {title:'Jumping Jacks Duel', duration:30000, slots:0},
+  'jumping-jacks-v2': {title:'Jumping Jacks Duel', duration:30000, slots:0},
   'rapid-dodge-v1': {title:'Rapid Dodge Duel', duration:30000, slots:9},
 } as const;
 export type DuelRules = keyof typeof DUEL_ACTIVITIES;
@@ -43,7 +43,7 @@ export async function command(action: string, room: string | null, data: Record<
   if (!competition) throw Error('Online service unavailable');
   const t0 = performance.now();
   const {data: response, error} = await competition.rpc(rival ? 'live_rival_duel' : 'duel_command', {
-    p_action: action, p_room: room, p_data: data,
+    p_action: action, p_room: room, p_data: {...data,jackRulesVersion:2},
   }).abortSignal(AbortSignal.timeout(2400));
   const t3 = performance.now();
   if (error) throw Error(error.message);

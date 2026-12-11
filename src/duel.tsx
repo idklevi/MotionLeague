@@ -293,5 +293,5 @@ export function Duel({chrome,rival=false}: {chrome: ReactNode;rival?:boolean}) {
   if (!game || snapshot?.state === 'complete' || snapshot?.state === 'cancelled') return lobby;
   return <Suspense fallback={lobby}>{activity.slots > 0
     ? <Arcade key={snapshot?.round} chrome={lobby} duel={game} rapid={snapshot?.rules === 'rapid-dodge-v1'} tactical={snapshot?.rules === 'obstacle-duel-v1'}/>
-    : <Fitness key={snapshot?.round} chrome={lobby} duel={game} jacks={snapshot?.rules === 'jumping-jacks-v1'} pushups={snapshot?.rules === 'pushups-v1'}/>}</Suspense>;
+    : <Fitness key={snapshot?.round} chrome={lobby} duel={game} jacks={snapshot?.rules === 'jumping-jacks-v2'} pushups={snapshot?.rules === 'pushups-v1'}/>}</Suspense>;
 }

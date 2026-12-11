@@ -1,147 +1,116 @@
-import {expect, it} from 'vitest';
+import {expect,it} from 'vitest';
 import {JackProbe} from './jumping-jacks';
 import type {Joint} from './squat';
 import {SquatRound} from './round';
 
-type Pose = 'closed' | 'open' | 'arms' | 'legs' | 'partial' | 'step' | 'lost';
-function fixture(id: number, time: number, pose: Pose) {
-  const joints: Joint[] = [];
-  const set = (i: number, x: number, y: number, visibility = .99) => {
-    joints[i] = {x:x/640,y:y/480,visibility};
-  };
-  for (let i = 0; i < 2; i++) {
-    const side = i === 0 ? -1 : 1;
-    const high = pose === 'open' || pose === 'arms' || pose === 'partial' || pose === 'step';
-    const offset = pose === 'open' || pose === 'legs' ? 65 : pose === 'partial' ? 46 :
-      pose === 'step' && i === 1 ? 108 : 24;
-    set(11+i,320+35*side,100);
-    set(15+i,320+(high?65:36)*side,high?70:205);
-    set(23+i,320+25*side,200);
-    set(25+i,320+(25+offset)*side/2,292);
-    set(27+i,320+offset*side,384,pose === 'lost' ? .2 : .99);
-  }
-  return {id,time,width:640,height:480,joints};
-}
-
-function sequence(interval = 50, scale = 1, tilt = 0) {
-  const probe = new JackProbe();
-  let id = 0;
-  let time = 0;
-  let points = 0;
-  function observe(pose: Pose, duration: number, age = 0) {
-    const end = time+duration;
-    while (time < end) {
-      time += interval;
-      const frame = fixture(++id,time,pose);
-      frame.joints = frame.joints.map(joint=>({...joint,
-        x:.54+(joint.x-.5)*scale+(joint.y-.5)*tilt,
-        y:.52+(joint.y-.5)*scale+(joint.x-.5)*.04,
-      }));
-      if (probe.observe(frame,time+age)) points++;
+type Pose = 'closed'|'open'|'arms'|'legs'|'no-jump'|'lost'|'feet-return'|'arms-return';
+function sequence(interval=33, scale=1, proportion=1, hipRise=8) {
+  const probe=new JackProbe();
+  let id=0, time=0, count=0;
+  function observe(pose:Pose, frames=2) {
+    for(let n=0;n<frames;n++){
+      time+=interval;
+      const joints:Joint[]=[];
+      const arms=pose==='open'||pose==='arms'||pose==='feet-return'||pose==='no-jump';
+      const feet=pose==='open'||pose==='legs'||pose==='arms-return'||pose==='no-jump';
+      const rise=pose==='open'||pose==='legs'?hipRise:0;
+      for(let i=0;i<2;i++){
+        const side=i===0?-1:1;
+        for(const [index,x,y] of [[11,35,100],[15,arms?69:39,arms?73:183],[23,25*proportion,200],
+          [27,feet?53*proportion:24*proportion,380]]){
+          joints[index+i]={x:(320+x*side*scale)/640,
+            y:(240+(y-240-rise)*scale)/480,visibility:pose==='lost'&&index===27?.1:.95};
+        }
+      }
+      if(probe.observe({id:++id,time,width:640,height:480,joints},time))count++;
     }
   }
-  observe('closed',2500);
+  observe('closed',4);
   expect(probe.ready).toBe(true);
-  return {probe, observe, points: () => points, last: () => fixture(id,time,'closed')};
+  return {probe,observe,count:()=>count};
 }
 
-it.each([20,33,66,83])('awards one complete cycle at %d ms inference cadence', interval => {
-  const test = sequence(interval);
-  test.observe('open',900);
-  expect(test.points()).toBe(0);
-  test.observe('closed',700);
-  expect(test.points()).toBe(1);
-  test.observe('closed',1000);
-  expect(test.points()).toBe(1);
-  test.observe('step',900);
-  test.observe('closed',500);
-  expect(test.points()).toBe(2);
+it.each([20,33,55,83])('counts fast continuous jacks at %d ms cadence without holding endpoints', cadence=>{
+  const test=sequence(cadence);
+  for(let i=0;i<5;i++){
+    test.observe('open');
+    expect(test.count()).toBe(i);
+    test.observe('closed');
+  }
+  test.observe('closed',60);
+  expect(test.count()).toBe(5);
 });
 
-it.each(['arms','legs','partial','closed'] as const)('rejects %s without a qualifying cycle', pose => {
-  const test = sequence();
-  test.observe(pose,1250);
-  test.observe('closed',700);
-  expect(test.points()).toBe(0);
+it.each(['arms-return','feet-return'] as const)('latches independent return: %s', returned=>{
+  const test=sequence();
+  test.observe('open');
+  test.observe(returned,3);
+  expect(test.count()).toBe(0);
+  test.observe(returned==='arms-return'?'feet-return':'arms-return',2);
+  expect(test.count()).toBe(1);
 });
 
-it('rejects staged arm and leg movement, a one-frame spike, and an incomplete return', () => {
-  const test = sequence();
-  test.observe('arms',700);
-  test.observe('open',900);
-  test.observe('closed',500);
-  test.observe('open',50);
-  test.observe('closed',500);
-  expect(test.points()).toBe(0);
-  test.observe('open',1800);
-  test.observe('legs',1200);
-  expect(test.points()).toBe(0);
+it.each([[.55,.8],[1,1],[1.17,1.25]])('counts a small hip rise with scale %f and hip proportion %f',(scale,proportion)=>{
+  const test=sequence(50,scale,proportion,4);
+  test.observe('open');
+  test.observe('closed');
+  expect(test.count()).toBe(1);
 });
 
-it.each(['lost','stale'] as const)('rejects a cycle spanning %s and permits fresh rearm', invalid => {
-  const test = sequence();
-  test.observe('open',1000);
-  test.observe(invalid === 'lost' ? 'lost' : 'open',200,invalid === 'stale' ? 151 : 0);
-  test.observe('closed',650);
-  expect(test.points()).toBe(0);
-  const last = test.last();
-  expect(test.probe.observe(last,last.time)).toBe(false);
-  test.observe('open',900);
-  test.observe('closed',700);
-  expect(test.points()).toBe(1);
+it.each(['arms','legs','no-jump','lost','closed'] as const)('rejects %s without a full jump', pose=>{
+  const test=sequence();
+  test.observe(pose,10);
+  test.observe('closed');
+  expect(test.count()).toBe(0);
 });
 
-it('uses a 30-second deadline and ignores awards outside the round', () => {
-  const round = new SquatRound(100,30000);
-  expect(round.start).toBe(3100);
-  expect(round.end).toBe(33100);
+it('requires independent debouncing and a complete return',()=>{
+  const test=sequence();
+  test.observe('open',1);
+  test.observe('closed',4);
+  test.observe('open',14);
+  test.observe('arms-return',12);
+  expect(test.count()).toBe(0);
+  test.observe('closed');
+  expect(test.count()).toBe(1);
+});
+
+it('preserves qualified motion through a short occlusion but clears stale motion',()=>{
+  const test=sequence(50);
+  test.observe('open');
+  test.observe('lost',3);
+  expect(test.probe.valid).toBe(false);
+  expect(test.probe.cue).toContain('ankle');
+  test.observe('closed');
+  expect(test.count()).toBe(1);
+  test.observe('open');
+  test.observe('lost',8);
+  test.observe('closed',4);
+  expect(test.count()).toBe(1);
+  test.observe('open');
+  test.observe('closed');
+  expect(test.count()).toBe(2);
+});
+
+it('requires fresh neutral at the countdown boundary',()=>{
+  const test=sequence();
+  test.observe('open');
+  test.probe.startRound();
+  test.observe('open',3);
+  test.observe('closed',3);
+  expect(test.count()).toBe(0);
+  test.observe('open');
+  test.observe('closed');
+  expect(test.count()).toBe(1);
+});
+
+it('rejects duplicate frames and counts only inside the timed round',()=>{
+  const probe=new JackProbe();
+  expect(probe.observe({id:1,time:1,width:640,height:480,joints:[]},1)).toBe(false);
+  expect(probe.observe({id:1,time:1,width:640,height:480,joints:[]},1)).toBe(false);
+  const round=new SquatRound(100,30000);
   round.award(3099,3100);
   round.award(33000,33000);
   round.award(33100,33100);
   expect(round.score).toBe(1);
-});
-
-it.each([[.64,.04],[1.1,-.04]])('keeps complete jacks and rejects arm-only at scale %d and tilt %d',(scale,tilt)=>{
-  const test=sequence(33,scale,tilt);
-  test.observe('arms',850);
-  test.observe('closed',700);
-  expect(test.points()).toBe(0);
-  test.observe('open',950);
-  test.observe('closed',650);
-  expect(test.points()).toBe(1);
-});
-
-it.each(['open','step'] as const)('retains calibration through a dynamic %s with torso projection change', open => {
-  const probe = new JackProbe();
-  let id = 0;
-  let awarded = 0;
-  for (let i = 0; i < 145; i++) {
-    const time = ++id * 33;
-    const progress = Math.max(0, Math.min(1, (i-80)/12, (130-i)/12));
-    const frame = fixture(id,time,'closed');
-    const target = fixture(id,time,open);
-    frame.joints = frame.joints.map((joint,index) => {
-      const end = target.joints[index];
-      const torsoShift = index===11 || index===12 ? .075 : 0;
-      return {...joint,x:joint.x+(end.x-joint.x)*progress+.002*Math.sin(i+index),
-        y:joint.y+(end.y-joint.y+torsoShift)*progress};
-    });
-    if (probe.observe(frame,time)) awarded++;
-    expect(probe.valid).toBe(true);
-  }
-  expect(awarded).toBe(1);
-});
-
-it('captures an incomplete jack without classifying it as tracking loss', () => {
-  const test = sequence();
-  test.observe('arms', 1000);
-  expect(test.probe.valid).toBe(true);
-  expect(test.points()).toBe(0);
-  expect(test.probe.diagnostics().lastMovementRejection).toMatchObject({
-    reason: 'limbs-not-coordinated',
-    departureMs: [expect.any(Number), expect.any(Number), null],
-  });
-  test.observe('lost', 50);
-  expect(test.probe.valid).toBe(false);
-  expect(test.probe.cue).toContain('left ankle');
 });

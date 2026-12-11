@@ -453,9 +453,19 @@ try {
         await call('Page.navigate',{url:origin+'/?additional-entry='+route+'#'+route});
         await until("!!window.arcadeFixture && document.querySelector('.play-cta')!==null");
         await evaluate("window.arcadeFixture.followCountdown=true");
+        if (route==='jacks') await evaluate(`localStorage.setItem('motionleague.audio.v1',JSON.stringify({enabled:true}));
+          window.jackNotes=[];
+          const play=OscillatorNode.prototype.start;
+          OscillatorNode.prototype.start=function(...args){if([620,830].includes(this.frequency.value))window.jackNotes.push(this.frequency.value);return play.apply(this,args);};`);
         await press('Play');
         await until("document.querySelector('.countdown')!==null",100);
         await until("document.querySelector('.game-hud strong')?.textContent==="+JSON.stringify(String(score)),100);
+        if (route==='jacks') {
+          await until("document.body.textContent.includes('+1 REP') && window.jackNotes.includes(830)");
+          assert.deepEqual(await evaluate("window.jackNotes.slice(-2)"),[620,830]);
+          assert.equal(await evaluate("window.jackNotes.filter(note=>note===830).length"),1);
+          console.log('PASS a sub-800 ms Jumping Jacks fixture dispatches one score, +1 REP and a reward chime.');
+        }
         await press('Exit');
         await until("window.arcadeFixture.stops===1");
         assert.equal(await evaluate("document.querySelector('.result-count')?.textContent"),String(score));
