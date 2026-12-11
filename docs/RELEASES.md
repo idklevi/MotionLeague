@@ -60,3 +60,12 @@ If rollback is authorized, use
 and confirm that the active version and public smoke checks match the recovered release.
 This direct deploy had no GitHub Actions deployment run. Production workflow dispatch
 still requires the exact tag and approved SHA on `main`.
+
+## Casual Hall of Fame production promotion
+
+The public leaderboard uses the production Supabase project after migration
+`202612110004_casual_leaderboards.sql` and its pending earlier dependencies.
+Worker version `c76a476e-3e2f-42f9-a616-e2cb98b76c11` serves the production build.
+The previous verified Worker is `f8a5035b-0bff-4438-913b-0d7d6a15f23a`.
+A Worker rollback can reuse the additive schema and preserve recorded results.
+Verified competitive rules and private matchmaking access remain closed.
