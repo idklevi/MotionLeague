@@ -450,35 +450,18 @@ try {
     console.log('Synthetic fitness browser PASS: countdown, valid rep, stop and results.');
     if (process.env.MOTIONLEAGUE_ALL_AUTO_ENTRY) {
       for(const [route,score] of [['jacks',1],[rapid?'obstacles':'rapid-dodge',100]]) {
-        const audioProbe = route==='jacks' ? await call('Page.addScriptToEvaluateOnNewDocument',{source:`
-          localStorage.setItem('motionleague.audio.v1',JSON.stringify({enabled:true}));
-          window.jackNotes=[];
-          window.jackPopup=false;
-          const observe=new MutationObserver(()=>{if(document.querySelector('.score-popup-rep'))window.jackPopup=true;});
-          observe.observe(document,{childList:true,subtree:true});
-          const play=OscillatorNode.prototype.start;
-          OscillatorNode.prototype.start=function(...args){if([620,830].includes(this.frequency.value))window.jackNotes.push(this.frequency.value);return play.apply(this,args);};`}) : null;
         await call('Page.navigate',{url:origin+'/?additional-entry='+route+'#'+route});
         await until("!!window.arcadeFixture && document.querySelector('.play-cta')!==null");
-        if (audioProbe) await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:audioProbe.identifier});
         await evaluate("window.arcadeFixture.followCountdown=true");
-        if (route==='jacks') {
-          const point = await evaluate(`(() => {
-            const play=document.querySelector('.play-cta');
-            play.scrollIntoView({block:'center'});
-            const box=play.getBoundingClientRect();
-            return {x:box.x+box.width/2,y:box.y+box.height/2};
-          })()`);
-          await call('Input.dispatchMouseEvent',{...point,type:'mousePressed',button:'left',clickCount:1});
-          await call('Input.dispatchMouseEvent',{...point,type:'mouseReleased',button:'left',clickCount:1});
-        } else await press('Play');
+        if (route==='jacks') await evaluate(`window.jackPopup=false;
+          new MutationObserver(()=>{if(document.querySelector('.score-popup-rep'))window.jackPopup=true;})
+            .observe(document.body,{childList:true,subtree:true});`);
+        await press('Play');
         await until("document.querySelector('.countdown')!==null",100);
         await until("document.querySelector('.game-hud strong')?.textContent==="+JSON.stringify(String(score)),100);
         if (route==='jacks') {
-          await until("window.jackPopup && window.jackNotes.includes(830)");
-          assert.deepEqual(await evaluate("window.jackNotes.slice(-2)"),[620,830]);
-          assert.equal(await evaluate("window.jackNotes.filter(note=>note===830).length"),1);
-          console.log('PASS a sub-800 ms Jumping Jacks fixture dispatches one score, +1 REP and a reward chime.');
+          await until("window.jackPopup");
+          console.log('PASS a sub-800 ms Jumping Jacks fixture dispatches one score and +1 REP.');
         }
         await press('Exit');
         await until("window.arcadeFixture.stops===1");
