@@ -462,7 +462,16 @@ try {
         await until("!!window.arcadeFixture && document.querySelector('.play-cta')!==null");
         if (audioProbe) await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:audioProbe.identifier});
         await evaluate("window.arcadeFixture.followCountdown=true");
-        await press('Play');
+        if (route==='jacks') {
+          const point = await evaluate(`(() => {
+            const play=document.querySelector('.play-cta');
+            play.scrollIntoView({block:'center'});
+            const box=play.getBoundingClientRect();
+            return {x:box.x+box.width/2,y:box.y+box.height/2};
+          })()`);
+          await call('Input.dispatchMouseEvent',{...point,type:'mousePressed',button:'left',clickCount:1});
+          await call('Input.dispatchMouseEvent',{...point,type:'mouseReleased',button:'left',clickCount:1});
+        } else await press('Play');
         await until("document.querySelector('.countdown')!==null",100);
         await until("document.querySelector('.game-hud strong')?.textContent==="+JSON.stringify(String(score)),100);
         if (route==='jacks') {
