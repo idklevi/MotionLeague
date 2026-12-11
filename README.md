@@ -12,14 +12,14 @@ The preview includes experimental features and allowlisted private multiplayer. 
 
 | Category | Activity | Implementation |
 | --- | --- | --- |
-| Motion Arcade | Obstacle Run | Timed runner and private tactical competition. The validation preview also includes a casual endless Three.js runner based on Saurabh’s Sprint, with IRLSurfer standing calibration, motion controls and a compact skeleton camera preview. |
+| Motion Arcade | Obstacle Run | Three.js runner based on Saurabh’s Sprint, with IRLSurfer standing calibration, motion controls and a compact skeleton camera preview. Tactical competition is a private validation mode. |
 | Motion Arcade | Rapid Dodge | Camera-driven steps and ducks against nine timed cues. |
 | Motion Arcade | PhysTris | Falling-block motion, keyboard and touch play with seven solo variations. Includes daily challenges, achievements and local records. Private rooms and the gesture tutorial are validation features. |
 | Fitness Arena | Squat Challenge | Side-on controlled repetitions, practice and a timed challenge. |
 | Fitness Arena | Jumping Jacks | Jump or step variations, practice and a timed challenge. |
-| Fitness Arena | Push-up Battle | Validation preview. Head-on raised-plank calibration, hands-free countdown, untimed practice and a 45-second challenge. Standard Duel and Live Rival require pilot access. |
+| Fitness Arena | Push-up Battle | Head-on raised-plank calibration, hands-free countdown, untimed practice and a 45-second challenge. Standard Duel and Live Rival require pilot access. |
 
-Physical verification and feature availability are tracked in [Implementation status](IMPLEMENTATION_STATUS.md). Ranked categories remain disabled pending physical acceptance.
+Physical verification and feature availability are tracked in [Implementation status](IMPLEMENTATION_STATUS.md). The [public Hall of Fame](https://motionleague.motionleague.workers.dev/#rankings) has opt-in casual leaderboards for all six games, with separate categories, UTC periods and personal records. Browser-reported casual scores are labelled Beta. Verified competitive rankings remain disabled pending physical acceptance.
 
 ![Obstacle Run in the validation preview with synthetic pose input](docs/media/obstacle-run.png)
 

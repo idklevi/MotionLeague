@@ -155,7 +155,9 @@ function ready() {
   flashAt=-Infinity;status();dirty=true;
 }
 function begin(source=selected) {
-  unlock();ui.clear();input=source;selected=source;usedSources.clear();
+  unlock();ui.clear();
+  ui.startCasual(mode==='practice'||match?undefined:mode,source);
+  input=source;selected=source;usedSources.clear();
   game=new Game({mode,seed:seed()});status();flashAt=-Infinity;dirty=true;
   if (source!=='motion') stopCamera();
   countdown();
@@ -187,6 +189,7 @@ function finish() {
   $('result-detail').textContent=formatMode()+' · '+game.lines+' lines · '+timeLabel(game.elapsed)+
     ' · Personal best '+Math.max(0,...currentRecords().map(result=>result.score));
   audio.setTheme(won?'victory':'results');
+  if(mode!=='practice' && (mode!=='sprint'||won)) ui.finishCasual(mode,input,game.score);
   if(record){ui.record();effect('record');}
 
 }

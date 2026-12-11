@@ -1,3 +1,4 @@
+import {CasualResult,useCasualScore} from './casual';
 import {useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
 import {CameraRecovery,EntryActions,Preparation,cameraAdvanced,cameraCpu,useAutoCountdown,type EntryMode} from './game-entry';
 import {MovementDiagnostics} from './movement-diagnostics';
@@ -30,6 +31,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
     } catch { return 0; }
   });
   const feedback = useScoreFeedback();
+  const casual = useCasualScore(()=>{ if (feedback.emit('casual-record','record')) audio.current.feedback('record',.23); });
   const bestRef = useRef(best);
   bestRef.current = best;
   const createProbe = () => pushups?new PushupProbe():jacks ? new JackProbe() : new SquatProbe();
@@ -172,6 +174,8 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
         if (generation === startGeneration.current) setStarting(false);
       }
     }
+    casual.start(!duel && !online.current && entry !== 'practice' ?
+      pushups ? 'casual-pushups-motion-v1' : jacks ? 'casual-jacks-motion-v1' : 'casual-squats-motion-v1' : undefined);
     round.current = new SquatRound(start,pushups&&entry==='practice'?Infinity:duration,countdownMs);
     feedback.clear();
     setScore(0);
@@ -230,6 +234,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
         duelRef.current?.finish(probe.current.valid && now - lastFrame.current <= 150);
         const local = !duelRef.current && !online.current;
         finishOnline(false);
+        if (local) casual.finish(current.score);
         validation.current.finish(now, 'Round complete', current.score);
         audio.current.feedback('finish');
         setScore(current.score);
@@ -511,6 +516,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
         <ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/>
         <p className="result-count">{receipt?.state === 'confirmed' ? receipt.score : score}</p>
         <p>{pushups?(entry==='practice'?'Push-up Battle · Practice':'Push-up Battle · 45 sec challenge'):jacks ? 'Jumping Jacks · 30 sec challenge' : 'Bodyweight squats · 45 sec challenge'}</p>
+        {phase==='finished' && entry!=='practice' && <CasualResult result={casual.result} game={pushups?'pushups':jacks?'jacks':'squats'}/>}
         <p>Local personal best: <strong>{best}</strong></p>
         {advanced && <ValidationControls capture={validation.current} label={categoryId} available={false}/>}
         {sending && <p role="status">Confirming score…</p>}

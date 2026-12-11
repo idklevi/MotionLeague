@@ -1,3 +1,4 @@
+import {CasualResult,useCasualScore} from './casual';
 import {useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
 import {Camera} from './camera';
 import type {DuelGame} from './duel-client';
@@ -33,6 +34,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const bestKey = 'motionleague.' + activity.id + '.best';
   const title = tactical ? 'Tactical Obstacle Duel' : rapid ? 'Rapid Dodge' : 'Obstacle Run';
   const feedback = useScoreFeedback();
+  const casual = useCasualScore(()=>{ if (feedback.emit('casual-record','record')) audio.current.feedback('record',.23); });
   const readyCharge = useRef(false);
   const gesture = useRef(new AttackGesture());
   const duelRef = useRef(duel);
@@ -337,6 +339,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
             if (feedback.emit('local-record','record')) audio.current.feedback('record',.23);
             try { localStorage.setItem(bestKey, String(active.score)); } catch { /* Current-tab best remains available. */ }
           }
+          if (!duelRef.current && !network.current) casual.finish(active.score);
           validation.current.finish(now, 'Round complete', active.score);
           duelRef.current?.finish(!!detector.latest && now - lastPose.current <= 150);
           dispose(false);
@@ -474,6 +477,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
         now = performance.now();
       } finally { if (serial === generation.current) setStarting(false); }
     }
+    casual.start(!duel && !network.current ? rapid ? 'casual-rapid-motion-v1' : 'casual-runner-lightweight-v1' : undefined);
     run.current = new ObstacleRun(now, detector.calibration, activity);
     posted.current = 0;
     feedback.clear();
@@ -589,6 +593,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       <span className="chip">{result?.state === 'confirmed' ? 'Confirmed' : sending || pending.current && networkError ? 'Pending' : phase === 'stopped' ? 'Cancelled' : 'Unranked'}</span>
       <h1>{phase === 'stopped' ? 'Run stopped' : 'Run complete'}</h1><ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/><p className="result-count">{result?.state === 'confirmed' ? result.score : score}</p>
       <p>Points out of {maximum} · {title}</p>{advanced && <ValidationControls capture={validation.current} label={activity.id} available={false}/>}<p>Local personal best: <strong>{best}</strong></p>
+      {phase==='result' && <CasualResult result={casual.result} game={rapid?'rapid-dodge':'obstacles'}/>}
       {sending && <p role="status">Confirming score…</p>}
       {networkError && <p role="status">{networkError}</p>}
       <div className="controls"><button className="primary" onClick={()=>enable(entry==='ranked'?'ranked':'play')}>Play again</button>

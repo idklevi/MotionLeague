@@ -68,35 +68,6 @@ export async function readHistory(): Promise<OnlineResult[]> {
   return data;
 }
 
-export async function readBoard(category: string): Promise<Standing[]> {
-  const {data, error} = await competition!.rpc('get_leaderboard', {p_rules: category, p_limit: 20});
-  if (error) throw error;
-  return data;
-}
-
-export function watchBoard(category: string, refresh: () => void) {
-  const client = competition!;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const queue = () => {
-    clearTimeout(timer);
-    timer = setTimeout(refresh, 220);
-  };
-  const visibleRefresh = () => { if (!document.hidden) queue(); };
-  const channel = client.channel('competition-board:' + category + ':' + crypto.randomUUID())
-    .on('postgres_changes', {event: '*', schema: 'public', table: 'competition_bests', filter: 'rules_id=eq.' + category}, queue)
-    .subscribe(state => { if (state === 'SUBSCRIBED') queue(); });
-  const poll = setInterval(visibleRefresh, 30000);
-  document.addEventListener('visibilitychange', visibleRefresh);
-  window.addEventListener('online', visibleRefresh);
-  return () => {
-    clearTimeout(timer);
-    clearInterval(poll);
-    document.removeEventListener('visibilitychange', visibleRefresh);
-    window.removeEventListener('online', visibleRefresh);
-    void client.removeChannel(channel);
-  };
-}
-
 async function readBestBefore(category: string): Promise<number | null> {
   const player = await readPlayer();
   if (!player || !competition) return null;

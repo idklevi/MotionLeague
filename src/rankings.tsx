@@ -1,147 +1,149 @@
 import {useEffect, useState, type FormEvent} from 'react';
-import {competition, fetchCategories, readBoard, readHistory, readPlayer, saveDisplayName, watchBoard,
-  type Category, type OnlineResult, type Standing} from './competition';
-
+import {competition, readHistory, readPlayer, type OnlineResult} from './competition';
+import {casualBoard, casualGames, casualRules, joinCasual, type CasualRule, type Period} from './casual';
 import {Trophy} from './trophy';
 
-const activities = [
-  ['fitness-squat-standard-45s-solo-v1','Squat Challenge'],
-  ['jumping-jacks-v1','Jumping Jacks'],
-  ['obstacle-run-v1','Obstacle Run'],
-  ['rapid-dodge-v1','Rapid Dodge'],
-] as const;
-
-function localBest(rules: string) {
-  try {
-    const value = Number(localStorage.getItem('motionleague.' + rules + '.best'));
-    return Number.isSafeInteger(value) && value > 0 ? value : null;
-  } catch { return null; }
-}
+type MatchStats = {format:string;rules_id:string;played:number;wins:number;losses:number;draws:number;best:number;streak:number};
+const periods = [['all','All time'], ['weekly','This week'], ['daily','Today']] as const;
 
 export function Rankings() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [selected, setSelected] = useState('');
-  const [rows, setRows] = useState<Standing[]>([]);
-  const [boardState, setBoardState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [retry, setRetry] = useState(0);
-  const [profile, setProfile] = useState<{display_name: string; public_id: string} | null>(null);
-  const [name, setName] = useState('');
-  const [history, setHistory] = useState<OnlineResult[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [profileMessage, setProfileMessage] = useState('');
-  const [ownBest, setOwnBest] = useState<number>();
+  const filters = new URLSearchParams(location.hash.split('?')[1]);
+  const requestedGame = filters.get('game');
+  const [game,setGame] = useState(casualGames.some(([id])=>id===requestedGame) ? requestedGame! : 'obstacles');
+  const [selected,setSelected] = useState(filters.get('category') ?? '');
+  const [period,setPeriod] = useState<Period>('all');
+  const [offset,setOffset] = useState(0);
+  const [rules,setRules] = useState<CasualRule[]>([]);
+  const [board,setBoard] = useState<Awaited<ReturnType<typeof casualBoard>>>();
+  const [error,setError] = useState(false);
+  const [retry,setRetry] = useState(0);
+  const [profile,setProfile] = useState<Awaited<ReturnType<typeof readPlayer>>>(null);
+  const [name,setName] = useState('');
+  const [message,setMessage] = useState('');
+  const [saving,setSaving] = useState(false);
+  const [history,setHistory] = useState<OnlineResult[]>([]);
+  const [matches,setMatches] = useState<MatchStats[]>([]);
+  const categories = rules.filter(rule=>rule.casual_game===game);
+  const rule = categories.find(category=>category.id===selected) ?? categories.find(category=>category.id.endsWith('standard-motion-v1') || category.id.endsWith('classic-motion-v1')) ?? categories[0];
 
-  useEffect(() => {
+  useEffect(()=>{
     if (!competition) return;
-    let alive = true;
-    setBoardState('loading');
-    fetchCategories().then(list => {
-      if (!alive) return;
-      setCategories(list);
-      setSelected(id => list.some(category => category.id === id) ? id : list[0]?.id ?? '');
-      if (!list.length) setBoardState('ready');
-    }).catch(() => { if (alive) setBoardState('error'); });
-    readPlayer().then(player => {
-      if (alive && player) { setProfile(player); setName(player.display_name); }
-    }).catch(() => { if (alive) setProfileMessage('Profile unavailable. Try again when connected.'); });
-    return () => { alive = false; };
-  }, [retry]);
+    let active = true;
+    casualRules().then(data=>{if(active)setRules(data);}).catch(()=>{if(active)setError(true);});
+    readPlayer().then(data=>{if(active && data){setProfile(data);setName(data.display_name);}})
+      .catch(()=>{if(active)setMessage('Profile could not load.');});
+    return ()=>{active=false;};
+  },[retry]);
 
-  useEffect(() => {
-    if (!selected) return;
-    let alive = true;
+  useEffect(()=>{
+    if (!rule || !competition) return;
+    let active = true;
     let request = 0;
-    setRows([]);
-    setBoardState('loading');
+    setBoard(undefined);
+    setError(false);
     const refresh = () => {
-      const id = ++request;
-      readBoard(selected).then(result => {
-        if (!alive || id !== request) return;
-        setRows(result);
-        setBoardState('ready');
-      }).catch(() => { if (alive && id === request) setBoardState('error'); });
+      const current = ++request;
+      casualBoard(rule.id,period,offset).then(data=>{
+        if(active && request===current){setBoard(data);setError(false);}
+      }).catch(()=>{if(active && request===current)setError(true);});
     };
-    const stop = watchBoard(selected, refresh);
+    const visible = ()=>{if(!document.hidden) refresh();};
     refresh();
-    return () => { alive = false; stop(); };
-  }, [selected, retry]);
+    const timer = setInterval(visible,8000);
+    window.addEventListener('focus',visible);
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener('focus',visible);};
+  },[rule?.id,period,offset,profile,retry]);
 
-  useEffect(() => {
-    if (!profile) return;
-    let alive = true;
-    readHistory().then(results => { if (alive) setHistory(results); })
-      .catch(() => { if (alive) setProfileMessage('Round history is temporarily unavailable.'); });
-    return () => { alive = false; };
-  }, [profile, retry]);
+  useEffect(()=>{
+    if (!profile || !competition) return;
+    let active=true;
+    readHistory().then(data=>{if(active)setHistory(data);}).catch(()=>{});
+    void competition.rpc('my_match_stats').then(({data})=>{if(active && data)setMatches(data as MatchStats[]);});
+    return ()=>{active=false;};
+  },[profile,retry]);
 
-  useEffect(() => {
-    setOwnBest(undefined);
-    if (!competition || !profile || !selected || boardState !== 'ready') return;
-    let alive = true;
-    void competition.from('competition_bests').select('score').eq('rules_id', selected)
-      .eq('public_id', profile.public_id).maybeSingle().then(({data}) => {
-        if (alive && data) setOwnBest(data.score);
-      });
-    return () => { alive = false; };
-  }, [profile, selected, rows, boardState]);
-
-  async function updateName(event: FormEvent<HTMLFormElement>) {
+  async function join(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
-    setProfileMessage('');
+    setMessage('');
     try {
-      await saveDisplayName(name.trim());
+      await joinCasual(name.trim());
       setProfile(await readPlayer());
-      setName(name.trim());
-      setProfileMessage('Display name saved.');
-    } catch {
-      setProfileMessage('Could not save your profile. Check the connection and retry.');
-    } finally { setSaving(false); }
+      setMessage('You’re in. Eligible future rounds submit automatically.');
+    } catch { setMessage('Could not save your profile. Check the connection and retry.'); }
+    finally {setSaving(false);}
   }
 
-  const ownRank = rows.find(row => row.public_id === profile?.public_id);
   return <section className="catalogue board" aria-labelledby="board-title">
-    <header className="board-header"><div><span className="chip">MotionLeague rankings</span>
-      <h1 id="board-title">Hall of Fame</h1><p>Casual competition · Server checked game rules</p></div><Trophy/></header>
+    <header className="board-header"><div><span className="chip">Casual leaderboard · Beta</span>
+      <h1 id="board-title">Hall of Fame</h1>
+      <p>Casual scores are reported by the game in each player’s browser. Movement is not independently verified. Verified competitive rankings are closed.</p>
+    </div><Trophy/></header>
     <div className="board-paper">
-      {!competition ? <p>Online rankings are unavailable. Local practice is available after the game loads.</p> : <>
-        {categories.length > 0 && <label>Challenge <select value={selected} onChange={event => setSelected(event.target.value)}>
-          {categories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
-        </select></label>}
-        {boardState === 'loading' && <p role="status">Loading rankings…</p>}
-        {boardState === 'error' && <p role="status">{rows.length ? 'Connection lost. Showing the last loaded rankings.' : 'Rankings could not load.'} <button onClick={() => setRetry(n => n + 1)}>Retry</button></p>}
-        {boardState === 'ready' && !selected && <p>Ranked categories are not enabled yet. Each activity opens for ranking after physical validation. Local play and private duels use separate results.</p>}
-        {boardState === 'ready' && !!selected && !rows.length && <p>Be the first to set a score.</p>}
-        {rows.length >= 3 && <div className="podium" aria-label="Leading scores">
-          {[rows[1], rows[0], rows[2]].map(row => <div key={row.public_id}><strong>{row.score}</strong>
-            <span>#{row.position} {row.display_name}</span></div>)}
-        </div>}
-        {!!rows.length && <ol className="board-rows">{rows.map(row => <li key={row.public_id}>
-          <span>#{row.position}</span><span>{row.display_name}{row.public_id === profile?.public_id ? ' (you)' : ''}</span>
-          <strong>{row.score}</strong></li>)}</ol>}
-        {(ownRank || ownBest !== undefined) && <p>Your best in this category: <strong>{ownRank?.score ?? ownBest}</strong></p>}
+      <nav className="controls board-tabs" aria-label="Leaderboard games">
+        {casualGames.map(([id,title])=><button key={id} aria-pressed={game===id}
+          onClick={()=>{setGame(id);setSelected('');setOffset(0);}}>{title}</button>)}
+      </nav>
+      {rule && <label>Game mode <select value={rule.id} onChange={event=>{setSelected(event.target.value);setOffset(0);}}>
+        {categories.map(category=><option key={category.id} value={category.id}>{category.label}</option>)}
+      </select></label>}
+      <div className="controls board-tabs" role="group" aria-label="Ranking period">
+        {periods.map(([id,label])=><button key={id} aria-pressed={id===period}
+          onClick={()=>{setPeriod(id);setOffset(0);}}>{label}</button>)}
+      </div>
+      <p>Daily and weekly periods use UTC.</p>
+      {!competition ? <p>Online leaderboard unavailable. You can still play locally.</p> : <>
+        {error ? <p role="status">Leaderboard could not load. <button onClick={()=>{setError(false);setRetry(retry+1);}}>Retry</button></p>
+          : !board && <p role="status">Loading rankings…</p>}
+        {board && <><p><strong>{board.total.toLocaleString()}</strong> ranked players
+          {board.own && <> · Your rank <strong>#{board.own.position}</strong> · Your best <strong>{board.own.score.toLocaleString()}</strong></>}</p>
+          {board.total===0 && <p>No scores yet. Be the first to set one.</p>}
+          {offset===0 && board.rows.length>0 && <div className="podium casual-podium" aria-label="Top three scores">
+            {board.rows.slice(0,3).map(row=><div key={row.public_id} data-place={row.position}>
+              <span>#{row.position}</span><strong>{row.score.toLocaleString()}</strong><span>{row.display_name}</span>
+            </div>)}
+          </div>}
+          <ol className="board-rows" start={offset+1}>
+            {board.rows.map(row=><li key={row.public_id}><span>#{row.position}</span>
+              <span>{row.display_name}{row.public_id===profile?.public_id?' (you)':''}</span><strong>{row.score.toLocaleString()}</strong></li>)}
+          </ol>
+          {board.total>20 && <div className="controls">
+            <button disabled={offset===0} onClick={()=>setOffset(offset-20)}>Previous page</button>
+            <button disabled={offset+20>=board.total} onClick={()=>setOffset(offset+20)}>Next page</button>
+          </div>}
+        </>}
       </>}
-      <a className="button primary" href="#fitness">Go to Fitness Arena</a>
+      <a className="button primary" href={'#'+game}>Play {casualGames.find(([id])=>id===game)?.[1] ?? 'a game'}</a>
     </div>
-    <div className="board-paper">
-      <h2>Local practice bests</h2>
-      <ul className="board-rows">{activities.map(([id,title])=>
-        <li key={id}><span>{title}</span><strong>{localBest(id) ?? '—'}</strong></li>
-      )}</ul>
-      <p>Saved on this browser.</p>
-    </div>
+    <details className="board-paper">
+      <summary>Local practice bests</summary>
+      <ul className="board-rows">{[
+        ['obstacle-run-v1','Obstacle Run'], ['rapid-dodge-v1','Rapid Dodge'],
+        ['fitness-squat-standard-45s-solo-v1','Squat Challenge'], ['jumping-jacks-v1','Jumping Jacks'],
+        ['pushups-v1','Push-up Battle'],
+      ].map(([id,title])=>{
+        let best=0;
+        try { best=Number(localStorage.getItem('motionleague.'+id+'.best')); } catch { /* Storage is optional. */ }
+        return <li key={id}><span>{title}</span><strong>{best || '—'}</strong></li>;
+      })}</ul>
+    </details>
     {competition && <div className="board-paper">
-      <h2>Player profile</h2>
-      <form onSubmit={updateName} className="profile-form">
-        <label>Display name <input required minLength={2} maxLength={24} value={name} onChange={event => setName(event.target.value)} /></label>
-        <button className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save display name'}</button>
+      <h2>Join the casual leaderboard</h2>
+      <p>Choose a public display name. Play as a guest to keep scores on this device. Joining submits eligible future rounds from this browser.</p>
+      <form onSubmit={join} className="profile-form">
+        <label>Display name <input required minLength={2} maxLength={24} value={name} onChange={event=>setName(event.target.value)}/></label>
+        <button className="primary" disabled={saving}>{saving?'Saving…':profile?'Join or update name':'Join leaderboard'}</button>
       </form>
-      <p role="status">{profileMessage}</p>
-      <p>Play without email. Your identity is stored in this browser.</p>
+      {message && <p role="status">{message}</p>}
       {profile && <><h3>Recent rounds</h3>{history.length ? <ul className="board-rows">
-        {history.map(result => <li key={result.session_id}><span>{new Date(result.completed_at).toLocaleDateString()}</span>
-          <span>{categories.find(category => category.id === result.rules_id)?.label ?? activities.find(([id]) => id === result.rules_id)?.[1] ?? result.rules_id} · {result.state}</span><strong>{result.score}</strong></li>)}
-      </ul> : <p>No saved rounds.</p>}</>}
+        {history.map(result=><li key={result.session_id}><span>{new Date(result.completed_at).toLocaleDateString()}</span>
+          <span>{rules.find(rule=>rule.id===result.rules_id)?.label ?? result.rules_id}</span><strong>{result.score}</strong></li>)}
+      </ul> : <p>No saved rounds.</p>}
+        <h3>Private match statistics</h3>
+        {matches.length ? <ul>{matches.map(row=><li key={row.format+row.rules_id}><strong>{row.format} · {row.rules_id}</strong>
+          <p>{row.played} played · {row.wins} wins · {row.losses} losses · {row.draws} draws · {Math.round(100*row.wins/row.played)}% win rate · Best {row.best} · Win streak {row.streak}</p>
+        </li>)}</ul> : <p>No finished matches recorded.</p>}
+      </>}
     </div>}
   </section>;
 }

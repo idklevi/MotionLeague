@@ -53,7 +53,7 @@ try {
   await denied(visitor.rpc('set_player_name', {p_name: 'Unauthorized'}));
   await denied(a.from('competition_bests').insert({rules_id: 'obstacle-run-v1', display_name: 'Invalid', score: 1700}));
   const rules = ['fitness-squat-standard-45s-solo-v1', 'obstacle-run-v1'];
-  assert.deepEqual(await checked(visitor.from('competition_rules').select('id')), []);
+  assert.deepEqual(await checked(visitor.from('competition_rules').select('id').eq('enabled',true)), []);
   for (const category of rules) {
     await denied(a.rpc('start_solo', {p_rules: category, p_request: randomUUID()}), /category unavailable/);
     assert.deepEqual(await checked(visitor.rpc('get_leaderboard', {p_rules: category})), []);

@@ -39,7 +39,33 @@ scan requires a reviewed sanitized delta in the public checkout with the same
 trailer convention. Keep the private source history out of the public repository.
 
 Check the GitHub Actions run, the preview build metadata and the reported Worker
-version after the push. A preview job needs the validation environment's
-`CLOUDFLARE_API_TOKEN` with Workers Scripts deployment permission and the
-existing account ID and Supabase publishable key. Store the token as a secret
-scoped to the validation environment.
+version after the push. Each deployment workflow retains the checked release
+build for 30 days as an artifact named by environment, commit and run attempt.
+A preview job needs the validation environment's
+`CLOUDFLARE_API_TOKEN`, existing account ID and Supabase publishable key.
+Use a Cloudflare account-owned token with Editor access scoped to the single
+existing Worker `motionleague-duel-validation`. In the Cloudflare dashboard,
+choose **Specified Workers** to select this scope. Save the token only in the
+GitHub `validation` environment. The production workflow uses a separate
+environment and approval. See [Cloudflare Workers permissions](https://developers.cloudflare.com/workers/authorization/).
+
+## Latest authorized production release
+
+The six-game public build was deployed directly with Wrangler from the original
+checkpoint `b46baec3548b2341eb6d92ee5ef7eeb6a5aad0f0`, whose sanitized
+equivalent is [1cc2f63](https://github.com/idklevi/MotionLeague/commit/1cc2f634082b00a95f70c85c3a1b423163516a65).
+Production serves Worker version `f8a5035b-0bff-4438-913b-0d7d6a15f23a`.
+If rollback is authorized, use
+`npx wrangler@4.173.0 rollback 1940ce9e-f8ce-4614-982f-b6d0781327bb --name motionleague`
+and confirm that the active version and public smoke checks match the recovered release.
+This direct deploy had no GitHub Actions deployment run. Production workflow dispatch
+still requires the exact tag and approved SHA on `main`.
+
+## Casual Hall of Fame production promotion
+
+The public leaderboard uses the production Supabase project after migration
+`202612110004_casual_leaderboards.sql` and its pending earlier dependencies.
+Worker version `c76a476e-3e2f-42f9-a616-e2cb98b76c11` serves the production build.
+The previous verified Worker is `f8a5035b-0bff-4438-913b-0d7d6a15f23a`.
+A Worker rollback can reuse the additive schema and preserve recorded results.
+Verified competitive rules and private matchmaking access remain closed.
