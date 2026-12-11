@@ -29,10 +29,10 @@ try{
   const [host,guest,outsider,unlisted]=await Promise.all([
     player('Rival host',true),player('Rival guest',true),player('Rival outsider',true),player('Rival unlisted',false),
   ]);
-  const rules=['fitness-squat-standard-45s-solo-v1','jumping-jacks-v1','obstacle-run-v1','rapid-dodge-v1','pushups-v1'];
+  const rules=['fitness-squat-standard-45s-solo-v1','jumping-jacks-v2','obstacle-run-v1','rapid-dodge-v1','pushups-v1'];
   let room;
   for(const rule of rules){
-    room=await ok(host.rpc('live_rival_duel',{p_action:'create',p_data:{rules:rule}}));
+    room=await ok(host.rpc('live_rival_duel',{p_action:'create',p_data:{rules:rule,jackRulesVersion:2}}));
     assert.equal(room.rules,rule);
   }
   const params={p_room:room.room};

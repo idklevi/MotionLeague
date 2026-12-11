@@ -168,7 +168,7 @@ export function Shell() {
 
 const fitnessGames = [
   {route:'squats', title:'Squat Challenge', time:45, cue:'Lower into a squat, then return to standing.', rule:'fitness-squat-standard-45s-solo-v1', art:<SquatArt/>},
-  {route:'jacks', title:'Jumping Jacks', time:30, cue:'Open your arms and stance together, then close.', rule:'jumping-jacks-v1', art:<JackArt/>},
+  {route:'jacks', title:'Jumping Jacks', time:30, cue:'Jump lightly with arms up and feet apart, then return to standing.', rule:'jumping-jacks-v2', art:<JackArt/>},
   {route:'pushups', title:'Push-up Battle', time:45, cue:'Face a low camera. Lower from a raised push-up and press back up.', rule:'pushups-v1', art:<PushupArt/>},
 ];
 const arcadeGames = [

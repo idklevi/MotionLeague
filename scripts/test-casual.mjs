@@ -32,7 +32,7 @@ try {
   const visitor=make();
   assert.ok((await start(visitor,id)).error);
   const categories=await ok(visitor.from('competition_rules').select('id,enabled,casual_game'));
-  assert.equal(categories.length,39);
+  assert.equal(categories.length,40);
   assert.deepEqual(new Set(categories.map(r=>r.casual_game)),new Set(['obstacles','rapid-dodge','phystris','squats','jacks','pushups']));
   assert.ok(categories.every(r=>!r.enabled));
   const a=await join('Fixture Alpha '+randomUUID().slice(0,4));
@@ -75,7 +75,7 @@ try {
   assert.equal((await board(a.c,'casual-phystris-classic-keyboard-v1')).own.score,250);
   assert.equal((await board(a.c,'casual-phystris-classic-touch-v1')).own,null);
   for (const [rule,score,elapsed,metadata] of [
-    ['casual-jacks-motion-v1',9,31500,{}],
+    ['casual-jacks-motion-v2',53,31500,{}],
     ['casual-pushups-motion-v1',8,46500,{}],
     ['casual-rapid-motion-v1',500,31500,{}],
     ['casual-runner-standard-motion-v1',1200,46500,{p_distance:350,p_coins:2}],
@@ -108,7 +108,7 @@ try {
   assert.ok(stats.every(row=>row.played===1),'Cancelled matches must not be counted');
   assert.equal((await ok(b.c.rpc('my_match_stats'))).find(row=>row.format==='Standard Duel').losses,1);
   assert.ok((await a.c.from('competition_match_results').select()).error);
-  console.log('PASS six games and 39 categories, opt-in, ownership, timing, bounds, retries, ties, persistence, UTC periods, mode separation and verified gate'+(hosted?' (isolated Supabase)':' (local Supabase)'));
+  console.log('PASS six games and 40 categories, opt-in, ownership, timing, bounds, retries, ties, persistence, UTC periods, mode separation and verified gate'+(hosted?' (isolated Supabase)':' (local Supabase)'));
 } finally {
   await Promise.all(clients.map(c=>c.removeAllChannels()));
   if(users.length) admin('delete from auth.users where id in ('+users.map(id=>"'"+id+"'").join(',')+')');

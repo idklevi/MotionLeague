@@ -20,7 +20,7 @@ async function value(request) {
 const raw = (c,action,room=null,data={}) => c.rpc('duel_command',{p_action:action,p_room:room,p_data:data});
 async function call(c, action, room=null,data={}) {
   const start = performance.now();
-  const result = await value(raw(c,action,room,data));
+  const result = await value(raw(c,action,room,{jackRulesVersion:2,...data}));
   rpcTimes.push(performance.now() - start);
   if (result.error) throw Error(result.error);
   return result;
@@ -142,10 +142,14 @@ try {
   await call(a,'create',null,{rules:arcade});
   await assert.rejects(call(a,'snapshot',expired.room), /unavailable/);
   for (const [rules, objective, start, end, points] of [
-    ['jumping-jacks-v1', 1, 0, 1000, 1], ['rapid-dodge-v1', 0, 1700, 3000, 100],
+    ['jumping-jacks-v2', 1, 0, 450, 1], ['rapid-dodge-v1', 0, 1700, 3000, 100],
   ]) {
     assert.deepEqual(await value(anon.from('competition_rules').select('id').eq('id',rules)),[]);
     const room = await call(a,'create',null,{rules});
+    if (rules==='jumping-jacks-v2') {
+      const legacy = await raw(guest,'join',null,{token:room.token});
+      assert.match(legacy.error?.message ?? '', /version mismatch/);
+    }
     await call(guest,'join',null,{token:room.token});
     const updates = await realtimeRevisions(guest,room.room);
     await Promise.all([a,guest].map(player=>call(player,'ready',room.room,{ready:true})));

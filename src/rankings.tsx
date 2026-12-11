@@ -24,7 +24,7 @@ export function Rankings() {
   const [history,setHistory] = useState<OnlineResult[]>([]);
   const [matches,setMatches] = useState<MatchStats[]>([]);
   const categories = rules.filter(rule=>rule.casual_game===game);
-  const rule = categories.find(category=>category.id===selected) ?? categories.find(category=>category.id.endsWith('standard-motion-v1') || category.id.endsWith('classic-motion-v1')) ?? categories[0];
+  const rule = categories.find(category=>category.id===selected) ?? categories.find(category=>category.id==='casual-jacks-motion-v2' || category.id.endsWith('standard-motion-v1') || category.id.endsWith('classic-motion-v1')) ?? categories[0];
 
   useEffect(()=>{
     if (!competition) return;
@@ -119,7 +119,7 @@ export function Rankings() {
       <summary>Local practice bests</summary>
       <ul className="board-rows">{[
         ['obstacle-run-v1','Obstacle Run'], ['rapid-dodge-v1','Rapid Dodge'],
-        ['fitness-squat-standard-45s-solo-v1','Squat Challenge'], ['jumping-jacks-v1','Jumping Jacks'],
+        ['fitness-squat-standard-45s-solo-v1','Squat Challenge'], ['jumping-jacks-v2','Jumping Jacks'],
         ['pushups-v1','Push-up Battle'],
       ].map(([id,title])=>{
         let best=0;

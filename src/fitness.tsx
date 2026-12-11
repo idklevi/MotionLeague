@@ -8,7 +8,7 @@ import {DuelBoard} from './duel-board';
 import {ValidationCapture, ValidationControls} from './validation';
 import {SquatProbe} from './squat';
 import {PushupProbe,PUSHUPS_CAMERA,PUSHUPS_COUNTDOWN_MS,PUSHUPS_RULES} from './pushups';
-import {JackProbe, JACKS_RULES} from './jumping-jacks';
+import {JackProbe, JACKS_RULES, JACKS_CASUAL} from './jumping-jacks';
 import {COUNTDOWN_MS, ROUND_MS, SquatRound} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, SQUAT_CATEGORY, type Category, type OnlineResult} from './competition';
 import {SkeletonPreview} from './skeleton';
@@ -27,7 +27,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
   const [best, setBest] = useState(() => {
     try {
       const value = Number(localStorage.getItem(key));
-      return Number.isInteger(value) && value >= 0 && value <= (pushups?150:jacks ? 37 : 30) ? value : 0;
+      return Number.isInteger(value) && value >= 0 && value <= (pushups?150:jacks ? 100 : 30) ? value : 0;
     } catch { return 0; }
   });
   const feedback = useScoreFeedback();
@@ -175,7 +175,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
       }
     }
     casual.start(!duel && !online.current && entry !== 'practice' ?
-      pushups ? 'casual-pushups-motion-v1' : jacks ? 'casual-jacks-motion-v1' : 'casual-squats-motion-v1' : undefined);
+      pushups ? 'casual-pushups-motion-v1' : jacks ? JACKS_CASUAL : 'casual-squats-motion-v1' : undefined);
     round.current = new SquatRound(start,pushups&&entry==='practice'?Infinity:duration,countdownMs);
     feedback.clear();
     setScore(0);
@@ -190,7 +190,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
     let alive = true;
     Promise.all([fetchCategories(), readPlayer()]).then(([categories, profile]) => {
       if (!alive) return;
-      setEnabledCategory(categories.find(category => category.id === categoryId && category.version === 1 && category.kind === 'rep') ?? null);
+      setEnabledCategory(categories.find(category => category.id === categoryId && category.version === (jacks?2:1) && category.kind === 'rep') ?? null);
       setProfileReady(!!profile);
     }).catch(() => { if (alive) setConnection('Online service unavailable. Local play is unranked.'); });
     return () => { alive = false; };
@@ -199,7 +199,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
   useEffect(() => {
     const clock = window.setInterval(() => {
       const now = performance.now();
-      if (lastFrame.current !== -Infinity && now - lastFrame.current > (pushups?600:150)) {
+      if (lastFrame.current !== -Infinity && now - lastFrame.current > (pushups?600:jacks?300:150)) {
         lastFrame.current = -Infinity;
         clearPreview();
         probe.current.lose();
@@ -326,7 +326,8 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
       const activeFrame = current?.phase(now) === 'active' && frame.time >= current.start;
       const detector = probe.current;
       if (activeFrame && !roundWasActive) {
-        if(detector instanceof PushupProbe)detector.resetRep();
+        if(detector instanceof JackProbe)detector.startRound();
+        else if(detector instanceof PushupProbe)detector.resetRep();
         else detector.lose();
       }
       roundWasActive = activeFrame;
@@ -457,7 +458,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
     playing ? 'game-screen'+(pushups?' pushup-screen':'')+(duel?.rival ? ' rival-fitness' : '') : 'wrap challenge'} tabIndex={-1}>
     {!entry && !finished && <section className="challenge-intro">
       <div><a href="#fitness">← Fitness Arena</a><h1>{pushups?'Push-up Battle':jacks ? 'Jumping Jacks' : 'Squat Challenge'}</h1>
-        <p>{pushups?'Set the camera low in front of you. Face it, hold the raised position, then lower and press back up.':jacks ? 'Open your arms and stance together, then close. Step-jacks count.' :
+        <p>{pushups?'Set the camera low in front of you. Face it, hold the raised position, then lower and press back up.':jacks ? 'Face the camera. Jump lightly with both arms up and feet apart, then return to standing.' :
           'Stand sideways or slightly diagonal. Lower into a squat, then stand tall.'}</p>
         <EntryActions activity={categoryId} duel={!!duel} ranked={!!enabledCategory && profileReady} start={start}
           options={pushups&&<><label><input type="checkbox" checked={spoken} onChange={event=>setSpoken(event.target.checked)}/> Spoken movement guidance</label>

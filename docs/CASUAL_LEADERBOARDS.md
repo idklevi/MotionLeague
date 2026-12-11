@@ -12,7 +12,7 @@ competition, which remains disabled.
 | Rapid Dodge | Thirty-second motion challenge, 100 points for each accepted dodge. |
 | PhysTris | Classic, Chill, Workout, Sprint, Survival and Daily, each split by motion, keyboard or touch. Sprint finishes must clear the challenge. Mixed inputs and practice stay local. |
 | Squat Challenge | Standard 45-second count. |
-| Jumping Jacks | Standard 30-second count. |
+| Jumping Jacks | Standard 30-second full-body jump count (v2). Legacy motion scores remain in their separate v1 category. |
 | Push-up Battle | Standard 45-second front-view count. Untimed practice stays local. |
 
 All time, weekly and daily queries rank each player’s best in the period.

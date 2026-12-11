@@ -124,7 +124,7 @@ ${includeSprint ? `/sprint/*
   Content-Type: application/wasm
 `);
 cpSync('licenses/Apache-2.0.txt', join(dist, 'Apache-2.0.txt'));
-const notices = ['third-party.txt', 'jake-gordon-racer.txt', 'mark-stent-runner.txt', 'kenney-platformer.txt']
+const notices = ['third-party.txt', 'jake-gordon-racer.txt', 'mark-stent-runner.txt', 'kenney-platformer.txt', 'repscount.txt']
   .map(name=>readFileSync(join('licenses',name), 'utf8'));
 for (const name of ['react', 'react-dom', 'scheduler', 'tslib', '@supabase/auth-js', '@supabase/functions-js',
   '@supabase/phoenix', '@supabase/postgrest-js', '@supabase/realtime-js', '@supabase/storage-js', '@supabase/supabase-js']) {

@@ -1,222 +1,156 @@
-import {kneeAngle, type PoseFrame} from './squat';
+// Full-body TypeScript port of repsCount's pose_utils.py, config.py and state_machine.py.
+// Upstream 47f5c2de20ddcbc2fbe6f455e1ed88a9048156f7 (MIT). See licenses/repscount.txt.
+import type {PoseFrame} from './squat';
 
-export const JACKS_RULES = 'jumping-jacks-v1';
-const joints = [11, 12, 15, 16, 23, 24, 25, 26, 27, 28] as const;
-const jointLabels = ['left shoulder','right shoulder','left wrist','right wrist','left hip','right hip',
-  'left knee','right knee','left ankle','right ankle'];
-type Point = {x: number; y: number};
-type Measurements = {width: number; torso: number; separation: number; wrists: [number, number]; center: number};
-type State = 'unarmed' | 'closed' | 'opening' | 'open' | 'closing';
-const FRESH_MS = 150;
+export const JACKS_RULES = 'jumping-jacks-v2';
+export const JACKS_CASUAL = 'casual-jacks-motion-v2';
 
-function measure(points: Point[]): Measurements {
-  const [sl,sr,wl,wr,hl,hr,,,al,ar] = points;
-  return {
-    width: Math.abs(sl.x - sr.x),
-    torso: (hl.y + hr.y - sl.y - sr.y) / 2,
-    separation: Math.abs(al.x - ar.x),
-    wrists: [wl.y - sl.y, wr.y - sr.y],
-    center: (hl.x + hr.x) / 2,
-  };
+const indices = [11,12,15,16,23,24,27,28] as const;
+const labels = ['left shoulder','right shoulder','left wrist','right wrist','left hip','right hip','left ankle','right ankle'];
+const limits = {
+  visibility: .5, handsAbove: .05, handsBelow: .10, handsApart: 1.8,
+  feetApart: 1.6, feetTogether: 1.2, jumpRise: .035, baselineDeviation: .05,
+  baselineAlpha: .06, confirmFrames: 2, frameAgeMs: 150, missingGraceMs: 300, maxCycleMs: 10000,
+};
+
+export function jackFrameMetrics(frame: PoseFrame) {
+  const joints = indices.map(index=>frame.joints[index]);
+  const missing = joints.findIndex(p=>!(p?.visibility >= limits.visibility &&
+    p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1));
+  if (missing >= 0) return {missing:labels[missing]};
+  const [sl,sr,wl,wr,hl,hr,al,ar] = joints.map(p=>({x:p.x*frame.width,y:p.y*frame.height}));
+  const distance = (a:typeof sl,b:typeof sl)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const shoulderY = (sl.y+sr.y)/2;
+  const hipY = (hl.y+hr.y)/2;
+  const torso = Math.abs(hipY-shoulderY);
+  const shoulders = distance(sl,sr), hips = distance(hl,hr);
+  if (Math.min(torso,shoulders,hips) < .001) return {missing:'shoulders and hips'};
+  return {torso,hipY,wrists:[wl.y-shoulderY,wr.y-shoulderY],
+    hands:distance(wl,wr)/shoulders, feet:distance(al,ar)/hips};
 }
 
 export class JackProbe {
-  cue = 'Face forward with your arms down and feet close.';
+  cue = 'Face the camera with both wrists, hips and feet in view.';
   valid = false;
-  completedCycle?: {start: number; end: number};
-  private state: State = 'unarmed';
+  completedCycle?: {start:number;end:number};
+  private state: 'neutral'|'up' = 'neutral';
   private id = -1;
   private time = -Infinity;
-  private filtered?: Point[];
-  private samples: Measurements[] = [];
-  private calibrationStart = 0;
-  private baseline?: Measurements;
-  private closedSeparation = 0;
-  private closedWrists: [number, number] = [0, 0];
-  private movement: [number?, number?, number?] = [];
-  private started = 0;
-  private endpoint?: {time: number; count: number};
+  private lastValid = -Infinity;
+  private grounded?: number;
+  private armed = false;
   private neutral = false;
-  private current?: Measurements;
-  private knees?: number[];
+  private upFrames = 0;
+  private handFrames = 0;
+  private footFrames = 0;
+  private started = 0;
+  private handsReturned = false;
+  private feetReturned = false;
   private confidence: (number|null)[] = [];
-  private rejection?: {
-    time: number; reason: string; ankleSpan: number; requiredAnkleSpan: number;
-    wrists: number[]; departureMs: (number | null)[];
-  };
+  private normalized?: {wrists:number[];hands:number;feet:number;hipRise:number};
+  private rejection?: string;
+
+  get ready() { return this.valid && this.armed && this.neutral && this.state==='neutral'; }
+
+  startRound() {
+    this.armed=false;
+    this.resetRep();
+  }
+
+  private resetRep() {
+    this.state='neutral';
+    this.upFrames=this.handFrames=this.footFrames=0;
+    this.handsReturned=this.feetReturned=false;
+    this.completedCycle=undefined;
+  }
+
+  lose(message='Tracking lost. Stand with your arms down and feet close.') {
+    this.valid=this.armed=this.neutral=false;
+    this.grounded=undefined;
+    this.normalized=undefined;
+    this.resetRep();
+    this.cue=message;
+  }
 
   diagnostics() {
-    const now=this.current, base=this.baseline;
-    return {
-      calibration:base ? 'complete' : 'collecting',
-      classification:this.state,
-      readiness:this.ready ? 'ready' : this.cue,
-      kneeAngles:this.knees,
-      normalized:now && base ? {ankleSeparation:now.separation/base.width, hipX:(now.center-base.center)/base.width,
-        wristHeights:now.wrists.map(y=>y/base.torso)} : null,
-      requiredJointConfidence:Object.fromEntries(jointLabels.map((label,i)=>[label,this.confidence[i] ?? null])),
-      lastMovementRejection:this.rejection ?? null,
-      thresholds:{visibility:base ? .65 : .70, closedAnkles:1.1,openAnkles:1.6,
-        minimumIncrease:.5,coordinationMs:400,ageMs:FRESH_MS},
-    };
-  }
-
-  get ready() { return this.valid && this.state === 'closed' && this.neutral; }
-
-  lose(message = 'Tracking lost. Return to arms down and feet close.') {
-    this.valid = false;
-    this.current = undefined;
-    this.knees = undefined;
-    this.neutral = false;
-    this.filtered = undefined;
-    this.samples = [];
-    this.resetCycle();
-    this.cue = message;
-  }
-
-  private resetCycle() {
-    this.state = 'unarmed';
-    this.movement = [];
-    this.endpoint = undefined;
-    this.completedCycle = undefined;
-  }
-
-  private held(condition: boolean, time: number, duration: number) {
-    if (!condition) { this.endpoint = undefined; return false; }
-    this.endpoint ??= {time, count: 0};
-    this.endpoint.count++;
-    return this.endpoint.count >= 3 && time - this.endpoint.time >= duration;
+    return {calibration:this.grounded===undefined?'waiting for neutral':'ready',classification:this.state,
+      readiness:this.cue,normalized:this.normalized,thresholds:limits,
+      requiredJointConfidence:Object.fromEntries(labels.map((name,i)=>[name,this.confidence[i]??null])),
+      handsReturned:this.handsReturned,feetReturned:this.feetReturned,lastMovementRejection:this.rejection??null};
   }
 
   observe(frame: PoseFrame, now: number): boolean {
-    this.completedCycle = undefined;
-    if (!Number.isFinite(frame.time) || frame.id <= this.id || frame.time <= this.time) return false;
-    const dt = frame.time - this.time;
-    this.id = frame.id;
-    this.time = frame.time;
-    if (dt > FRESH_MS) this.lose();
-    const raw = joints.map(index => frame.joints[index]);
-    const confidence = this.baseline ? .65 : .70;
-    this.confidence = raw.map(joint=>Number.isFinite(joint?.visibility) ? joint.visibility : null);
-    if (frame.time > now || now - frame.time > FRESH_MS || !(frame.width > 0 && frame.height > 0)) {
-      this.lose('Camera frame is delayed or unusable. Hold still while tracking recovers.');
+    if (!Number.isFinite(frame.time) || frame.id<=this.id || frame.time<=this.time) return false;
+    this.id=frame.id;
+    this.time=frame.time;
+    this.completedCycle=undefined;
+    if (frame.time-this.lastValid>limits.missingGraceMs) this.lose();
+    this.confidence=indices.map(i=>frame.joints[i]?.visibility??null);
+    if (frame.time>now || now-frame.time>limits.frameAgeMs || !(frame.width>0 && frame.height>0)) {
+      this.valid=false;
+      this.cue='Camera frame delayed. Stay in view.';
       return false;
     }
-    const missing = raw.findIndex(p => !p || !(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1));
-    const low = raw.findIndex(p => !(p?.visibility >= confidence));
-    if (missing >= 0 || low >= 0) {
-      this.lose(!frame.joints.length ? 'No pose detected. Step back into view.' : missing >= 0 ?
-        'Keep your ' + jointLabels[missing] + ' in frame.' :
-        'Low visibility at your ' + jointLabels[low] + '. Improve the lighting or face the camera.');
+    const metrics=jackFrameMetrics(frame);
+    if ('missing' in metrics) {
+      this.valid=false;
+      this.cue=frame.joints.length?'Keep your '+metrics.missing+' in view.':'No pose detected. Step back into view.';
       return false;
     }
-    const points = raw.map(p => ({x: p.x * frame.width, y: p.y * frame.height}));
-    const instant = measure(points);
-    this.current = instant;
-    this.knees = [kneeAngle(points[4],points[6],points[8]),kneeAngle(points[5],points[7],points[9])];
-    this.valid = true;
-    if (!this.baseline) {
-      if (!(instant.torso > 1 && instant.width >= instant.torso * .35)) {
-        this.samples = [];
-        this.cue = 'Face the camera to calibrate.';
-        return false;
-      }
-      const upright = this.knees.every(angle=>angle>=155);
-      if (!upright || instant.separation > instant.width * 1.1 || instant.wrists.some(y => y < instant.torso * .15)) {
-        this.samples = [];
-        this.cue = !upright ? 'Stand comfortably upright.' : instant.separation > instant.width * 1.1 ?
-          'Bring your feet slightly closer together.' : 'Lower both arms beside you.';
-        return false;
-      }
-      const first = this.samples[0];
-      if (!first || Math.abs(instant.center - first.center) > .40 * first.width) {
-        this.samples = [];
-        this.calibrationStart = frame.time;
-      }
-      this.samples.push(instant);
-      this.cue = 'Calibrating. Keep both feet planted briefly.';
-      if (this.samples.length < 20 || frame.time - this.calibrationStart < 2000) return false;
-      const median = (key: 'width' | 'torso') => this.samples.map(p => p[key]).sort((a,b) => a-b)[Math.floor(this.samples.length/2)];
-      this.baseline = {...instant, width: median('width'), torso: median('torso')};
-      this.samples = [];
+    this.lastValid=frame.time;
+    this.valid=true;
+    const {torso,hipY,wrists,hands,feet}=metrics;
+    const handsUp=wrists.every(y=>y < -limits.handsAbove*torso);
+    const handsDown=wrists.every(y=>y > limits.handsBelow*torso);
+    const feetTogether=feet<limits.feetTogether;
+    const rise=this.grounded===undefined?0:(this.grounded-hipY)/torso;
+    this.neutral=handsDown && feetTogether;
+    this.normalized={wrists:wrists.map(y=>y/torso),hands,feet,hipRise:rise};
+    if (this.grounded===undefined) {
+      if (this.neutral) this.grounded=hipY;
+    } else if (Math.abs(rise)<=limits.baselineDeviation) {
+      this.grounded+=limits.baselineAlpha*(hipY-this.grounded);
     }
-    const base = this.baseline;
-    const alpha = this.filtered ? -Math.expm1(-dt / 55) : 1;
-    this.filtered = points.map((p,i) => {
-      const old = this.filtered?.[i];
-      return old ? {x: old.x + alpha * (p.x-old.x), y: old.y + alpha * (p.y-old.y)} : p;
-    });
-    const pose = measure(this.filtered);
-    const closed = (m: Measurements) => m.separation / base.width <= 1.1 &&
-      m.wrists.every(y => y >= .15 * base.torso);
-    const open = (m: Measurements) => m.separation / base.width >= Math.max(1.6,this.closedSeparation + .5) &&
-      m.wrists.every(y => y <= -.05 * base.torso);
-    this.valid = true;
-    this.neutral = closed(pose) && closed(instant);
-    const time = frame.time;
-    const reject = (reason: string) => {
-      this.rejection = {time,reason,ankleSpan:pose.separation/base.width,
-        requiredAnkleSpan:Math.max(1.6,this.closedSeparation+.5),wrists:pose.wrists.map(y=>y/base.torso),
-        departureMs:[0,1,2].map(index=>this.movement[index] === undefined ? null : this.movement[index]! - this.started)};
-    };
-    const rememberClosed = () => {
-      this.closedSeparation = pose.separation / base.width;
-      this.closedWrists = pose.wrists;
-      this.movement = [];
-    };
-    if (this.state === 'unarmed') {
-      this.cue = 'Lower your arms and bring your feet close.';
-      if (this.held(this.neutral,time,150)) {
-        this.state = 'closed';
-        this.endpoint = undefined;
-        rememberClosed();
-        this.cue = 'Raise both arms and widen your stance.';
-      }
-    } else if (this.state === 'closed') {
-      if (this.neutral) rememberClosed();
-      else { this.state = 'opening'; this.started = time; }
-    } else if (time - this.started > 10000) {
-      reject('cycle-timeout');
-      this.resetCycle();
-      this.cue = 'Return to the starting position.';
-    } else if (this.state === 'opening') {
-      if (this.closedWrists[0] - pose.wrists[0] >= .18 * base.torso) this.movement[0] ??= time;
-      if (this.closedWrists[1] - pose.wrists[1] >= .18 * base.torso) this.movement[1] ??= time;
-      if (pose.separation / base.width - this.closedSeparation >= .22) this.movement[2] ??= time;
-      const departures = this.movement.filter((t): t is number => t !== undefined);
-      const earliest = Math.min(...departures);
-      const coordinated = departures.length === 3 && Math.max(...departures) - earliest <= 400;
-      if (!coordinated && time - earliest > 400) {
-        reject('limbs-not-coordinated');
-        this.resetCycle();
-        this.cue = 'Move both arms and legs together.';
-      } else if (this.held(coordinated && open(pose) && open(instant),time,100)) {
-        this.state = 'open';
-        this.endpoint = undefined;
-        this.cue = 'Lower both arms and bring your feet together.';
+    if (!this.armed) {
+      this.armed=this.neutral;
+      this.cue=this.armed?'Raise both arms and jump your feet apart.':'Lower both arms and stand with feet close.';
+      return false;
+    }
+
+    if (this.state==='neutral') {
+      const opening=handsUp && hands>limits.handsApart && feet>limits.feetApart && rise>limits.jumpRise;
+      if (opening && this.upFrames===0) this.started=frame.time;
+      this.upFrames=opening?this.upFrames+1:0;
+      if (this.upFrames>=limits.confirmFrames) {
+        this.state='up';
+        this.rejection=undefined;
+        this.cue='Lower both arms and bring your feet together.';
+      } else if (handsUp && !opening) {
+        this.rejection=feet<=limits.feetApart?'feet-not-apart':rise<=limits.jumpRise?'no-hip-rise':'hands-not-apart';
+        this.cue=this.rejection==='hands-not-apart'?'Spread your arms as you raise them.':'Jump lightly and move both feet apart.';
       } else if (this.neutral) {
-        reject('returned-before-opening-qualified');
-        this.resetCycle();
-        this.cue = 'Open both arms and legs together.';
+        this.cue='Raise both arms and jump your feet apart.';
       }
-    } else {
-      if (this.state === 'open' && (pose.separation / base.width < 1.45 ||
-          pose.wrists.some(y => y > .04 * base.torso))) this.state = 'closing';
-      if (this.state === 'closing' && this.held(this.neutral,time,150)) {
-        this.state = 'closed';
-        this.endpoint = undefined;
-        if (time - this.started < 800) {
-          reject('cycle-too-short');
-          rememberClosed();
-          this.cue = 'Use a controlled open and close.';
-          return false;
-        }
-        rememberClosed();
-        this.completedCycle = {start: this.started, end: time};
-        this.cue = 'Rep counted';
-        return true;
-      }
+      return false;
     }
-    return false;
+
+    if (frame.time-this.started>limits.maxCycleMs) {
+      this.resetRep();
+      this.armed=this.neutral;
+      this.rejection='return-timeout';
+      this.cue='Return to arms down and feet close.';
+      return false;
+    }
+    // Upstream latches each return independently after two valid observations.
+    this.handFrames=handsDown?this.handFrames+1:0;
+    this.footFrames=feetTogether?this.footFrames+1:0;
+    this.handsReturned ||= this.handFrames>=limits.confirmFrames;
+    this.feetReturned ||= this.footFrames>=limits.confirmFrames;
+    if (!this.handsReturned || !this.feetReturned) return false;
+    const start=this.started;
+    this.resetRep();
+    this.completedCycle={start,end:frame.time};
+    this.cue='Rep counted';
+    return true;
   }
 }

@@ -16,7 +16,7 @@ const settings = {
   obstacle: ['Obstacle Duel','obstacle-run-v1',45],
   tactical: ['Tactical Obstacle Duel','obstacle-duel-v1',45],
   pushups: ['Push-up Battle Duel','pushups-v1',45],
-  jacks: ['Jumping Jacks Duel','jumping-jacks-v1',30],
+  jacks: ['Jumping Jacks Duel','jumping-jacks-v2',30],
   rapid: ['Rapid Dodge Duel','rapid-dodge-v1',30],
 }[activity];
 assert.ok(settings);
