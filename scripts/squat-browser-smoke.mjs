@@ -150,7 +150,7 @@ try {
   await evaluate("document.querySelector('nav a[href=\"#rankings\"]').click()");
   await until("document.querySelector('h1')?.textContent === 'Hall of Fame'");
   await until("document.querySelector('main').textContent.includes(" +
-    JSON.stringify(process.env.MOTIONLEAGUE_CONNECTED ? 'Ranked categories are not enabled yet' : 'Online rankings are unavailable') + ")");
+    JSON.stringify(process.env.MOTIONLEAGUE_CONNECTED ? 'Casual leaderboard · Beta' : 'Online leaderboard unavailable') + ")");
   if (process.env.MOTIONLEAGUE_CONNECTED) {
     assert.equal(await evaluate("document.querySelector('.profile-form input') !== null"), true);
   }

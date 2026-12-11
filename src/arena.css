@@ -227,3 +227,16 @@ button:disabled { opacity: .65; cursor: default; }
 
 .pushup-screen .game-controls { flex-wrap: wrap; }
 .pushup-screen .game-controls p { flex: 1 1 150px; }
+
+.board-tabs { flex-wrap: wrap; }
+.board-tabs button[aria-pressed="true"] { background: var(--purple); color: var(--white); box-shadow: 3px 3px var(--ink); }
+@media (max-width: 550px) {
+  .board-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .board-tabs button { min-width: 0; padding-inline: 8px; }
+  .board-tabs[role="group"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .board-paper select { max-width: 100%; }
+}
+.casual-podium { margin-block: 12px; }
+.casual-podium > div[data-place="1"] { background: #ffd85d; min-height: 110px; }
+.casual-podium > div[data-place="2"] { background: #e0e5eb; }
+.casual-podium > div[data-place="3"] { background: #e8ad7e; }

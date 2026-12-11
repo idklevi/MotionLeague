@@ -1,3 +1,4 @@
+import {CasualResult,useCasualScore} from '../casual';
 import {useCallback,useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {Arcade} from '../arcade';
 import {ArcadeCover} from '../arcade-art';
@@ -58,6 +59,7 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
   const sound=prefs.enabled&&!prefs.muted;
   const audio=useRef(new ArenaAudio());
   const feedback=useScoreFeedback();
+  const casual=useCasualScore(()=>{ if (feedback.emit('casual-record','record')) audio.current.feedback('record'); });
   const eventId=useRef(0);
   const iframe=useRef<HTMLIFrameElement>(null);
   const video=useRef<HTMLVideoElement>(null);
@@ -115,6 +117,9 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
       clearInterval(countdown.current);
       detector.current.prepareRun();
       phaseTo('run');setGo(true);goTimer.current=window.setTimeout(()=>setGo(false),650);setWarning('');setStats(undefined);setResult(undefined);feedback.clear();
+      const upgraded=runner.profile().upgrades.some(item=>item.level>0);
+      const mode=next==='revive'?(upgraded?'revived-upgraded':'revived'):(upgraded?'upgraded':'standard');
+      casual.start('casual-runner-'+mode+'-'+selection.current.input+'-v1');
       runner.start(next==='revive');audio.current.setTheme('arcade');audio.current.feedback('start');
       if(selection.current.input==='keyboard')runner.focus();
     },1000);
@@ -212,6 +217,7 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
           if(motionInput(selection.current.input))stopCamera();
           break;
         case 'result':
+          casual.finish(detail.score,{distance:Math.floor(detail.distance),coins:detail.coins});
           phaseTo('result');setResult(detail);refresh();stopCamera();audio.current.setTheme(undefined);
           feedback.clear();
           if(detail.record){feedback.emit(String(eventId.current++),'record');audio.current.feedback('record');}
@@ -334,6 +340,7 @@ function SprintRun({chrome,fallback}:{chrome:ReactNode;fallback:()=>void}) {
           <ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/>
           <p className="result-count">{result.score.toLocaleString()}</p>
           <p>{result.coins} coins · {result.distance.toLocaleString()} m · Best {result.best.toLocaleString()}</p>
+          <CasualResult result={casual.result} game="obstacles"/>
           <div className="controls"><button className="primary" onClick={()=>play()}>Play Again</button>
             <button onClick={menu}>Return to menu</button></div>
           <details><summary>More run options</summary><div className="controls">

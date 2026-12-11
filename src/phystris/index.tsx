@@ -1,3 +1,4 @@
+import {CasualResult,useCasualScore} from '../casual';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {PhysTrisCover} from '../arcade-art';
@@ -38,12 +39,15 @@ export default function PhysTris({chrome}:{chrome:ReactNode}) {
   const [score,setScore]=useState(0);
   const [error,setError]=useState<{message:string;retry:()=>void;back:()=>void}>();
   const {emit,clear,events}=useScoreFeedback();
+  const casual=useCasualScore(()=>void emit(String(sequence.current++),'record'));
   useEffect(()=>{
     const current=root.current;
     if (!current) return;
     setHost(current);
     return mount(current,{
       score:setScore,playing:setPlaying,clear,
+      startCasual:(mode,input)=>casual.start(mode?'casual-phystris-'+mode+'-'+input+'-v1':undefined),
+      finishCasual:(mode,input,score)=>casual.finish(score,undefined,'casual-phystris-'+mode+'-'+input+'-v1'),
       points:points=>void emit(String(sequence.current++),'points',false,points),
       record:()=>void emit(String(sequence.current++),'record'),
       error:setError,
@@ -59,6 +63,7 @@ export default function PhysTris({chrome}:{chrome:ReactNode}) {
     {portal('tutorial-instructions',<MotionGuide check/>)}
     {portal('score-view',<ScoreValue value={score}/>)}
     {portal('feedback',<ScoreFeedback events={events.filter(event=>event.kind==='points')}/>)}
+    {portal('casual-result',<CasualResult result={casual.result} game="phystris"/>)}
     {portal('record-feedback',<ScoreFeedback events={events.filter(event=>event.kind==='record')} result/>)}
     {error && <CameraRecovery error={error.message} retry={()=>{setError(undefined);error.retry();}}
       back={()=>{setError(undefined);error.back();}}/>}
