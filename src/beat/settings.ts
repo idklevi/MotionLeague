@@ -1,3 +1,8 @@
+/**
+ * Only a local build may store personal songs. Release builds use the `deployment` mode, where added songs live
+ * in memory until the page closes and the storage code is removed at build time.
+ */
+export const LOCAL_BUILD = import.meta.env.MODE!=='deployment';
 const KEY='motionleague.beat-strike.settings.v1';
 export type BeatSettings = {
   musicOn:boolean; effectsOn:boolean;

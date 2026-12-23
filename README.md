@@ -13,7 +13,7 @@ The preview includes experimental features and allowlisted private multiplayer. 
 | Category | Activity | Implementation |
 | --- | --- | --- |
 | Motion Arcade | Obstacle Run | Three.js runner based on Saurabh’s Sprint, with IRLSurfer standing calibration, motion controls and a compact skeleton camera preview. Tactical competition is a private validation mode. |
-| Motion Arcade | Beat Strike | Two-handed rhythm game with full songs and concert stages that follow the music. Scores stay on the device. Local builds can import personal recordings. [Guide](docs/BEAT_STRIKE.md). Rapid Dodge, which it replaces, keeps its past scores. |
+| Motion Arcade | Beat Strike | Two-handed rhythm game with full songs and concert stages that follow the music. Scores stay on the device. Players can add their own recordings, which stay on their device and are gone when the page closes. [Guide](docs/BEAT_STRIKE.md). Rapid Dodge, which it replaces, keeps its past scores. |
 | Motion Arcade | PhysTris | Falling-block motion, keyboard and touch play with seven solo variations. Includes daily challenges, achievements and local records. Private rooms and the gesture tutorial are validation features. |
 | Fitness Arena | Squat Challenge | Side-on controlled repetitions, practice and a timed challenge. |
 | Fitness Arena | Jumping Jacks | Full-body jump recognition with independent arm and foot returns, practice and a timed challenge. |

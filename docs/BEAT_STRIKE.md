@@ -10,7 +10,7 @@ Obstacle Run is an endless runner steered by stepping, ducking and jumping. Beat
 npm run dev -- --host 127.0.0.1
 ```
 
-Open `http://127.0.0.1:5173/#beat-strike` (or the port Vite prints). My Music appears only in a development or ordinary local build opened on `localhost` or `127.0.0.1`.
+Open `http://127.0.0.1:5173/#beat-strike` (or the port Vite prints).
 
 1. Pick a song, a difficulty and an input, then press **Play**.
 2. With the camera, stand or sit so that your shoulders and all six targets fit in the picture. Hold still for about a second.
@@ -37,13 +37,15 @@ These windows are starting values. They have not been tuned with a real camera.
 
 ## Personal music
 
-Choose **My Music**, then add files or a folder. The browser decodes each file on this computer, reads its title, artist and cover from its tags, estimates the tempo and sections, and builds three charts. Nothing is looked up online. MP3, M4A and WAV work most widely.
+Choose **My Music**, then add files or a folder. The browser decodes each file on the player's device, reads its title, artist and cover from its tags, estimates the tempo and sections, and builds three charts. Nothing is looked up online. MP3, M4A and WAV work most widely.
 
-Song details and charts are kept in this browser's IndexedDB. The audio itself is kept only while **Keep audio files in this browser** is on. Otherwise, add the same file again after a reload and it reconnects to its saved chart. **Delete** removes the song, its audio and its scores.
+On the public site, added songs live in memory. They stay while the player moves between games and are gone when the page is closed or reloaded, along with their covers, charts and scores. Nothing about them is written to browser storage. **Export chart** saves edited notes to a file that can be imported again.
+
+A local build opened on `localhost` or `127.0.0.1` can also remember songs. Song details and charts are kept in that browser's IndexedDB. The audio itself is kept only while **Keep audio files in this browser** is on. Otherwise, add the same file again after a reload and it reconnects to its saved chart. **Delete** removes the song, its audio and its scores.
 
 An automatic chart is a draft. **Edit** has a waveform, tap tempo, half and double tempo, 10 ms offset steps, section editing, excerpts, a click track and note editing. A chart can be marked as reviewed after 20 seconds of listening, and any later change to its notes removes the mark. Exported charts contain times, notes, colors and a file fingerprint. They have no audio, cover, title, artist or file name.
 
-Release builds use Vite's `deployment` mode, which removes the importer, the storage code and the song-title stage suggestions. `scripts/build-release.mjs` fails if any of that code returns. `.gitignore` covers `/my-music/` and exported chart files. The game has no code that can send a score or file to a server.
+Release builds use Vite's `deployment` mode, which removes the storage code. `scripts/build-release.mjs` fails if it returns. Some song titles have a matching stage, chosen from the title in the player's own file. `.gitignore` covers `/my-music/` and exported chart files. The game has no code that can send a score or file to a server.
 
 Keep recordings outside `public/` and `src/`, because Vite would copy them into a build.
 

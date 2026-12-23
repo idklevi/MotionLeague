@@ -1,4 +1,4 @@
-import {useEffect,useMemo,type ReactNode} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import {paletteOf} from './library';
 import {star} from './shapes';
 import {themeOf,type Focal} from './themes';
@@ -33,9 +33,17 @@ export function StageArt({theme,palette}:{theme:string;palette:Palette}) {
     <rect x="-4" y="-4" width="208" height="208" fill={palette.base} stroke="none"/><circle cx="100" cy="96" r="86" fill={palette.deep} stroke="none"/>
     {drawings[themeOf(theme).focal](palette)}</svg>;
 }
-/** A supplied cover is shown from local memory only, and its object URL is released on unmount. */
+/** Covers become data URLs because the public site's security policy does not allow object URLs. */
+const pictures=new WeakMap<Blob,string>();
 export function Cover({track}:{track:Track}) {
-  const url=useMemo(()=>track.cover ? URL.createObjectURL(track.cover) : undefined,[track.cover]);
-  useEffect(()=>()=>{if (url) URL.revokeObjectURL(url);},[url]);
+  const {cover}=track, [,ready]=useState(0);
+  useEffect(()=>{
+    if (!cover || pictures.has(cover)) return;
+    const reader=new FileReader();
+    reader.onload=()=>{pictures.set(cover,String(reader.result));ready(n=>n+1);};
+    reader.readAsDataURL(cover);
+    return ()=>{reader.onload=null;};
+  },[cover]);
+  const url=cover && pictures.get(cover);
   return url ? <img className="beat-cover" src={url} alt=""/> : <StageArt theme={track.themeId} palette={paletteOf(track)}/>;
 }

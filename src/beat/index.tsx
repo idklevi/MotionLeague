@@ -5,7 +5,7 @@ import {ResultTicket} from '../results';
 import {Cover} from './covers';
 import type {CalibrationState} from './hands';
 import {renderOriginal,renderTutorial} from './jobs';
-import {LOCAL_BUILD,chartFor,chartStatus,keptFiles,libraryAvailable,originals,readFile,savedTracks} from './library';
+import {LOCAL_BUILD,chartFor,chartStatus,keptFiles,originals,readFile,savedTracks,session,storesSongs} from './library';
 import {localScores,saveScore,type LocalScore} from './scores';
 import type {Summary} from './session';
 import {readSettings,writeSettings,type BeatSettings} from './settings';
@@ -18,8 +18,7 @@ import {difficulties,difficultyNames,modeNames,type InputMode,type Track} from '
 import '../game-entry.css';
 import './beat.css';
 
-// Release builds have no personal music, and this branch keeps the whole library out of them.
-const Music=LOCAL_BUILD ? lazy(()=>import('./music')) : null;
+const Music=lazy(()=>import('./music'));
 type Phase='select'|'setup'|'play'|'result';
 type Panel='options'|'music'|'sync';
 type Outcome={summary:Summary;round:Round;rows:LocalScore[];place:number;best:boolean;stored:boolean};
@@ -32,7 +31,7 @@ const inputs=[['camera','Camera'],['keyboard','Keyboard'],['touch','Touch']] as 
 export default function BeatStrike({chrome}:{chrome:ReactNode}) {
   const [phase,setPhase]=useState<Phase>('select');
   const [settings,setSettings]=useState(readSettings);
-  const [tracks,setTracks]=useState<Track[]>([]);
+  const [tracks,setTracks]=useState<Track[]>(session.tracks);
   const [kept,setKept]=useState<Set<string>>(new Set());
   const [selected,setSelected]=useState(settings.lastTrack || originals[0].id);
   const [panel,setPanel]=useState<Panel>();
@@ -51,7 +50,7 @@ export default function BeatStrike({chrome}:{chrome:ReactNode}) {
   const host=useRef<HTMLDivElement>(null), field=useRef<HTMLCanvasElement>(null), hud=useRef<HTMLDivElement>(null);
   const video=useRef<HTMLVideoElement>(null), overlay=useRef<HTMLCanvasElement>(null), diagnostics=useRef<HTMLOutputElement>(null);
   const show=useRef<Show|undefined>(undefined);
-  const files=useRef(new Map<string,Blob>());
+  const files=useRef(session.files);
   const buffers=useRef(new Map<string,Promise<AudioBuffer>>());
   const intent=useRef(0);
   const waiting=useRef<(()=>void)|undefined>(undefined);
@@ -81,7 +80,7 @@ export default function BeatStrike({chrome}:{chrome:ReactNode}) {
         `camera ${stats.cameraFps.toFixed(0)} fps · pose ${stats.inferenceMs.toFixed(0)} ms · age ${stats.ageMs.toFixed(0)} ms · ${stats.captureTimes ? 'capture times' : 'estimated delay'}`,
         `audio ${audio.latencyMs} ms · ${audio.clock.map.source}`].join('\n');
     },500);
-    if (LOCAL_BUILD && libraryAvailable()) void Promise.all([savedTracks(),keptFiles()]).then(([saved,ids])=>{if (show.current===stage) {setTracks(saved);setKept(ids);}}).catch(()=>{});
+    if (LOCAL_BUILD && storesSongs()) void Promise.all([savedTracks(),keptFiles()]).then(([saved,ids])=>{if (show.current===stage) {setTracks(saved);setKept(ids);}}).catch(()=>{});
     return ()=>{
       intent.current++;
       clearInterval(timer);
@@ -89,9 +88,9 @@ export default function BeatStrike({chrome}:{chrome:ReactNode}) {
       stage.dispose();
       show.current=undefined;
       buffers.current.clear();
-      files.current.clear();
     };
   },[]);
+  useEffect(()=>{session.tracks=tracks;},[tracks]);
   useEffect(()=>{if (phase==='select') show.current?.setTrack(track);},[track,phase]);
   useEffect(()=>{
     document.documentElement.classList.toggle('beat-live',phase!=='select');
@@ -120,7 +119,7 @@ export default function BeatStrike({chrome}:{chrome:ReactNode}) {
     setPreviewing('');
     setNotice('');
     setSelected(id);
-    change({lastTrack:id});
+    if (LOCAL_BUILD || originals.some(item=>item.id===id)) change({lastTrack:id});
   }
   async function preview() {
     const stage=show.current!, token=++intent.current;
@@ -264,7 +263,7 @@ export default function BeatStrike({chrome}:{chrome:ReactNode}) {
 
     {phase==='select' && <div className="beat-menu">
       <section className="beat-songs" aria-label="Songs">
-        <header><h2>Songs</h2>{Music && libraryAvailable() && <button className="beat-add" onClick={()=>{show.current?.stopPreview();setPreviewing('');setPanel('music');}}>My Music</button>}</header>
+        <header><h2>Songs</h2><button className="beat-add" onClick={()=>{show.current?.stopPreview();setPreviewing('');setPanel('music');}}>My Music</button></header>
         <ul>{library.map(item=><li key={item.id}><button aria-pressed={item.id===track.id} onClick={()=>choose(item.id)}>
           <Cover track={item}/><span><strong>{item.title}</strong><small>{item.origin==='original' ? 'Test track' : item.artist || 'My Music'}</small></span></button></li>)}</ul>
       </section>
@@ -320,7 +319,7 @@ export default function BeatStrike({chrome}:{chrome:ReactNode}) {
       <div className="controls"><button onClick={()=>setPanel('sync')}>Measure sound delay</button><button className="quiet" onClick={()=>begin({tutorial:true})}>Play the warm-up</button></div>
     </Dialog>}
     {panel==='sync' && <SyncTest show={show.current!} current={settings.audioDelayMs} save={value=>{change({audioDelayMs:value});setPanel('options');}} close={()=>setPanel('options')}/>}
-    {panel==='music' && Music && <Suspense fallback={null}><Music show={show.current!} tracks={tracks} setTracks={setTracks} files={files.current} kept={kept} setKept={setKept} settings={settings} change={change}
+    {panel==='music' && <Suspense fallback={null}><Music show={show.current!} tracks={tracks} setTracks={setTracks} files={files.current} kept={kept} setKept={setKept} settings={settings} change={change}
       buffer={audioFor} forget={id=>buffers.current.delete(id)} select={choose} close={()=>{show.current?.quit();setPanel(undefined);}}/></Suspense>}
     {cameraError && <CameraRecovery error={cameraError} retry={()=>{if (phase==='setup') openCamera();else begin({practice:practising.current,tutorial:warmOnly.current});}} back={leave}/>}
     {advanced && <output ref={diagnostics} className="beat-diagnostics"/>}

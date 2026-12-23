@@ -5,15 +5,15 @@ import {suggestTheme,themes,themeOf} from './themes';
 import {songPlan,songs} from './synth';
 import {generateNotes,makeChart,clipNotes,validateChart,validateSections} from './chart';
 import {deleteScores} from './scores';
+import {LOCAL_BUILD} from './settings';
 import type {Chart,Curves,Difficulty,Note,Track} from './types';
 import storedCurves from './originals';
 
-/**
- * Personal music stays private. The library exists only in local builds opened on this computer:
- * release builds use the `deployment` mode, which removes it at build time.
- */
-export const LOCAL_BUILD = import.meta.env.MODE!=='deployment';
-export const libraryAvailable = () => LOCAL_BUILD && ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+export {LOCAL_BUILD};
+/** Songs added since the page opened. They survive moving between games and vanish with the page. */
+export const session:{tracks:Track[];files:Map<string,Blob>} = {tracks:[],files:new Map()};
+/** Personal songs are written to this browser only in a local build opened on this computer. */
+export const storesSongs = () => LOCAL_BUILD && ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 
 const DB='motionleague-beat-strike', TRACKS='tracks', FILES='files';
 export const MAX_FILE = 150*1024*1024, MAX_MINUTES = 12;

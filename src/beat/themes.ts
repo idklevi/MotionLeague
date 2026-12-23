@@ -59,8 +59,8 @@ export const themes:Theme[] = [
 export const themeOf = (id:string) => themes.find(theme=>theme.id===id) ?? themes[0];
 export const presetFor = (theme:Theme,kind:SectionKind):Preset => ({...basePresets[kind],...theme.sectionPresets[kind]});
 
-// Stage suggestions from the project brief. Release builds drop this list.
-const suggestions:[RegExp,string][] = import.meta.env.MODE==='deployment' ? [] : [
+// Stage suggestions from the project brief, matched against the title in the player's own file.
+const suggestions:[RegExp,string][] = [
   [/pink\s*venom/i,'serpent-neon'],[/kill\s*this\s*love/i,'iron-monument'],[/how\s*you\s*like\s*that/i,'crystal-arena'],
   [/shut\s*down/i,'chrome-catwalk'],[/ddu.*du/i,'gold-geometry'],[/playing\s*with\s*fire/i,'crimson-rose'],[/dynamite/i,'retro-disco'],[/feel\s*special/i,'golden-arches'],
 ];

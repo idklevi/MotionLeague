@@ -2,8 +2,9 @@ import {useEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction} fro
 import {beatAt,beatGrid,chartAlignment,notesPerMinute,sectionAt,validateChart,validateSections} from './chart';
 import {Cover,StageArt} from './covers';
 import {analyzeBuffer} from './jobs';
-import {ImportError,applyCharts,chartFor,chartStatus,deleteTrack,exportCharts,fingerprintOf,forgetAllFiles,forgetFile,importSong,paletteOf,roomFor,saveFile,saveTrack} from './library';
+import {ImportError,LOCAL_BUILD,applyCharts,chartFor,chartStatus,deleteTrack,exportCharts,fingerprintOf,forgetAllFiles,forgetFile,importSong,paletteOf,roomFor,saveFile,saveTrack,storesSongs} from './library';
 import {coverColors,isHex,stagePalette} from './palette';
+import {deleteScores} from './scores';
 import type {BeatSettings} from './settings';
 import type {Show} from './show';
 import {sideTargets,targetIds,targets} from './targets';
@@ -22,7 +23,7 @@ const clockText=(ms:number)=>Math.floor(ms/60000)+':'+(ms/1000%60).toFixed(1).pa
 const audioFile=(file:File)=>/\.(mp3|m4a|aac|mp4|wav|flac|ogg|oga|opus)$/i.test(file.name) || file.type.startsWith('audio/');
 
 export default function Music(props:Props) {
-  const {show,tracks,setTracks,files,kept,setKept,settings,change,forget,select,close}=props;
+  const {show,tracks,setTracks,files,kept,setKept,settings,change,forget,select,close}=props, stores=LOCAL_BUILD && storesSongs();
   const [jobs,setJobs]=useState<Job[]>([]);
   const [editing,setEditing]=useState('');
   const [removing,setRemoving]=useState('');
@@ -32,9 +33,10 @@ export default function Music(props:Props) {
 
   const store=(track:Track)=>{
     setTracks(old=>old.some(item=>item.id===track.id) ? old.map(item=>item.id===track.id ? track : item) : [...old,track]);
-    void saveTrack(track).catch(()=>setMessage('This browser could not save the change. It lasts until you close the page.'));
+    if (LOCAL_BUILD && stores) void saveTrack(track).catch(()=>setMessage('This browser could not save the change. It lasts until you close the page.'));
   };
   async function keep(id:string,file:Blob) {
+    if (!LOCAL_BUILD) return;
     if (!await roomFor(file.size)) {setMessage('There is not enough browser storage to keep this file. It still plays until you close the page.');return;}
     try {await saveFile(id,file);setKept(new Set([...kept,id]));kept.add(id);} catch {setMessage('This browser could not keep the file. It still plays until you close the page.');}
   }
@@ -66,7 +68,7 @@ export default function Music(props:Props) {
         }
         files.set(track.id,file);
         forget(track.id);
-        if (settings.keepFiles) await keep(track.id,file);
+        if (LOCAL_BUILD && stores && settings.keepFiles) await keep(track.id,file);
         if (i===0) select(track.id);
       } catch (error) {update(i,{state:'failed',message:error instanceof ImportError ? error.message : 'This file could not be added.'});}
     }
@@ -79,21 +81,21 @@ export default function Music(props:Props) {
   const track=tracks.find(item=>item.id===editing);
   if (track) return <Editor {...props} track={track} store={store} back={()=>{show.quit();setEditing('');}}/>;
   return <Dialog title="My Music" close={close} className="beat-wide">
-    <p>Songs stay on this computer. Nothing is uploaded.</p>
+    <p>{stores ? 'Songs stay on this computer. Nothing is uploaded.' : 'Songs play on this device and are never uploaded. They are gone when you close or reload the page.'}</p>
     <div className="controls">
       <label className="button primary beat-file">Add songs<input type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" onChange={event=>{void add(event.currentTarget.files);event.currentTarget.value='';}}/></label>
       <label className="button beat-file">Add a folder<input type="file" multiple ref={input=>{input?.setAttribute('webkitdirectory','');}} onChange={event=>{void add(event.currentTarget.files);event.currentTarget.value='';}}/></label>
     </div>
-    <label className="beat-switch"><input type="checkbox" checked={settings.keepFiles} onChange={event=>void toggleKeep(event.currentTarget.checked)}/> Keep audio files in this browser</label>
-    <p className="beat-hint">{settings.keepFiles ? 'Songs are ready the next time you open the game.' : 'Song details and charts are remembered. Audio files need to be added again after you close the page.'}</p>
+    {LOCAL_BUILD && stores && <><label className="beat-switch"><input type="checkbox" checked={settings.keepFiles} onChange={event=>void toggleKeep(event.currentTarget.checked)}/> Keep audio files in this browser</label>
+    <p className="beat-hint">{settings.keepFiles ? 'Songs are ready the next time you open the game.' : 'Song details and charts are remembered. Audio files need to be added again after you close the page.'}</p></>}
     {message && <p className="beat-note" role="status">{message}</p>}
     {jobs.length>0 && <ul className="beat-jobs" aria-live="polite">{jobs.map((job,i)=><li key={i} data-state={job.state}><strong>{job.name}</strong><span>{job.message || 'Waiting'}</span></li>)}</ul>}
     {tracks.length>0 && <ul className="beat-library">{tracks.map(item=><li key={item.id}><Cover track={item}/><span><strong>{item.title}</strong>
       <small>{[item.artist,Math.round(item.timing.bpm)+' BPM',themeOf(item.themeId).name,kept.has(item.id) ? 'kept' : files.has(item.id) ? 'loaded' : 'audio missing'].filter(Boolean).join(' · ')}</small></span>
       {removing===item.id ? <span className="controls"><button onClick={()=>{setRemoving('');files.delete(item.id);forget(item.id);kept.delete(item.id);setKept(new Set(kept));setTracks(old=>old.filter(other=>other.id!==item.id));
-          void deleteTrack(item.id).catch(()=>setMessage('The song could not be deleted from storage.'));}}>Delete song and scores</button><button className="quiet" onClick={()=>setRemoving('')}>Keep</button></span> :
+          if (!LOCAL_BUILD || !stores) deleteScores(item.id);else void deleteTrack(item.id).catch(()=>setMessage('The song could not be deleted from storage.'));}}>Delete song and scores</button><button className="quiet" onClick={()=>setRemoving('')}>Keep</button></span> :
         <span className="controls"><button onClick={()=>setEditing(item.id)}>Edit</button><button className="quiet" onClick={()=>setRemoving(item.id)}>Delete</button></span>}</li>)}</ul>}
-    {kept.size>0 && <button className="quiet" onClick={()=>{void forgetAllFiles().then(()=>{setKept(new Set());kept.clear();change({keepFiles:false});setMessage('Kept audio files were removed. Song details and charts remain.');});}}>Remove all kept audio files</button>}
+    {LOCAL_BUILD && kept.size>0 && <button className="quiet" onClick={()=>{void forgetAllFiles().then(()=>{setKept(new Set());kept.clear();change({keepFiles:false});setMessage('Kept audio files were removed. Song details and charts remain.');});}}>Remove all kept audio files</button>}
   </Dialog>;
 }
 

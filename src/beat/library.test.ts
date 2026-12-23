@@ -115,6 +115,25 @@ describe('Beat Strike library',()=>{
     vi.stubGlobal('localStorage',{getItem:()=>null,setItem:()=>{throw Error('full');}});
     expect(saveScore(chart,'camera',row(5))).toMatchObject({stored:false,place:1});
   });
+  test('on the public site a personal song leaves nothing in browser storage',async ()=>{
+    const store=new Map<string,string>();
+    vi.stubGlobal('localStorage',{getItem:(k:string)=>store.get(k) ?? null,setItem:(k:string,v:string)=>{store.set(k,v);}});
+    vi.stubEnv('MODE','deployment');
+    vi.resetModules();
+    const scores=await import('./scores'), library=await import('./library');
+    const chart=chartFor(local,'standard'), row=new Session(chart,'camera').summary();
+    expect(library.LOCAL_BUILD).toBe(false);
+    expect(scores.saveScore(chart,'camera',{...row,score:10})).toMatchObject({stored:true,best:true});
+    expect(scores.localScores(chart,'camera')).toHaveLength(1);
+    expect(store.size).toBe(0);
+    scores.saveScore(chartFor(originals[0],'standard'),'camera',row);
+    expect([...store.values()].join()).not.toContain('local-');
+    expect(store.size).toBe(1);
+    scores.deleteScores(local.id);
+    expect(scores.localScores(chart,'camera')).toEqual([]);
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
   test('no Beat Strike source can reach a server',()=>{
     const root=new URL('.',import.meta.url);
     const files=readdirSync(root,{recursive:true}).map(String).filter(name=>/\.tsx?$/.test(name) && !name.includes('.test.'));

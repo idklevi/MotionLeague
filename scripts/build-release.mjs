@@ -79,8 +79,8 @@ for (const file of files) {
   }
   if (/^assets\/.*\.(?:js|css)$/.test(file)) {
     const code = readFileSync(path, 'utf8');
-    if (/https?:\/\/(?:localhost|127\.0\.0\.1):54321|sb_secret_[A-Za-z0-9_-]{12,}|arcadeFixture|beatCamera|motionleague-beat-strike|beat-strike-chart|motionleague\.test|sourceMappingURL=data:/.test(code)) {
-      throw Error('Forbidden backend endpoint, secret marker, fixture or personal music code in ' + file);
+    if (/https?:\/\/(?:localhost|127\.0\.0\.1):54321|sb_secret_[A-Za-z0-9_-]{12,}|arcadeFixture|beatCamera|motionleague-beat-strike|motionleague\.test|sourceMappingURL=data:/.test(code)) {
+      throw Error('Forbidden backend endpoint, secret marker, fixture or song storage code in ' + file);
     }
   }
 }
