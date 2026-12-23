@@ -26,6 +26,8 @@ for attempt in {1..60}; do
   sleep .25
 done
 MOTIONLEAGUE_URL=http://127.0.0.1:5173 MOTIONLEAGUE_FOUR_ACTIVITIES=1 MOTIONLEAGUE_ARCADE_FIXTURE=obstacle MOTIONLEAGUE_ALL_AUTO_ENTRY=1 node scripts/squat-browser-smoke.mjs
+# CI machines have no graphics card, so Chrome needs its software renderer and a small window.
+export MOTIONLEAGUE_CHROME_ARGS="--use-angle=swiftshader --enable-unsafe-swiftshader" MOTIONLEAGUE_VIEWPORT=800x600 MOTIONLEAGUE_STAGE_DETAIL=lite
 for scenario in routes keyboard camera loss tutorial rounds music; do
   MOTIONLEAGUE_URL=http://127.0.0.1:5173 node scripts/beat-strike-smoke.mjs "$scenario"
 done

@@ -10,6 +10,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 const scenario=process.argv[2] ?? 'keyboard', origin=process.env.MOTIONLEAGUE_URL ?? 'http://127.0.0.1:5173';
 const chrome=process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const shots=process.env.MOTIONLEAGUE_SCREENSHOTS;
+// A fixed level stops automatic detail changes, which would make graphics memory incomparable between rounds.
+const detail=process.env.MOTIONLEAGUE_STAGE_DETAIL;
 const [width,height]=(process.env.MOTIONLEAGUE_VIEWPORT ?? '1280x720').split('x').map(Number);
 const profile=await mkdtemp(join(tmpdir(),'motionleague-beat-'));
 const browser=spawn(chrome,['--headless=new','--no-first-run','--disable-dev-shm-usage','--mute-audio','--autoplay-policy=no-user-gesture-required',
@@ -42,7 +44,7 @@ async function shot(name) {
 async function open({settings={},excerpt,track='thorn-parade'}={}) {
   await send('Page.navigate',{url:origin+'/'});
   await until("document.querySelector('.poster')");
-  await run(`localStorage.setItem('motionleague.beat-strike.settings.v1',JSON.stringify(${JSON.stringify({input:'keyboard',difficulty:'standard',tutorialDone:true,lastTrack:track,...settings})}))`);
+  await run(`localStorage.setItem('motionleague.beat-strike.settings.v1',JSON.stringify(${JSON.stringify({input:'keyboard',difficulty:'standard',tutorialDone:true,lastTrack:track,...detail ? {quality:detail} : {},...settings})}))`);
   await run(`(async()=>{
     // Vite may add a version to module addresses, so use the exact ones the page imports.
     window.load=async name=>import((await (await fetch('/src/beat/index.tsx')).text()).match(new RegExp('"(/src/beat/'+name+'[^"]*)"'))?.[1]??'/src/beat/'+name);
@@ -171,7 +173,7 @@ const scenarios={
   },
   async rounds() {
     // Six short rounds with changing songs: nothing may pile up.
-    await open({excerpt:[34000,42000]});
+    await open({settings:{quality:detail ?? 'high'},excerpt:[34000,42000]});
     await run('hits()');
     const seen=[];
     for (let i=0;i<6;i++) {
@@ -194,7 +196,8 @@ const scenarios={
     }
     for (let i=0;i<3;i++) {
       assert.equal(seen[i].title,seen[i+3].title);
-      assert.ok(seen[i+3].geometries<=seen[i].geometries+1 && seen[i+3].textures<=seen[i].textures+1 && seen[i+3].programs<=seen[i].programs+1,'graphics memory is returned: '+JSON.stringify(seen));
+      // Shapes are counted when first drawn, so totals vary by a few. A stage left behind would add at least 45.
+      assert.ok(seen[i+3].geometries<=seen[i].geometries+5 && seen[i+3].textures<=seen[i].textures+1 && seen[i+3].programs<=seen[i].programs+1,'graphics memory is returned: '+JSON.stringify(seen));
     }
     assert.ok(seen.every(row=>row.sources===0 && row.scenes===2),JSON.stringify(seen));
     const stage=await run('(window.old=window.show,1)');
