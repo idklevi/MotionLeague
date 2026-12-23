@@ -23,21 +23,14 @@ export function ArcadeCover({rapid = false}: {rapid?: boolean}) {
 }
 
 export function PhysTrisCover() {
-  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="320" height="240" fill="#6900c8"/>
-    <g transform="translate(0 28) scale(1.142857)">
-    <path d="M0 32h280M0 64h280M0 96h280M0 128h280M40 0v160M80 0v160m40-160v160m40-160v160m40-160v160m40-160v160" stroke="#fff9ed" opacity=".24"/>
-    <g stroke="#18151b" strokeWidth="4" strokeLinejoin="round">
-      <path d="M84 34h27v27h54v27H84z" fill="#18151b" transform="translate(5 5)"/>
-      <path d="M84 34h27v27h54v27H84z" fill="#a7d82e"/>
-      <path d="M84 61h27v27m27-27v27" fill="none"/>
-      <path d="M151 99h28v-28h28v56h-56z" fill="#18151b" transform="translate(5 5)"/>
-      <path d="M151 99h28v-28h28v56h-56z" fill="#ffd900"/>
-      <path d="M179 99h28m-28 0v28" fill="none"/>
-      <path d="M46 104l8-14 8 14 15 8-15 8-8 14-8-14-15-8z" fill="#f50092"/>
-      <path d="M224 40l6-11 6 11 11 6-11 6-6 11-6-11-11-6z" fill="#fff9ed"/>
-    </g>
-    </g>
+  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true" stroke="#18151b" strokeLinejoin="round" strokeLinecap="round">
+    <rect width="320" height="240" fill="#6900c8" stroke="none"/>
+    <path d="M30 0v240M56 0v240M82 0v240M108 0v240M134 0v240M160 0v240M186 0v240M212 0v240M238 0v240M264 0v240M290 0v240" stroke="#fff9ed" opacity=".12" strokeWidth="2"/>
+    <path d="M186 74h78v82h-26v58h-26v-58h-26Z" fill="#fff9ed" opacity=".14" stroke="none"/>
+    <g strokeWidth="3"><path d="M186 50h26v26h-26Z" fill="#a855ff"/><path d="M190 55h18" stroke="#d9b3ff" strokeWidth="4"/><path d="M190 71h18" stroke="#7318d6" strokeWidth="4"/><path d="M212 50h26v26h-26Z" fill="#a855ff"/><path d="M216 55h18" stroke="#d9b3ff" strokeWidth="4"/><path d="M216 71h18" stroke="#7318d6" strokeWidth="4"/><path d="M238 50h26v26h-26Z" fill="#a855ff"/><path d="M242 55h18" stroke="#d9b3ff" strokeWidth="4"/><path d="M242 71h18" stroke="#7318d6" strokeWidth="4"/><path d="M212 76h26v26h-26Z" fill="#a855ff"/><path d="M216 81h18" stroke="#d9b3ff" strokeWidth="4"/><path d="M216 97h18" stroke="#7318d6" strokeWidth="4"/><path d="M4 208h26v26h-26Z" fill="#4c86ff"/><path d="M8 213h18" stroke="#b0caff" strokeWidth="4"/><path d="M8 229h18" stroke="#1f4fd1" strokeWidth="4"/><path d="M30 208h26v26h-26Z" fill="#4c86ff"/><path d="M34 213h18" stroke="#b0caff" strokeWidth="4"/><path d="M34 229h18" stroke="#1f4fd1" strokeWidth="4"/><path d="M56 208h26v26h-26Z" fill="#4c86ff"/><path d="M60 213h18" stroke="#b0caff" strokeWidth="4"/><path d="M60 229h18" stroke="#1f4fd1" strokeWidth="4"/><path d="M4 182h26v26h-26Z" fill="#4c86ff"/><path d="M8 187h18" stroke="#b0caff" strokeWidth="4"/><path d="M8 203h18" stroke="#1f4fd1" strokeWidth="4"/><path d="M82 208h26v26h-26Z" fill="#ffd900"/><path d="M86 213h18" stroke="#fff29a" strokeWidth="4"/><path d="M86 229h18" stroke="#d99a00" strokeWidth="4"/><path d="M108 208h26v26h-26Z" fill="#ffd900"/><path d="M112 213h18" stroke="#fff29a" strokeWidth="4"/><path d="M112 229h18" stroke="#d99a00" strokeWidth="4"/><path d="M82 182h26v26h-26Z" fill="#ffd900"/><path d="M86 187h18" stroke="#fff29a" strokeWidth="4"/><path d="M86 203h18" stroke="#d99a00" strokeWidth="4"/><path d="M108 182h26v26h-26Z" fill="#ffd900"/><path d="M112 187h18" stroke="#fff29a" strokeWidth="4"/><path d="M112 203h18" stroke="#d99a00" strokeWidth="4"/><path d="M134 208h26v26h-26Z" fill="#a7d82e"/><path d="M138 213h18" stroke="#dcf79a" strokeWidth="4"/><path d="M138 229h18" stroke="#6f9e0c" strokeWidth="4"/><path d="M160 208h26v26h-26Z" fill="#a7d82e"/><path d="M164 213h18" stroke="#dcf79a" strokeWidth="4"/><path d="M164 229h18" stroke="#6f9e0c" strokeWidth="4"/><path d="M160 182h26v26h-26Z" fill="#a7d82e"/><path d="M164 187h18" stroke="#dcf79a" strokeWidth="4"/><path d="M164 203h18" stroke="#6f9e0c" strokeWidth="4"/><path d="M186 182h26v26h-26Z" fill="#a7d82e"/><path d="M190 187h18" stroke="#dcf79a" strokeWidth="4"/><path d="M190 203h18" stroke="#6f9e0c" strokeWidth="4"/><path d="M238 208h26v26h-26Z" fill="#ff8a1f"/><path d="M242 213h18" stroke="#ffc98f" strokeWidth="4"/><path d="M242 229h18" stroke="#cc5800" strokeWidth="4"/><path d="M264 208h26v26h-26Z" fill="#ff8a1f"/><path d="M268 213h18" stroke="#ffc98f" strokeWidth="4"/><path d="M268 229h18" stroke="#cc5800" strokeWidth="4"/><path d="M290 208h26v26h-26Z" fill="#ff8a1f"/><path d="M294 213h18" stroke="#ffc98f" strokeWidth="4"/><path d="M294 229h18" stroke="#cc5800" strokeWidth="4"/><path d="M290 182h26v26h-26Z" fill="#ff8a1f"/><path d="M294 187h18" stroke="#ffc98f" strokeWidth="4"/><path d="M294 203h18" stroke="#cc5800" strokeWidth="4"/><path d="M30 182h26v26h-26Z" fill="#ff3fae"/><path d="M34 187h18" stroke="#ffb0dd" strokeWidth="4"/><path d="M34 203h18" stroke="#c4006f" strokeWidth="4"/><path d="M56 182h26v26h-26Z" fill="#ff3fae"/><path d="M60 187h18" stroke="#ffb0dd" strokeWidth="4"/><path d="M60 203h18" stroke="#c4006f" strokeWidth="4"/><path d="M30 156h26v26h-26Z" fill="#ff3fae"/><path d="M34 161h18" stroke="#ffb0dd" strokeWidth="4"/><path d="M34 177h18" stroke="#c4006f" strokeWidth="4"/><path d="M4 156h26v26h-26Z" fill="#ff3fae"/><path d="M8 161h18" stroke="#ffb0dd" strokeWidth="4"/><path d="M8 177h18" stroke="#c4006f" strokeWidth="4"/></g>
+    <g fill="none"><path d="M96 102 92 140M96 102l-34-8-8-38M96 102l34-8 8-38M92 140l-14 28M92 140l16 28" strokeWidth="21"/><path d="M96 102 92 140M96 102l-34-8-8-38M96 102l34-8 8-38M92 140l-14 28M92 140l16 28" stroke="#ffd900" strokeWidth="11"/></g>
+    <circle cx="96" cy="66" r="19" fill="#fff9ed" strokeWidth="5"/><path d="M77 63q3-21 23-18 14 3 14 18-10-8-19-8-9 0-18 8Z" fill="#18151b" strokeWidth="3"/>
+    <path d="M225 20v18m-22-10v10m44-10v10" stroke="#fff9ed" strokeWidth="5"/>
   </svg>;
 }
 

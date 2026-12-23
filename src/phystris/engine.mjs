@@ -5,14 +5,15 @@ export const shapes = [
   [[2,0],[0,1],[1,1],[2,1]]
 ];
 export const modes = {
-  classic: { name: 'Classic Motion', detail: 'Find your rhythm as gravity builds.', pace: 900 },
+  classic: { name: 'Classic', detail: 'Find your rhythm as gravity builds.', pace: 900 },
   chill: { name: 'Chill', detail: 'Slower drops and seated-friendly controls.', pace: 1550 },
   sprint: { name: 'Sprint', detail: 'Clear 20 lines against the clock.', pace: 950, goal: 20 },
   survival: { name: 'Survival', detail: 'New obstacles rise every 5 pieces.', pace: 740 },
-  daily: { name: 'Daily Challenge', detail: 'One shared seed each day. Clear 12 lines.', pace: 850, goal: 12 },
+  daily: { name: 'Daily', detail: 'One shared seed each day. Clear 12 lines.', pace: 850, goal: 12 },
   practice: { name: 'Practice', detail: 'Learn the controls without automatic gravity.', pace: Infinity },
   workout: { name: 'Workout', detail: 'Earn bonuses by mixing movements and line clears.', pace: 1100 }
 };
+export const LINES_PER_LEVEL = 6, SURVIVAL_RISE = 5, WORKOUT_MOVES = 8;
 export const dayKey = () => new Date().toISOString().slice(0, 10);
 export function hash(value) {
   let seed = 2166136261;
@@ -24,7 +25,9 @@ export class Game {
   constructor({ mode = 'classic', seed = Date.now(), width = 10, height = 20 } = {}) {
     Object.assign(this, { mode, width, height, board: Array.from({length: height}, () => Array(width).fill(0)),
       seed: seed >>> 0 || 1, score: 0, lines: 0, level: 1, combo: -1, placed: 0, elapsed: 0,
-      fall: 0, grounded: 0, resets: 0, held: null, usedHold: false, state: 'playing', queue: [], cleared: [], activity: 0 });
+      fall: 0, grounded: 0, resets: 0, held: null, usedHold: false, state: 'playing', queue: [], cleared: [], activity: 0,
+      // Read by the screen to animate the most recent lock. Nothing in the rules depends on it.
+      last: null });
     this.fill();
     this.spawn();
   }
@@ -110,23 +113,28 @@ export class Game {
     }
     for (const [cx,cy] of cells) this.board[y + cy][x + cx] = id + 1;
     this.cleared = [];
+    this.last = { id, cells: cells.map(([cx,cy]) => [x + cx, y + cy]), rows: [], risen: 0 };
     const remaining = this.board.filter((row,index) => {
       if (!row.every(Boolean)) return true;
       this.cleared.push(index);
+      this.last.rows.push(row);
       return false;
     });
     const count = this.cleared.length;
     this.board = [...Array.from({length: count}, () => Array(this.width).fill(0)), ...remaining];
     this.combo = count ? this.combo + 1 : -1;
     this.score += count ? (([0, 100, 300, 550, 850][count] ?? count * 250) + this.combo * 55) * this.level : 0;
-    if (count && this.mode === 'workout' && this.activity >= 8) {
+    if (count && this.mode === 'workout' && this.activity >= WORKOUT_MOVES) {
       this.score += 250;
-      this.activity -= 8;
+      this.activity -= WORKOUT_MOVES;
     }
     this.lines += count;
-    this.level = 1 + Math.floor(this.lines / 6);
+    this.level = 1 + Math.floor(this.lines / LINES_PER_LEVEL);
     this.placed++;
-    if (this.mode === 'survival' && this.placed % 5 === 0) this.garbage(1);
+    if (this.mode === 'survival' && this.placed % SURVIVAL_RISE === 0) {
+      this.garbage(1);
+      this.last.risen = 1;
+    }
     this.usedHold = false;
     if (modes[this.mode].goal && this.lines >= modes[this.mode].goal) this.state = 'won';
     if (this.state === 'playing') this.spawn();

@@ -31,3 +31,6 @@ export MOTIONLEAGUE_CHROME_ARGS="--use-angle=swiftshader --enable-unsafe-swiftsh
 for scenario in routes keyboard camera loss tutorial rounds music; do
   MOTIONLEAGUE_URL=http://127.0.0.1:5173 node scripts/beat-strike-smoke.mjs "$scenario"
 done
+for scenario in keyboard touch camera failures leave; do
+  MOTIONLEAGUE_URL=http://127.0.0.1:5173 node scripts/phystris-smoke.mjs "$scenario"
+done

@@ -6,7 +6,7 @@
 | Obstacle Run 3D models | Original work plus CC0 packs by Kay Lousberg and Quaternius. [Asset manifest](ASSET_ATTRIBUTIONS.md). |
 | Beat Strike | Original charts, music, stage geometry, shaders and drawings. Uses the Three.js r128 file already shipped with Obstacle Run (MIT). |
 | Three.js r128 and its GLTFLoader | MIT. Vendored license in `public/sprint/THREE-LICENSE.txt`. |
-| PhysTris authorized browser engine, gesture logic, renderer and effects | Reuse authorized by the project owner. [Provenance](PHYSTRIS.md). The unlicensed SherlockWalker source and assets were inspected and excluded. |
+| PhysTris authorized browser engine and gesture logic | Reuse authorized by the project owner. The board renderer, effects, screens, control figures and cover were redrawn for MotionLeague in December 2026. [Provenance](PHYSTRIS.md). The unlicensed SherlockWalker source and assets were inspected and excluded. |
 | Jake Gordon road projection and Mark Stent runner helper | MIT. [Source pins and notices](ARCADE_REUSE.md). |
 | Kenney Platformer Kit scene atlas | CC0, derived sprite sheet. [Asset notes](ARCADE_REUSE.md). |
 | MediaPipe Tasks Vision and Pose Landmarker Lite | Apache 2.0. [Source URLs, model digest and notices](../licenses/third-party.txt). The repository excludes generated WASM and the downloaded model. |

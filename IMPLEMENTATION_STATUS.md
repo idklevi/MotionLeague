@@ -1,5 +1,17 @@
 # Implementation status
 
+## PhysTris redesign
+
+- Status: PARTIAL. The redesign is built and passes its automated checks. Real camera play, phones and Safari are **NOT RUN**. Committed locally only. Not pushed or deployed.
+- The board fills the window, the landing spot is easy to see, and clears, combos, levels and a new best have their own feedback. The start, setup, pause and result screens are new, with layouts for desktop, tablet and phones both ways up. See [PhysTris](docs/PHYSTRIS.md#december-2026-redesign).
+- Held keys repeat faster, the board accepts touch gestures, and a camera run survives lost tracking, a hidden tab or an unplugged camera.
+- Rules, scores and leaderboard categories are unchanged. A test compares fixed games in all seven modes with results recorded from the previous engine. No migration was needed or applied.
+- `npx vitest run` passed 179 tests in 22 files. TypeScript and `npm run build` passed. An offline release built in a scratch copy, then played a keyboard round to its result with reduced motion on. These runs included the uncommitted Obstacle Run changes in this worktree.
+- `scripts/phystris-smoke.mjs` passed all five scenarios in headless Chrome and headless Firefox: keyboard, touch, camera, failures and leave. The camera scenarios use **synthetic** landmarks. The existing Chrome smoke passed.
+- Screens were reviewed at 1440×900, 768×1024, 390×844 and 844×390, and in Chrome at 1280×680, 1024×768, 320×568 and 667×375.
+- **NOT RUN**: real camera, sound by ear, real phones and tablets, Safari, screen readers, a hosted release build, GitHub's CI and the private PhysTris match, whose screen also changed.
+- Rollback: revert the PhysTris redesign commit. It does not touch the Obstacle Run work.
+
 ## Beat Strike
 
 - Status: PARTIAL. The game is built and passes its automated checks. Real camera play and listening are **NOT RUN**. Released on 23 December 2026 with the Obstacle Run upgrade, at the owner's request and before physical acceptance. Production serves commit [2ff6999](https://github.com/idklevi/MotionLeague/commit/2ff6999a8341dc34974cc95082e754859e28a2a3) as Worker version `566d53fa-3ecc-48e8-aaf8-099c3a89bcb3`, deployed directly with Wrangler because GitHub has no Cloudflare token. To remove only the public My Music, run `npx wrangler@4.173.0 rollback 469cb735-fda6-4061-88b6-a976ed27a210 --name motionleague`. Version `141a03ab-1249-435b-a9c6-ef4bfb9d1f05` is the site before Beat Strike.

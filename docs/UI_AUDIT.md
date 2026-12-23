@@ -23,7 +23,7 @@ Game screens: [before](media/ui-refinement/before-desktop-games.jpg), [after](me
 | Camera setup and calibration | REDESIGN | Status was spread across several places | One status panel, preview guide, progress and a way out |
 | Settings | REDESIGN | Unstyled controls and developer options in view | Audio and camera cards, switches, developer options folded away |
 | Push-up play screen | REDESIGN | Looked like a different product | Uses the shared fitness screen |
-| PhysTris screen | REDESIGN | Setup differed from other games, and controls fell off short screens | Shared setup, board sized to the window |
+| PhysTris screen | REDESIGN | Setup differed from other games, and controls fell off short screens | Shared setup, board sized to the window. Redesigned again in December 2026, see [PhysTris](PHYSTRIS.md#december-2026-redesign) |
 | Obstacle Run HUD, pause, tracking loss, results, gear and practice | REDESIGN | Wide score bar covered the course, and results mixed several offers | Full-screen stage, compact HUD, one result with one main action |
 | Keys, revives, mystery boxes, Lucky Spin, daily rewards, upgrade shop | RETIRED | Random and paid-style mechanics distracted from play | Removed from the interface, game host and scoring |
 
@@ -41,4 +41,4 @@ Characters, environments, hoverboards, coins, achievements and controls remain. 
 
 ## Not verified
 
-No screen reader, real phone, Safari, Firefox or real camera session was used. Landscape phones leave PhysTris with a small board.
+No screen reader, real phone, Safari, Firefox or real camera session was used.

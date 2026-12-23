@@ -200,7 +200,7 @@ function Catalogue({title, arcade = false}: {title: string; arcade?: boolean; fi
       </div>
     </article>}{arcade && <article className="activity-card">
       <PhysTrisCover/>
-      <div><h3>PhysTris</h3><p>Lean, reach and stack falling blocks.</p><p className="card-meta"><span className="chip">6 modes</span></p>
+      <div><h3>PhysTris</h3><p>Lean, reach and stack falling blocks.</p><p className="card-meta"><span className="chip">7 modes</span></p>
         <div className="controls mode-links"><a className="button primary" href="#phystris" aria-label="Play PhysTris">Play</a></div>
       </div>
     </article>}</div>

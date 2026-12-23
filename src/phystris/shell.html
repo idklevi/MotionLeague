@@ -1,14 +1,14 @@
-<section id="phystris-intro" class="challenge-intro arcade-intro">
-  <div><a href="#arcade">← Motion Arcade</a><h1>PhysTris</h1><p>Lean, reach and stack falling blocks. Clear full rows to score.</p>
-  <div class="entry-actions">
-    <label>Game mode <select id="phystris-mode"></select></label>
-    <p id="phystris-mode-detail"></p>
-    <label>Input method <select id="phystris-input"><option value="motion">Motion</option><option value="keyboard">Keyboard</option><option value="touch">Touch</option></select></label>
-    <div class="controls"><button id="phystris-start" class="primary play-cta">Play</button><button id="phystris-tutorial">Try gestures</button></div>
-    <div class="controls phystris-more"><button class="quiet" data-dialog="help">How to play</button><button class="quiet" data-dialog="scores">Records</button><button class="quiet" data-dialog="settings">Motion settings</button></div>
-  </div></div>
-  <div id="phystris-art"></div>
-  <div id="phystris-instructions"></div>
+<section id="phystris-intro" class="pt-intro" aria-label="PhysTris">
+  <div class="pt-title"><a href="#arcade">← Motion Arcade</a><h1>PhysTris</h1><p>Stack the blocks with your body. Fill a row to clear it.</p></div>
+  <div id="phystris-art" class="pt-art"></div>
+  <div class="pt-choices">
+    <fieldset class="pt-pick pt-inputs"><legend>Play with</legend><div id="phystris-inputs"></div></fieldset>
+    <fieldset class="pt-pick pt-modes"><legend>Mode</legend><div id="phystris-mode-list"></div></fieldset>
+    <p class="pt-detail"><span id="phystris-mode-detail"></span> <strong id="phystris-mode-best"></strong></p>
+  </div>
+  <div class="pt-go"><button id="phystris-start" class="primary play-cta">Play</button>
+    <div class="controls"><button id="phystris-tutorial">Try the moves</button><button class="quiet" data-dialog="scores">Records</button><button class="quiet" data-dialog="settings">Options</button></div></div>
+  <div class="pt-guide" data-guides></div>
 </section>
 
 <section id="phystris-setup" class="preview-set game-entry-preview" hidden aria-label="Camera setup">
@@ -16,42 +16,47 @@
     <div id="phystris-camera" class="squat-preview"><video id="phystris-video" autoplay muted playsinline hidden></video><p id="phystris-camera-placeholder" class="preview-placeholder">Camera off</p><div id="phystris-guide"></div></div>
   </div>
   <div class="preparation-panel"><div id="phystris-setup-view" class="phystris-setup-view"></div>
-    <div id="phystris-tutorial-panel" hidden><p>Lift just above shoulder height, with elbows bent.</p><div id="phystris-tutorial-instructions"></div><p id="phystris-tutorial-feedback" role="status"></p></div>
+    <div id="phystris-tutorial-panel" hidden><div id="phystris-tutorial-instructions"></div><p id="phystris-tutorial-feedback" role="status"></p></div>
     <div class="controls setup-actions"><button id="phystris-start-round" class="primary" hidden>Start round</button><button id="phystris-use-pose" hidden>Use current posture</button><button id="phystris-back" class="quiet">Back</button><button data-sound class="quiet">Sound off</button></div>
     <details id="phystris-diagnostics" class="diagnostics" hidden><summary>Advanced camera tools</summary><output id="phystris-camera-detail"></output><button id="phystris-recalibrate">Recalibrate</button></details>
   </div>
 </section>
 
-<section class="phystris-station" id="phystris-station" aria-label="PhysTris game" hidden>
-  <header class="game-hud"><div><span id="phystris-points-label">POINTS</span><div id="phystris-score-view"></div><output id="phystris-score" hidden>0</output></div>
-    <div class="phystris-gesture-hud"><span id="phystris-tracking" class="chip" role="status">Camera off</span><p id="phystris-gesture" role="status"></p></div>
-    <div id="phystris-versus" class="duel-board" hidden><span><b>Opponent</b><strong id="phystris-opponent-score">0</strong></span></div>
-    <div><span>LEVEL</span><strong id="phystris-level">01</strong></div>
-  </header>
-  <div class="phystris-layout">
-    <aside class="phystris-side"><section class="practice-panel"><h2>Hold</h2><canvas id="phystris-hold" width="90" height="43" aria-label="Held piece"></canvas></section>
-      <section class="practice-panel phystris-stats"><h2>Round</h2><p>Lines <strong id="phystris-lines">00</strong></p><p>Best <strong id="phystris-best">0</strong></p><p id="phystris-time">00:00</p><p id="phystris-combo"></p></section></aside>
-    <div class="phystris-playfield">
-      <div id="phystris-feedback"></div>
+<section class="pt-station" id="phystris-station" aria-label="PhysTris game" hidden>
+  <div class="pt-rail pt-left">
+    <div class="pt-card pt-score"><h2 id="phystris-points-label">Score</h2><div id="phystris-score-view"></div></div>
+    <div class="pt-card pt-level" id="phystris-level-card"><h2>Level</h2><strong id="phystris-level">1</strong><div id="phystris-level-pips" class="pt-pips" role="img"></div></div>
+    <div class="pt-card pt-hold" id="phystris-hold-card"><h2>Hold</h2><canvas id="phystris-hold" aria-label="Held piece"></canvas></div>
+    <dl class="pt-card pt-stats"><div><dt>Lines</dt><dd id="phystris-lines">0</dd></div><div><dt>Time</dt><dd id="phystris-time">00:00</dd></div><div id="phystris-best-row"><dt>Best</dt><dd id="phystris-best">0</dd></div></dl>
+    <div id="phystris-versus" class="pt-card pt-versus" hidden><h2>Opponent</h2><strong id="phystris-opponent-score">0</strong><canvas id="phystris-room-board" width="80" height="160" aria-label="Opponent board" hidden></canvas></div>
+  </div>
+  <div class="pt-well">
+    <div class="pt-board" id="phystris-frame">
       <canvas id="phystris-board" width="260" height="520" aria-label="Falling-block game board"></canvas>
-      <div id="phystris-overlay" class="phystris-overlay" aria-live="polite" hidden>
-        <p id="phystris-overlay-label" class="chip"></p><h2 id="phystris-overlay-title"></h2>
-        <p id="phystris-overlay-info"></p>
-        <div class="controls"><button id="phystris-play" class="primary"></button><button id="phystris-camera-play"></button></div>
+      <div id="phystris-award" class="pt-award" aria-live="polite" hidden></div>
+      <div id="phystris-overlay" class="pt-overlay" aria-live="polite" hidden>
+        <div id="phystris-count" class="countdown" hidden></div>
+        <div id="phystris-menu" class="pt-menu" hidden><h2 id="phystris-overlay-title"></h2><p id="phystris-overlay-info"></p>
+          <button id="phystris-play" class="primary">Resume</button><button id="phystris-camera-play">Play without camera</button>
+          <button id="phystris-restart" class="quiet">Restart</button><button data-sound class="quiet">Sound off</button><button id="phystris-exit" class="quiet">Quit</button></div>
       </div>
     </div>
-    <aside class="phystris-side"><section class="practice-panel"><h2>Next</h2><div class="previews"><canvas width="90" height="43" aria-label="Next piece"></canvas><canvas width="90" height="43" aria-label="Second upcoming piece"></canvas><canvas width="90" height="43" aria-label="Third upcoming piece"></canvas></div></section>
-      <div id="phystris-pip" class="phystris-pip" hidden></div>
-      <canvas id="phystris-room-board" width="80" height="160" aria-label="Opponent board" hidden></canvas></aside>
+    <div id="phystris-meter" class="pt-pips pt-meter" role="img" hidden></div>
   </div>
-  <div class="phystris-touch" aria-label="Game controls"><button data-action="left" aria-label="Move left">←</button><button data-action="right" aria-label="Move right">→</button><button data-action="ccw" aria-label="Rotate counterclockwise">↶</button><button data-action="cw" aria-label="Rotate clockwise">↷</button><button data-action="down" aria-label="Soft drop">↓</button><button data-action="drop" aria-label="Hard drop">⤓</button><button data-action="hold" aria-label="Hold piece">C</button></div>
-  <div class="game-controls"><p id="phystris-gesture-hint" hidden></p><button id="phystris-preview" class="quiet" hidden>Hide preview</button><button id="phystris-pause" class="quiet">Pause</button><button id="phystris-restart" class="quiet">Restart</button><button data-sound class="quiet">Sound off</button><button id="phystris-exit" class="quiet">Exit</button></div>
-
+  <div class="pt-rail pt-right">
+    <div class="pt-tools"><button id="phystris-pause" class="quiet" aria-label="Pause"><svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button><button data-sound="icon" class="quiet"><svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4V5L7 9Z" fill="currentColor"/><path class="pt-on" d="M16 8.5q3 3.5 0 7M19 5.5q5.5 6.5 0 13"/><path class="pt-off" d="m16 9 6 6m0-6-6 6"/></svg></button><button id="phystris-leave" class="quiet" hidden>Leave</button></div>
+    <div class="pt-card pt-next"><h2>Next</h2><div class="previews"><canvas aria-label="Next piece"></canvas><canvas aria-label="Second upcoming piece"></canvas><canvas aria-label="Third upcoming piece"></canvas></div></div>
+    <div id="phystris-pip" class="pt-card pt-camera" hidden><div id="phystris-pip-view"></div><div id="phystris-lean" class="pt-lean" aria-hidden="true"><i></i></div><p id="phystris-tracking" role="status"></p><button id="phystris-preview" class="quiet" aria-pressed="true">Hide video</button></div>
+    <div class="pt-guide pt-play-guide" data-guides></div>
+  </div>
+  <div class="pt-pads" aria-label="Touch controls"><div id="phystris-pads-left"></div><div id="phystris-pads-right"></div></div>
 </section>
 
-<section id="phystris-results" class="results-frame" aria-label="Results" hidden>
-  <div class="score-ticket"><header><h1 id="phystris-result-title"></h1><span class="chip">Casual</span></header>
-    <div id="phystris-record-feedback"></div><p id="phystris-result-score" class="result-count"></p><p class="result-unit">points</p><dl class="result-facts" id="phystris-result-detail"></dl><div id="phystris-casual-result"></div>
+<section id="phystris-results" class="results-frame" aria-labelledby="phystris-result-title" tabindex="-1" hidden>
+  <div class="score-ticket"><header><h1 id="phystris-result-title"></h1><span class="chip" id="phystris-result-mode"></span></header>
+    <div class="pt-result"><canvas id="phystris-result-board" aria-label="Final board"></canvas>
+      <div><p id="phystris-result-score" class="result-count"></p><p class="result-unit">points</p><p id="phystris-result-best" class="pt-stamp"></p></div></div>
+    <dl class="result-facts" id="phystris-result-detail"></dl><p id="phystris-result-note" class="board-note"></p><div id="phystris-casual-result"></div>
     <div class="result-actions"><button id="phystris-replay" class="primary">Play again</button><button id="phystris-modes">Change mode</button><a class="button quiet" href="#rankings?game=phystris">Leaderboard</a></div></div>
 </section>
 
@@ -61,4 +66,4 @@
   <div class="controls"><button id="phystris-room-create" class="primary">Create room</button><label>Room code <input id="phystris-room-code" maxlength="8"></label><button id="phystris-room-join">Join</button><button id="phystris-camera-toggle" hidden>Enable camera</button><button id="phystris-room-ready">Ready</button><button id="phystris-room-start" class="primary">Start match</button><button id="phystris-room-copy">Copy invitation</button><button id="phystris-room-rematch" class="primary">Rematch</button><button id="phystris-room-leave">Leave</button></div>
 </details>
 <div class="controls" id="phystris-developer" hidden><button id="phystris-gesture-diagnostics">Gesture diagnostics</button></div>
-<dialog class="camera-recovery" id="phystris-dialog"><div class="controls"><h2 id="phystris-dialog-title"></h2><button id="phystris-close" aria-label="Close dialog">×</button></div><div id="phystris-dialog-content"></div></dialog>
+<dialog class="camera-recovery" id="phystris-dialog"><div class="controls pt-dialog-head"><h2 id="phystris-dialog-title"></h2><button id="phystris-close" class="quiet" aria-label="Close dialog">×</button></div><div id="phystris-dialog-content"></div></dialog>
