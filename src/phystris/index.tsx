@@ -2,7 +2,7 @@ import {CasualResult,useCasualScore} from '../casual';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {PhysTrisCover} from '../arcade-art';
-import {CameraRecovery} from '../game-entry';
+import {CameraRecovery,PreviewGuide,SetupStatus} from '../game-entry';
 import {ScoreFeedback,ScoreValue,useScoreFeedback} from '../score-feedback';
 import {mount} from './app.mjs';
 import shell from './shell.html?raw';
@@ -37,6 +37,7 @@ export default function PhysTris({chrome}:{chrome:ReactNode}) {
   const [host,setHost]=useState<HTMLElement>();
   const [playing,setPlaying]=useState(false);
   const [score,setScore]=useState(0);
+  const [setup,setSetup]=useState<{loaded:boolean;waiting:boolean;tracking:boolean;ready:boolean;cue:string}>();
   const [error,setError]=useState<{message:string;retry:()=>void;back:()=>void}>();
   const {emit,clear,events}=useScoreFeedback();
   const casual=useCasualScore(()=>void emit(String(sequence.current++),'record'));
@@ -45,7 +46,7 @@ export default function PhysTris({chrome}:{chrome:ReactNode}) {
     if (!current) return;
     setHost(current);
     return mount(current,{
-      score:setScore,playing:setPlaying,clear,
+      setup:setSetup,score:setScore,playing:setPlaying,clear,
       startCasual:(mode,input)=>casual.start(mode?'casual-phystris-'+mode+'-'+input+'-v1':undefined),
       finishCasual:(mode,input,score)=>casual.finish(score,undefined,'casual-phystris-'+mode+'-'+input+'-v1'),
       points:points=>void emit(String(sequence.current++),'points',false,points),
@@ -57,7 +58,10 @@ export default function PhysTris({chrome}:{chrome:ReactNode}) {
     const target=host?.querySelector('#phystris-'+id);
     return target ? createPortal(element,target) : null;
   };
-  return <>{!playing && chrome}<main ref={root} className="wrap challenge phystris" tabIndex={-1} dangerouslySetInnerHTML={markup}/>
+  return <>{!playing && !setup && chrome}<main ref={root} className={'phystris '+(playing?'phystris-playing':setup?'game-preparing':'wrap challenge')} tabIndex={-1} dangerouslySetInnerHTML={markup}/>
+    {setup && portal('setup-view',<SetupStatus {...setup} kicker={setup.ready?'Practice':'Get ready'} readyText="Try each move."
+      guide="Face the camera with your shoulders and hands in view."/>)}
+    {setup && portal('guide',<PreviewGuide live={setup.loaded} waiting={setup.waiting} tracking={setup.tracking} ready={setup.ready} stance="upper"/>)}
     {portal('art',<PhysTrisCover/>)}
     {portal('instructions',<MotionGuide/>)}
     {portal('tutorial-instructions',<MotionGuide check/>)}

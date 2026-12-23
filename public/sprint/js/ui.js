@@ -126,23 +126,16 @@ class UIManager {
     this.startScreen = document.getElementById('start-screen');
     this.gameoverScreen = document.getElementById('gameover-screen');
     this.pauseScreen = document.getElementById('pause-screen');
-    this.reviveModal = document.getElementById('revive-modal');
 
     // Modals
-    this.shopModal = document.getElementById('shop-modal');
     this.skinsModal = document.getElementById('skins-modal');
     this.boardsModal = document.getElementById('boards-modal');
     this.missionsModal = document.getElementById('missions-modal');
     this.helpModal = document.getElementById('help-modal');
     this.settingsModal = document.getElementById('settings-modal');
     this.installModal = document.getElementById('install-modal');
-    this.dailyModal = document.getElementById('daily-rewards-modal');
-    this.spinModal = document.getElementById('spin-wheel-modal');
     this.achievementsModal = document.getElementById('achievements-modal');
-    this.mysteryModal = document.getElementById('mystery-box-modal');
 
-    this.wheelRotation = 0;
-    this.isWheelSpinning = false;
     this._lastRunStats = { score: 0, coins: 0, distance: 0 };
 
     // 3D Model Previewers
@@ -152,13 +145,11 @@ class UIManager {
     this.hudScore = document.getElementById('hud-score');
     this.hudHighscore = document.getElementById('hud-highscore');
     this.hudCoins = document.getElementById('hud-coins');
-    this.hudKeys = document.getElementById('hud-keys');
     this.multiplierBadge = document.getElementById('multiplier-badge');
 
     // Dirty-checking cache for HUD updates to prevent 60FPS DOM thrashing
     this._lastScore = -1;
     this._lastCoins = -1;
-    this._lastKeys = -1;
     this._lastHighscore = -1;
     this._lastMult = -1;
 
@@ -173,10 +164,6 @@ class UIManager {
     this.jetpackFill = document.getElementById('jetpack-fill');
     this.sneakersBar = document.getElementById('sneakers-bar');
     this.sneakersFill = document.getElementById('sneakers-fill');
-
-    // Revive elements
-    this.reviveCountdown = document.getElementById('revive-countdown');
-    this.reviveInterval = null;
 
     // PWA Install Elements
     this.deferredPrompt = null;
@@ -419,24 +406,9 @@ class UIManager {
       this.game.quitToMenu();
     });
 
-    // Game Over Buttons
-    const btnGameoverRevive = document.getElementById('btn-gameover-revive');
-    if (btnGameoverRevive) {
-      attachFastButton(btnGameoverRevive, () => {
-        Audio.playButtonClick();
-        this.handleRevive();
-      });
-    }
-
     attachFastButton('btn-restart', () => {
       Audio.playButtonClick();
       this.game.startGame();
-    });
-
-    attachFastButton('btn-go-shop', () => {
-      Audio.playButtonClick();
-      this.showModal(this.shopModal);
-      this.renderShop();
     });
 
     attachFastButton('btn-go-menu', () => {
@@ -445,11 +417,6 @@ class UIManager {
     });
 
     // Main Menu / Home Screen Subway Surfers Floating Docks
-    attachFastButton('btn-open-shop', () => {
-      Audio.playButtonClick();
-      this.showModal(this.shopModal);
-      this.renderShop();
-    });
     attachFastButton('btn-open-skins', () => {
       Audio.playButtonClick();
       this.showModal(this.skinsModal);
@@ -475,38 +442,10 @@ class UIManager {
       this.showModal(this.helpModal);
     });
 
-    // Retention Features Modals: Daily Rewards, Spin Wheel, Trophies, Mystery Box
-    attachFastButton('btn-open-daily', () => {
-      Audio.playButtonClick();
-      this.showModal(this.dailyModal);
-      this.renderDailyRewards();
-    });
-    attachFastButton('btn-open-spin', () => {
-      Audio.playButtonClick();
-      this.showModal(this.spinModal);
-      this.initSpinWheel();
-    });
     attachFastButton('btn-open-achievements', () => {
       Audio.playButtonClick();
       this.showModal(this.achievementsModal);
       this.renderAchievements();
-    });
-    attachFastButton('btn-claim-daily', () => {
-      this.claimDailyRewardAction();
-    });
-    attachFastButton('btn-spin-action', () => {
-      this.spinWheelAction();
-    });
-    attachFastButton('btn-open-box-action', () => {
-      this.openMysteryBoxAction();
-    });
-    attachFastButton('mystery-box-graphic', () => {
-      this.openMysteryBoxAction();
-    });
-    attachFastButton('btn-gameover-mystery', () => {
-      Audio.playButtonClick();
-      this.showModal(this.mysteryModal);
-      this.renderMysteryBoxModal();
     });
     attachFastButton('btn-share-score', () => {
       Audio.playButtonClick();
@@ -555,7 +494,6 @@ class UIManager {
     }
 
     // Close Modals
-    document.getElementById('btn-close-shop')?.addEventListener('click', () => this.hideModal(this.shopModal));
     document.getElementById('btn-close-skins')?.addEventListener('click', () => {
       this.hideModal(this.skinsModal);
       this.updateHomeCharacterCard();
@@ -569,10 +507,7 @@ class UIManager {
     document.getElementById('btn-close-settings')?.addEventListener('click', () => this.hideModal(this.settingsModal));
     document.getElementById('btn-close-settings-bottom')?.addEventListener('click', () => this.hideModal(this.settingsModal));
     document.getElementById('btn-close-install')?.addEventListener('click', () => this.hideModal(this.installModal));
-    document.getElementById('btn-close-daily')?.addEventListener('click', () => this.hideModal(this.dailyModal));
-    document.getElementById('btn-close-spin')?.addEventListener('click', () => this.hideModal(this.spinModal));
     document.getElementById('btn-close-achievements')?.addEventListener('click', () => this.hideModal(this.achievementsModal));
-    document.getElementById('btn-close-mystery')?.addEventListener('click', () => this.hideModal(this.mysteryModal));
 
     // Install Modal Platform Tabs
     const tabButtons = document.querySelectorAll('.install-tab-btn');
@@ -588,20 +523,6 @@ class UIManager {
     if (btnModalInstallAction) {
       btnModalInstallAction.addEventListener('click', () => {
         this.triggerNativeInstallPrompt();
-      });
-    }
-
-    // Revive Actions
-    const btnReviveAction = document.getElementById('btn-revive-action');
-    if (btnReviveAction) {
-      btnReviveAction.addEventListener('click', () => {
-        this.handleRevive();
-      });
-    }
-    const btnReviveSkip = document.getElementById('btn-revive-skip');
-    if (btnReviveSkip) {
-      btnReviveSkip.addEventListener('click', () => {
-        this.endReviveCountdown(false);
       });
     }
   }
@@ -693,8 +614,6 @@ class UIManager {
       this.startScreen, 
       this.gameoverScreen, 
       this.pauseScreen, 
-      this.reviveModal,
-      this.shopModal,
       this.skinsModal,
       this.missionsModal,
       this.helpModal,
@@ -770,12 +689,6 @@ class UIManager {
     if (this._lastHighscore !== highScore) {
       this._lastHighscore = highScore;
       if (this.hudHighscore) this.hudHighscore.textContent = highScore;
-    }
-
-    const totalKeys = Storage.getTotalKeys();
-    if (this._lastKeys !== totalKeys) {
-      this._lastKeys = totalKeys;
-      if (this.hudKeys) this.hudKeys.textContent = totalKeys;
     }
 
     const effectiveMult = multiplier * (player.hasMultiplier ? 2 : 1);
@@ -875,104 +788,7 @@ class UIManager {
     }
   }
 
-  // --- BULLETPROOF KEY REVIVE MODAL COUNTDOWN (Progression: 2, 4, 6, 8... keys) ---
-  startReviveOffer(score, coins, distance, neededKeys = 2, onRevive, onSkip) {
-    this.onReviveCallback = onRevive;
-    this.onSkipCallback = onSkip;
-    this.currentNeededKeys = neededKeys;
-
-    this.showHUD(false);
-
-    let countdown = 5;
-    if (this.reviveCountdown) this.reviveCountdown.textContent = countdown;
-
-    const userKeys = Storage.getTotalKeys();
-    const btnAction = document.getElementById('btn-revive-action');
-    if (btnAction) {
-      btnAction.innerHTML = `<span>🗝️ REVIVE (${this.currentNeededKeys} KEYS)</span>`;
-      btnAction.onclick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.handleRevive();
-      };
-      btnAction.ontouchstart = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.handleRevive();
-      };
-      btnAction.onpointerdown = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.handleRevive();
-      };
-    }
-
-    const btnSkip = document.getElementById('btn-revive-skip');
-    if (btnSkip) {
-      btnSkip.onclick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.endReviveCountdown(false);
-      };
-      btnSkip.ontouchstart = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.endReviveCountdown(false);
-      };
-    }
-
-    this.showScreen(this.reviveModal);
-
-    if (this.reviveInterval) clearInterval(this.reviveInterval);
-    this.reviveInterval = setInterval(() => {
-      countdown--;
-      if (this.reviveCountdown) this.reviveCountdown.textContent = countdown;
-      if (countdown <= 0) {
-        this.endReviveCountdown(false);
-      }
-    }, 1000);
-  }
-
-  handleRevive() {
-    const cost = this.currentNeededKeys || 2;
-    const totalKeys = Storage.getTotalKeys();
-
-    if (totalKeys >= cost) {
-      if (this.reviveInterval) {
-        clearInterval(this.reviveInterval);
-        this.reviveInterval = null;
-      }
-      Storage.spendKeys(cost);
-      this.showScreen(null);
-      this.showHUD(true);
-      if (typeof Audio !== 'undefined' && Audio.playRevive) Audio.playRevive();
-
-      if (this.onReviveCallback) {
-        this.onReviveCallback();
-      } else {
-        this.game.revivePlayer();
-      }
-    } else {
-      this.showToast(`❌ NEED ${cost} KEYS! (YOU HAVE: ${totalKeys} 🗝️)`);
-    }
-  }
-
-  endReviveCountdown(didRevive = false) {
-    if (this.reviveInterval) {
-      clearInterval(this.reviveInterval);
-      this.reviveInterval = null;
-    }
-    if (!didRevive) {
-      if (this.onSkipCallback) {
-        this.onSkipCallback();
-      } else {
-        this.showGameOver(this.game.score, this.game.coins, this.game.distance, this.currentNeededKeys);
-      }
-    }
-  }
-
-  showGameOver(score, coinsEarned, distance, neededKeys = 2) {
-    this.currentNeededKeys = neededKeys;
+  showGameOver(score, coinsEarned, distance) {
     const isNewHigh = Storage.setHighScore(score);
     Storage.addCoins(coinsEarned);
 
@@ -992,38 +808,7 @@ class UIManager {
       newRecordEl.classList.add('hidden');
     }
 
-    // Direct gameover revive binding
-    const btnGameOverRevive = document.getElementById('btn-gameover-revive');
-    if (btnGameOverRevive) {
-      btnGameOverRevive.innerHTML = `<span>🗝️ REVIVE & CONTINUE (${this.currentNeededKeys} KEYS)</span>`;
-      btnGameOverRevive.onclick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.handleRevive();
-      };
-      btnGameOverRevive.ontouchstart = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.handleRevive();
-      };
-    }
-
     this._lastRunStats = { score: Math.floor(score), coins: coinsEarned, distance: Math.floor(distance) };
-
-    // Surprise Mystery Box Drop on Good Runs
-    if (distance > 350 || Math.random() < 0.35) {
-      if (Storage.addMysteryBoxes) Storage.addMysteryBoxes(1);
-    }
-    const mysteryCount = Storage.getMysteryBoxes ? Storage.getMysteryBoxes() : 0;
-    const btnMystery = document.getElementById('btn-gameover-mystery');
-    if (btnMystery) {
-      if (mysteryCount > 0) {
-        btnMystery.classList.remove('hidden');
-        btnMystery.innerHTML = `<span>📦 OPEN MYSTERY CRATE (${mysteryCount} WAITING)</span>`;
-      } else {
-        btnMystery.classList.add('hidden');
-      }
-    }
 
     this.showHUD(false);
     this.showScreen(this.gameoverScreen);
@@ -1037,20 +822,11 @@ class UIManager {
     const coinsEl = document.getElementById('menu-coins');
     if (coinsEl) coinsEl.textContent = Storage.getTotalCoins();
 
-    const keysEl = document.getElementById('menu-keys');
-    if (keysEl) keysEl.textContent = Storage.getTotalKeys();
-
-    const hudKeysEl = document.getElementById('hud-keys');
-    if (hudKeysEl) hudKeysEl.textContent = Storage.getTotalKeys();
-
     const skinsCoinsEl = document.getElementById('skins-coins-display');
     if (skinsCoinsEl) skinsCoinsEl.textContent = Storage.getTotalCoins();
 
     const boardsCoinsEl = document.getElementById('boards-coins-display');
     if (boardsCoinsEl) boardsCoinsEl.textContent = Storage.getTotalCoins();
-
-    const shopCoinsEl = document.getElementById('shop-coins-display');
-    if (shopCoinsEl) shopCoinsEl.textContent = Storage.getTotalCoins();
 
     this.updateWordHuntUI();
 
@@ -1065,100 +841,11 @@ class UIManager {
       }
     }
 
-    // Daily Gifts Badge
-    const dailyBadge = document.getElementById('daily-badge');
-    if (dailyBadge && Storage.getDailyRewardsData) {
-      const dData = Storage.getDailyRewardsData();
-      if (dData.canClaim) dailyBadge.classList.remove('hidden');
-      else dailyBadge.classList.add('hidden');
-    }
-
-    // Lucky Spin Badge
-    const spinBadge = document.getElementById('spin-badge');
-    if (spinBadge && Storage.getSpinWheelData) {
-      const sData = Storage.getSpinWheelData();
-      if (sData.canFreeSpin) spinBadge.classList.remove('hidden');
-      else spinBadge.classList.add('hidden');
-    }
-
     // Achievements Badge
     const achBadge = document.getElementById('ach-badge');
     if (achBadge && this.hasUnclaimedAchievements) {
       if (this.hasUnclaimedAchievements()) achBadge.classList.remove('hidden');
       else achBadge.classList.add('hidden');
-    }
-  }
-
-  // --- SHOP & UPGRADES RENDERER ---
-  renderShop() {
-    const totalCoins = Storage.getTotalCoins();
-    const shopDisplay = document.getElementById('shop-coins-display');
-    if (shopDisplay) shopDisplay.textContent = totalCoins;
-
-    // Also show key balance in shop header
-    const shopKeysDisplay = document.getElementById('shop-keys-display');
-    if (shopKeysDisplay) shopKeysDisplay.textContent = Storage.getTotalKeys();
-
-    const types = ['magnet', 'multiplier', 'hoverboard', 'jetpack', 'sneakers'];
-    types.forEach(type => {
-      const level = Storage.getUpgradeLevel(type);
-      const dotsContainer = document.getElementById(type + '-level-dots');
-      if (dotsContainer) {
-        dotsContainer.innerHTML = '';
-        for (let i = 1; i <= 5; i++) {
-          const dot = document.createElement('span');
-          dot.className = 'dot' + (i <= level ? ' active' : '');
-          dotsContainer.appendChild(dot);
-        }
-      }
-
-      const btn = document.getElementById('btn-upgrade-' + type);
-      if (btn) {
-        if (level >= 5) {
-          btn.classList.add('maxed');
-          btn.innerHTML = '<span>MAX LEVEL</span>';
-        } else {
-          btn.classList.remove('maxed');
-          const cost = Storage.getUpgradeCost(type, level);
-          btn.innerHTML = `<span class="price-val">${cost} C</span><span class="buy-label">UPGRADE</span>`;
-          btn.onclick = () => this.handleUpgrade(type);
-        }
-      }
-    });
-
-    // Key Bundle Buy Button
-    const btnBuyKeys = document.getElementById('btn-buy-keys');
-    if (btnBuyKeys) {
-      btnBuyKeys.onclick = () => this.handleBuyKeys();
-    }
-  }
-
-  handleUpgrade(type) {
-    const level = Storage.getUpgradeLevel(type);
-    if (level >= 5) return;
-
-    const cost = Storage.getUpgradeCost(type, level);
-    if (Storage.spendCoins(cost)) {
-      Audio.playPowerUp();
-      Storage.setUpgradeLevel(type, level + 1);
-      this.renderShop();
-      this.refreshMenuStats();
-    } else {
-      alert('Not enough coins! Keep sprinting to earn more coins.');
-    }
-  }
-
-  handleBuyKeys() {
-    const KEY_BUNDLE_COST = 150;
-    const KEY_BUNDLE_AMOUNT = 3;
-    if (Storage.spendCoins(KEY_BUNDLE_COST)) {
-      Storage.addKeys(KEY_BUNDLE_AMOUNT);
-      if (typeof Audio !== 'undefined' && Audio.playPowerUp) Audio.playPowerUp();
-      this.showToast(`🗝️ BOUGHT ${KEY_BUNDLE_AMOUNT} REVIVE KEYS! (Total: ${Storage.getTotalKeys()})`);
-      this.renderShop();
-      this.refreshMenuStats();
-    } else {
-      this.showToast(`❌ NOT ENOUGH COINS! Need ${KEY_BUNDLE_COST} coins for 3 keys.`);
     }
   }
 
@@ -1498,277 +1185,22 @@ class UIManager {
 
   // ===================================================
   // RETENTION & ENGAGEMENT FEATURES
-  // Daily Rewards, Spin Wheel, Trophies, Mystery Box, Share
+  // Trophies and share
   // ===================================================
-
-  // --- 1. DAILY LOGIN REWARDS CALENDAR (7-DAY STREAK) ---
-  renderDailyRewards() {
-    const container = document.getElementById('daily-streak-container');
-    const claimBtn = document.getElementById('btn-claim-daily');
-    const claimBtnText = document.getElementById('daily-claim-btn-text');
-    if (!container || !Storage.getDailyRewardsData) return;
-
-    const data = Storage.getDailyRewardsData();
-    const streakDay = data.streak || 1;
-    const claimedToday = data.claimedToday;
-
-    const schedule = [
-      { day: 1, icon: '🪙', reward: '250 Coins' },
-      { day: 2, icon: '🪙', reward: '500 Coins' },
-      { day: 3, icon: '🗝️', reward: '1 Key' },
-      { day: 4, icon: '🪙', reward: '1,000 Coins' },
-      { day: 5, icon: '📦', reward: '1 Mystery Box' },
-      { day: 6, icon: '🗝️', reward: '3 Keys' },
-      { day: 7, icon: '🎁', reward: '3,000 C + 5 Keys', super: true }
-    ];
-
-    container.innerHTML = '';
-    schedule.forEach(item => {
-      const card = document.createElement('div');
-      let statusClass = '';
-      let badgeText = '';
-
-      if (item.day < streakDay || (item.day === streakDay && claimedToday)) {
-        statusClass = 'claimed';
-        badgeText = 'CLAIMED ✓';
-      } else if (item.day === streakDay && !claimedToday) {
-        statusClass = 'today';
-        badgeText = 'READY!';
-      } else {
-        statusClass = 'locked';
-        badgeText = 'LOCKED';
-      }
-
-      card.className = `daily-card ${item.super ? 'day-7-super' : ''} ${statusClass}`;
-      card.innerHTML = `
-        <span class="daily-card-day">DAY ${item.day}</span>
-        <span class="daily-card-icon">${item.icon}</span>
-        <span class="daily-card-reward">${item.reward}</span>
-        <span class="daily-card-badge">${badgeText}</span>
-      `;
-      container.appendChild(card);
-    });
-
-    if (claimBtn) {
-      if (data.canClaim) {
-        claimBtn.disabled = false;
-        if (claimBtnText) claimBtnText.textContent = `🎁 CLAIM DAY ${streakDay} REWARD!`;
-      } else {
-        claimBtn.disabled = true;
-        if (claimBtnText) claimBtnText.textContent = `COME BACK TOMORROW FOR DAY ${streakDay >= 7 ? 1 : streakDay + 1}`;
-      }
-    }
-  }
-
-  claimDailyRewardAction() {
-    if (!Storage.getDailyRewardsData || !Storage.claimDailyReward) return;
-    const data = Storage.getDailyRewardsData();
-    if (!data.canClaim) return;
-
-    const streak = data.streak || 1;
-    const reward = Storage.claimDailyReward(streak);
-    if (Audio.playClaimReward) Audio.playClaimReward();
-
-    this.showToast(`🎁 CLAIMED DAY ${streak}: ${reward.label}!`);
-    this.refreshMenuStats();
-    this.renderDailyRewards();
-  }
-
-  // --- 2. LUCKY SPIN WHEEL ---
-  initSpinWheel() {
-    this.spinSectors = [
-      { label: '200 COINS', icon: '🪙', type: 'coins', amount: 200, bg: '#fef08a', color: '#854d0e' },
-      { label: '1 KEY', icon: '🗝️', type: 'keys', amount: 1, bg: '#fed7aa', color: '#9a3412' },
-      { label: '500 COINS', icon: '🪙', type: 'coins', amount: 500, bg: '#bbf7d0', color: '#166534' },
-      { label: 'MYSTERY', icon: '📦', type: 'mystery', amount: 1, bg: '#ddd6fe', color: '#5b21b6' },
-      { label: '1,000 COINS', icon: '🪙', type: 'coins', amount: 1000, bg: '#fef08a', color: '#854d0e' },
-      { label: '2 KEYS', icon: '🗝️', type: 'keys', amount: 2, bg: '#fbcfe8', color: '#9d174d' },
-      { label: '300 COINS', icon: '🪙', type: 'coins', amount: 300, bg: '#bae6fd', color: '#075985' },
-      { label: 'JACKPOT!', icon: '💎', type: 'jackpot', coins: 2000, keys: 3, bg: '#fed7aa', color: '#9a3412' }
-    ];
-
-    this.drawSpinWheel(this.wheelRotation || 0);
-    this.updateSpinWheelStatus();
-  }
-
-  updateSpinWheelStatus() {
-    const sData = Storage.getSpinWheelData ? Storage.getSpinWheelData() : { canFreeSpin: true };
-    const banner = document.getElementById('spin-wheel-status');
-    const spinBtn = document.getElementById('btn-spin-action');
-    const spinBtnText = document.getElementById('spin-btn-text');
-
-    if (banner) {
-      banner.textContent = sData.canFreeSpin ? '🎡 1 FREE DAILY SPIN READY!' : '⚡ 200 COINS PER EXTRA SPIN';
-    }
-    if (spinBtnText) {
-      spinBtnText.textContent = sData.canFreeSpin ? '🎡 SPIN NOW (FREE)' : '🎡 SPIN (200 COINS)';
-    }
-    if (spinBtn) {
-      spinBtn.disabled = this.isWheelSpinning;
-    }
-  }
-
-  drawSpinWheel(angleOffset = 0) {
-    const canvas = document.getElementById('spin-wheel-canvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const width = canvas.width;
-    const height = canvas.height;
-    const centerX = width / 2;
-    const centerY = height / 2;
-    const radius = width / 2 - 8;
-    const count = this.spinSectors ? this.spinSectors.length : 8;
-    const arc = (Math.PI * 2) / count;
-
-    ctx.clearRect(0, 0, width, height);
-
-    // Draw Outer Rim
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius + 4, 0, Math.PI * 2);
-    ctx.fillStyle = '#1e293b';
-    ctx.fill();
-    ctx.restore();
-
-    // Draw Sectors
-    for (let i = 0; i < count; i++) {
-      const sector = this.spinSectors[i];
-      const startAngle = angleOffset + i * arc;
-      const endAngle = startAngle + arc;
-
-      ctx.beginPath();
-      ctx.moveTo(centerX, centerY);
-      ctx.arc(centerX, centerY, radius, startAngle, endAngle);
-      ctx.closePath();
-      ctx.fillStyle = sector.bg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-
-      // Sector Text & Icon
-      ctx.save();
-      ctx.translate(centerX, centerY);
-      ctx.rotate(startAngle + arc / 2);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = sector.color;
-      ctx.font = 'bold 11px Fredoka, sans-serif';
-      ctx.fillText(`${sector.icon} ${sector.label}`, radius - 16, 4);
-      ctx.restore();
-    }
-
-    // Draw Center Hub Pin
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, 24, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#0284c7';
-    ctx.stroke();
-
-    ctx.fillStyle = '#0284c7';
-    ctx.font = 'bold 13px Fredoka, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('SPIN', centerX, centerY);
-  }
-
-  spinWheelAction() {
-    if (this.isWheelSpinning) return;
-    const sData = Storage.getSpinWheelData ? Storage.getSpinWheelData() : { canFreeSpin: true };
-
-    if (sData.canFreeSpin) {
-      Storage.useFreeSpin();
-    } else {
-      if (!Storage.spendCoins(200)) {
-        alert('Need 200 coins to spin again! Keep sprinting to earn coins.');
-        return;
-      }
-      this.refreshMenuStats();
-    }
-
-    this.isWheelSpinning = true;
-    const spinBtn = document.getElementById('btn-spin-action');
-    if (spinBtn) spinBtn.disabled = true;
-
-    const count = this.spinSectors.length;
-    const arc = (Math.PI * 2) / count;
-
-    // Pick target sector with weighted roll
-    const targetIndex = Math.floor(Math.random() * count);
-    const extraRotations = 5 + Math.floor(Math.random() * 3);
-    const targetAngle = -Math.PI / 2 - (targetIndex * arc + arc / 2);
-    const currentNorm = this.wheelRotation % (Math.PI * 2);
-    const totalRotation = extraRotations * Math.PI * 2 + (targetAngle - currentNorm);
-
-    const startTime = performance.now();
-    const duration = 3800; // ms
-    const initialRotation = this.wheelRotation;
-    let lastSectorTick = -1;
-
-    const animateWheel = (now) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      const ease = 1 - Math.pow(1 - progress, 3);
-      this.wheelRotation = initialRotation + totalRotation * ease;
-
-      const normalized = (this.wheelRotation % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      const currentSector = Math.floor(((-Math.PI / 2 - normalized + Math.PI * 4) % (Math.PI * 2)) / arc);
-      if (currentSector !== lastSectorTick) {
-        lastSectorTick = currentSector;
-        if (Audio.playWheelTick) Audio.playWheelTick();
-      }
-
-      this.drawSpinWheel(this.wheelRotation);
-
-      if (progress < 1) {
-        requestAnimationFrame(animateWheel);
-      } else {
-        this.isWheelSpinning = false;
-        this.onSpinWheelLanded(this.spinSectors[targetIndex]);
-      }
-    };
-
-    requestAnimationFrame(animateWheel);
-  }
-
-  onSpinWheelLanded(sector) {
-    if (Audio.playWheelWin) Audio.playWheelWin();
-
-    if (sector.type === 'coins') {
-      Storage.addCoins(sector.amount);
-      this.showToast(`🎉 LUCKY WIN: +${sector.amount} COINS!`);
-    } else if (sector.type === 'keys') {
-      Storage.addKeys(sector.amount);
-      this.showToast(`🎉 LUCKY WIN: +${sector.amount} REVIVE KEY!`);
-    } else if (sector.type === 'mystery') {
-      Storage.addMysteryBoxes(1);
-      this.showToast(`🎉 LUCKY WIN: +1 MYSTERY CRATE!`);
-    } else if (sector.type === 'jackpot') {
-      Storage.addCoins(sector.coins);
-      Storage.addKeys(sector.keys);
-      this.showToast(`💎 MEGA JACKPOT! +${sector.coins} COINS & +${sector.keys} KEYS!`);
-    }
-
-    this.refreshMenuStats();
-    this.updateSpinWheelStatus();
-  }
 
   // --- 3. ACHIEVEMENTS TROPHY ROOM ---
   getAchievementsList() {
     return [
-      { id: 'first_run', title: 'First Sprint', desc: 'Complete your first run across metro rails', stat: 'totalRuns', req: 1, type: 'coins', rewardVal: 200, rewardLabel: '200 Coins', icon: '🏃' },
+      { id: 'first_run', title: 'First Sprint', desc: 'Complete your first run', stat: 'totalRuns', req: 1, type: 'coins', rewardVal: 200, rewardLabel: '200 Coins', icon: '🏃' },
       { id: 'dist_1k', title: 'Rookie Runner', desc: 'Sprint 1,000 meters total distance', stat: 'totalDistance', req: 1000, type: 'coins', rewardVal: 300, rewardLabel: '300 Coins', icon: '👟' },
       { id: 'dist_5k', title: 'Pro Sprinter', desc: 'Sprint 5,000 meters total distance', stat: 'totalDistance', req: 5000, type: 'coins', rewardVal: 500, rewardLabel: '500 Coins', icon: '⚡' },
-      { id: 'dist_20k', title: 'Marathon Master', desc: 'Sprint 20,000 meters total distance', stat: 'totalDistance', req: 20000, type: 'keys', rewardVal: 2, rewardLabel: '2 Keys', icon: '👑' },
+      { id: 'dist_20k', title: 'Marathon Master', desc: 'Sprint 20,000 meters total distance', stat: 'totalDistance', req: 20000, type: 'coins', rewardVal: 100, rewardLabel: '100 Coins', icon: '👑' },
       { id: 'coins_500', title: 'Coin Collector', desc: 'Collect 500 total gold coins in your sprints', stat: 'totalCoinsCollected', req: 500, type: 'coins', rewardVal: 300, rewardLabel: '300 Coins', icon: '🪙' },
       { id: 'coins_2500', title: 'Coin Tycoon', desc: 'Collect 2,500 total gold coins', stat: 'totalCoinsCollected', req: 2500, type: 'coins', rewardVal: 800, rewardLabel: '800 Coins', icon: '💰' },
-      { id: 'coins_10k', title: 'Metro Millionaire', desc: 'Collect 10,000 total gold coins', stat: 'totalCoinsCollected', req: 10000, type: 'keys', rewardVal: 3, rewardLabel: '3 Keys', icon: '💎' },
+      { id: 'coins_10k', title: 'Metro Millionaire', desc: 'Collect 10,000 total gold coins', stat: 'totalCoinsCollected', req: 10000, type: 'coins', rewardVal: 150, rewardLabel: '150 Coins', icon: '💎' },
       { id: 'jumps_50', title: 'Airborne Athlete', desc: 'Perform 50 high hurdle jumps', stat: 'totalJumps', req: 50, type: 'coins', rewardVal: 300, rewardLabel: '300 Coins', icon: '🦘' },
       { id: 'slides_50', title: 'Smooth Slider', desc: 'Slide under 50 barriers and blockades', stat: 'totalSlides', req: 50, type: 'coins', rewardVal: 300, rewardLabel: '300 Coins', icon: '🛹' },
-      { id: 'boards_10', title: 'Hoverboard Legend', desc: 'Surf on hoverboards 10 times to dodge crashes', stat: 'totalHoverboardsUsed', req: 10, type: 'keys', rewardVal: 2, rewardLabel: '2 Keys', icon: '🛹' }
+      { id: 'boards_10', title: 'Hoverboard Legend', desc: 'Surf on hoverboards 10 times to dodge crashes', stat: 'totalHoverboardsUsed', req: 10, type: 'coins', rewardVal: 100, rewardLabel: '100 Coins', icon: '🛹' }
     ];
   }
 
@@ -1860,67 +1292,6 @@ class UIManager {
       this.refreshMenuStats();
       this.renderAchievements();
     }
-  }
-
-  // --- 4. MYSTERY BOX UNBOXING ---
-  renderMysteryBoxModal() {
-    const count = Storage.getMysteryBoxes ? Storage.getMysteryBoxes() : 0;
-    const countEl = document.getElementById('mystery-boxes-count');
-    if (countEl) countEl.textContent = count;
-
-    const revealEl = document.getElementById('mystery-reward-reveal');
-    if (revealEl) revealEl.classList.add('hidden');
-
-    const headline = document.getElementById('mystery-headline');
-    if (headline) headline.textContent = count > 0 ? 'TAP CRATE TO UNBOX!' : 'NO CRATES LEFT';
-
-    const subtext = document.getElementById('mystery-subtext');
-    if (subtext) subtext.textContent = count > 0 ? 'Mystery crates contain coins, revive keys & surprises!' : 'Sprint farther or spin the lucky wheel to get crates!';
-
-    const boxGraphic = document.getElementById('mystery-box-graphic');
-    if (boxGraphic) boxGraphic.textContent = '📦';
-  }
-
-  openMysteryBoxAction() {
-    const count = Storage.getMysteryBoxes ? Storage.getMysteryBoxes() : 0;
-    if (count <= 0) {
-      this.showToast('📦 No mystery crates left! Sprint to find more!');
-      return;
-    }
-
-    const boxGraphic = document.getElementById('mystery-box-graphic');
-    if (boxGraphic) {
-      boxGraphic.classList.remove('mystery-box-shake');
-      void boxGraphic.offsetWidth; // reflow
-      boxGraphic.classList.add('mystery-box-shake');
-    }
-
-    if (Audio.playChestOpen) Audio.playChestOpen();
-
-    setTimeout(() => {
-      const reward = Storage.openMysteryBox ? Storage.openMysteryBox() : null;
-      if (!reward) return;
-
-      if (boxGraphic) boxGraphic.textContent = '🎁';
-
-      const revealEl = document.getElementById('mystery-reward-reveal');
-      const iconEl = document.getElementById('mystery-reward-icon');
-      const amountEl = document.getElementById('mystery-reward-amount');
-
-      if (iconEl) iconEl.textContent = reward.icon;
-      if (amountEl) amountEl.textContent = `+${reward.title}!`;
-      if (revealEl) revealEl.classList.remove('hidden');
-
-      const headline = document.getElementById('mystery-headline');
-      if (headline) headline.textContent = 'SURPRISE REWARD UNLOCKED!';
-
-      this.showToast(`🎁 FOUND: ${reward.title}!`);
-      this.refreshMenuStats();
-
-      const newCount = Storage.getMysteryBoxes ? Storage.getMysteryBoxes() : 0;
-      const countEl = document.getElementById('mystery-boxes-count');
-      if (countEl) countEl.textContent = newCount;
-    }, 450);
   }
 
   // --- 5. SCORE SHARE SNAPSHOT CARD GENERATOR ---

@@ -103,6 +103,13 @@ export class ArcadeTracking {
     };
   }
 
+  /** Share of the standing calibration collected so far. Display only. */
+  get progress() {
+    if (this.calibration) return 1;
+    const first = this.neutral[0];
+    return first ? Math.min(this.neutral.length / 20, (this.previousTime - first.time) / 2000, 1) : 0;
+  }
+
   get ready() { return this.latest?.lane === 0 && this.latest.settled && this.latest.upright; }
 
   lose(message = 'Tracking lost. Stand upright when you are back in view.') {

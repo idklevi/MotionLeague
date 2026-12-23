@@ -8,8 +8,8 @@ competition, which remains disabled.
 
 | Game | Board divisions |
 | --- | --- |
-| Obstacle Run | Three.js motion, low-impact motion, keyboard and touch. Standard, upgraded, revived and upgraded-revived runs each have separate boards. The timed lightweight course has its own board. |
-| Rapid Dodge | Thirty-second motion challenge, 100 points for each accepted dodge. |
+| Obstacle Run | Three.js motion, low-impact motion, keyboard and touch. New runs use version 2 boards, one per input, once `202612230001_runner_v2.sql` is applied. Version 1 standard, upgraded, revived and upgraded-revived boards stay separate and receive no new runs from this build. The timed lightweight course has its own board. |
+| Rapid Dodge | Thirty-second motion challenge, 100 points for each accepted dodge. Retired from the arcade in favor of Beat Strike, whose scores are local only. Past scores remain. |
 | PhysTris | Classic, Chill, Workout, Sprint, Survival and Daily, each split by motion, keyboard or touch. Sprint finishes must clear the challenge. Mixed inputs and practice stay local. |
 | Squat Challenge | Standard 45-second count. |
 | Jumping Jacks | Standard 30-second full-body jump count (v2). Legacy motion scores remain in their separate v1 category. |

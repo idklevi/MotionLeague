@@ -1,0 +1,13 @@
+Obstacle Run 3D art
+
+assets/hero.glb and assets/world.glb were built for MotionLeague by scripts/obstacle-run-art.
+They contain modified portions of these packs, each released under CC0 1.0 Universal
+(https://creativecommons.org/publicdomain/zero/1.0/):
+
+- City Builder Bits 1.0 by Kay Lousberg (www.kaylousberg.com): buildings, cars and street props
+- Universal Animation Library Standard and Universal Animation Library 2 Standard by Quaternius
+  (quaternius.com): humanoid skeleton and animation clips
+
+CC0 does not require attribution. It is given here with thanks.
+The runner, sweep bot, trains, track, hazards, collectibles, station, tunnel and park are original MotionLeague work.
+assets/course.glb is entirely original MotionLeague work and contains no third-party assets.

@@ -1,6 +1,6 @@
 /**
  * Saurabh's Sprint - Chaser System (Police Inspector & K-9 Guard Dog)
- * Subway Surfers authentic behavior:
+ * Behaviour:
  * - Starts close behind the player for 5-7 seconds after sprint begins.
  * - Gradually slows down and falls back (~15m behind).
  * - If player stumbles, grazes an obstacle, or near-misses, Inspector blows whistle, dog barks, and they rush close behind for 5 seconds!
@@ -31,11 +31,50 @@ class ChaserManager {
     this.laneX = 0;
     this.y = 0;
 
-    this.buildOfficer();
-    this.buildDog();
+    if (window.Art?.ready) {
+      this.buildSweeper();
+    } else {
+      this.buildOfficer();
+      this.buildDog();
+    }
 
     this.scene.add(this.group);
     this.group.visible = false;
+  }
+
+  // Sweep bot: the friendly vehicle that follows the last runner in a road race.
+  buildSweeper() {
+    this.sweeper = new THREE.Group();
+    this.sweeper.scale.setScalar(0.7);
+    this.sweeper.add(Art.mesh('sweeper', 'gloss'), Art.contactShadow(1.7, 1.9));
+    this.brushes = [];
+    this.wheels = [];
+    for (const side of [-1, 1]) {
+      const brush = Art.mesh('sweeper_brush', 'gloss');
+      brush.position.set(side * 0.48, 0.1, -0.72);
+      this.brushes.push(brush);
+      this.sweeper.add(brush);
+      for (const z of [-0.2, 0.5]) {
+        const wheel = Art.mesh('sweeper_wheel', 'gloss');
+        wheel.position.set(side * 0.55, 0.27, z);
+        this.wheels.push(wheel);
+        this.sweeper.add(wheel);
+      }
+    }
+    this.side = 1;
+    this.group.add(this.sweeper);
+  }
+
+  animateSweeper(delta, player, gameSpeed) {
+    this.sweeper.visible = !player.hasJetpack && (player.groundHeight || 0) < 0.5; // It cannot climb trains.
+    this.runCycle += delta * Math.max(gameSpeed, 5);
+    // Drive beside the runner so the course ahead stays visible.
+    const side = player.targetX > 1 ? -1 : player.targetX < -1 ? 1 : this.side > 0 ? 1 : -1;
+    this.side += (side - this.side) * Math.min(delta * 4, 1);
+    this.sweeper.position.set(this.side * 1.5, Math.abs(Math.sin(this.runCycle * 0.9)) * 0.035, 0);
+    this.sweeper.rotation.set(Math.sin(this.runCycle * 0.9) * 0.02, this.side * 0.12, Math.sin(this.runCycle * 0.45) * 0.03);
+    for (const wheel of this.wheels) wheel.rotation.x = -this.runCycle * 3;
+    this.brushes.forEach((brush, i) => { brush.rotation.y = this.runCycle * (i ? 2.2 : -2.2); });
   }
 
   buildOfficer() {
@@ -525,6 +564,11 @@ class ChaserManager {
     const targetY = Math.min(pPos.y, player.groundHeight || 0);
     this.y += (targetY - this.y) * delta * 12;
     this.group.position.y = this.y;
+
+    if (this.sweeper) {
+      this.animateSweeper(delta, player, gameSpeed);
+      return;
+    }
 
     // Animate Officer Running
     this.runCycle += delta * gameSpeed * 1.25;

@@ -1,12 +1,12 @@
 export function ArcadeCover({rapid = false}: {rapid?: boolean}) {
-  if (rapid) return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" aria-hidden="true" stroke="#18151b" strokeWidth="5" strokeLinejoin="round">
+  if (rapid) return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true" stroke="#18151b" strokeWidth="5" strokeLinejoin="round">
     <rect width="320" height="240" fill="#00d4e8"/>
     <path fill="#6900c8" d="M0 198 83 72h151l86 126v42H0Z"/>
     <path stroke="#fff9ed" d="M130 75 103 240m84-165 27 165"/>
     <path fill="#ffd900" d="m167 9-57 108h46l-9 76 66-104h-48l24-80Z"/>
     <path fill="#f50092" d="M19 151l38-29v19h40v22H57v19Zm283 15-37-29v19h-37v22h37v19Z"/>
   </svg>;
-  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" aria-hidden="true" stroke="#18151b" strokeWidth="4" strokeLinejoin="round">
+  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true" stroke="#18151b" strokeWidth="4" strokeLinejoin="round">
     <rect width="320" height="240" fill="#6900c8"/>
     <circle cx="234" cy="63" r="40" fill="#ffd900"/>
     <path fill="#30205b" d="M0 99 41 82l25 12 28-32 31 43 31-24 20 21 26-26 26 28 42-28 50 29v135H0Z"/>
@@ -23,7 +23,7 @@ export function ArcadeCover({rapid = false}: {rapid?: boolean}) {
 }
 
 export function PhysTrisCover() {
-  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" aria-hidden="true">
+  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <rect width="320" height="240" fill="#6900c8"/>
     <g transform="translate(0 28) scale(1.142857)">
     <path d="M0 32h280M0 64h280M0 96h280M0 128h280M40 0v160M80 0v160m40-160v160m40-160v160m40-160v160m40-160v160" stroke="#fff9ed" opacity=".24"/>
@@ -38,5 +38,16 @@ export function PhysTrisCover() {
       <path d="M224 40l6-11 6 11 11 6-11 6-6 11-6-11-11-6z" fill="#fff9ed"/>
     </g>
     </g>
+  </svg>;
+}
+
+export function BeatStrikeCover() {
+  return <svg className="squat-art arcade-cover" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true" stroke="#18151b" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round">
+    <rect width="320" height="240" fill="#6900c8" stroke="none"/><path d="M160-20 30 250h74L160-20Zm0 0 56 270h74Z" fill="#49008c" stroke="none"/>
+    <path d="M0 250V60l34-22 22 212Zm320 0V60l-34-22-22 212Z" fill="#f50092"/><path d="M56 214h208l26 36H30Z" fill="#fff9ed"/><path d="M92 214 78 250h34l8-36Zm56 0-3 36h30l-3-36Zm52 0 8 36h34l-14-36Z" fill="#18151b" stroke="none"/>
+    <path d="m84 66 34 34-34 34-34-34Z" fill="#ffd900"/><path d="m84 40 60 60-60 60-60-60Z" fill="none" strokeWidth="13"/><path d="m84 40 60 60-60 60-60-60Z" fill="none" stroke="#fff9ed" strokeWidth="5"/>
+    <circle cx="236" cy="100" r="28" fill="#00d4e8"/><circle cx="236" cy="100" r="46" fill="none" strokeWidth="13"/><circle cx="236" cy="100" r="46" fill="none" stroke="#fff9ed" strokeWidth="5"/>
+    <g fill="none"><path d="M160 166v30l-15 30m15-30 15 30M160 170q-34 8-50-34m50 34q38 2 54-44" strokeWidth="19"/><path d="M160 166v30l-15 30m15-30 15 30M160 170q-34 8-50-34m50 34q38 2 54-44" stroke="#a7d82e" strokeWidth="9"/></g>
+    <circle cx="160" cy="143" r="17" fill="#fff9ed"/><path d="M143 140q3-19 21-16 13 2 13 16-9-7-17-7-9 0-17 7Z" fill="#18151b"/>
   </svg>;
 }

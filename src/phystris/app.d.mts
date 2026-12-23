@@ -1,5 +1,6 @@
 export function mount(root: HTMLElement, ui: {
   playing: (active:boolean)=>void;
+  setup:(state?:{loaded:boolean;waiting:boolean;tracking:boolean;ready:boolean;cue:string})=>void;
   score: (score:number)=>void;
   points: (points:number)=>void;
   record: ()=>void;

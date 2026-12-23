@@ -259,7 +259,7 @@ try {
   }
   if (process.env.MOTIONLEAGUE_FOUR_ACTIVITIES) {
     if (process.env.MOTIONLEAGUE_MODEL_BOOT) await call('Page.navigate', {url: origin + '/?verify-permissions#home'});
-    for (const [route,title] of [['jacks','Jumping Jacks'],['rapid-dodge','Rapid Dodge'],['squats','Squat Challenge'],['obstacles','Obstacle Run']]) {
+    for (const [route,title] of [['jacks','Jumping Jacks'],['squats','Squat Challenge'],['obstacles','Obstacle Run']]) {
       await call('Page.navigate', {url: origin + '/#' + route});
       await until("document.querySelector('h1')?.textContent === "+JSON.stringify(title));
       assert.equal(await evaluate("document.querySelector('video')?.srcObject === null"),true);
@@ -267,14 +267,14 @@ try {
       await until(denied);
       assert.equal(await evaluate("document.querySelector('video')?.srcObject === null"),true);
     }
-    console.log('PASS all four activity routes and camera denial without leaked streams.');
+    console.log('PASS solo activity routes and camera denial without leaked streams.');
   }
   if (screenshots) {
     await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
     for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 760], [844, 390]]) {
       await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
       for (const [route, selector] of [['home', '.poster'], ['fitness', '.branch-hero'], ['squats', '.challenge-intro'], ['rankings', '.board'], ['arcade', '.arcade-hero'], ['obstacles', '.arcade-intro'], ...(process.env.MOTIONLEAGUE_FOUR_ACTIVITIES
-        ? [['jacks','.challenge-intro'],['rapid-dodge','.arcade-intro']] : [])]) {
+        ? [['jacks','.challenge-intro'],['beat-strike','.beat-song']] : [])]) {
         await call('Page.navigate', {url: origin + '/#' + route});
         await until("document.querySelector(" + JSON.stringify(selector) + ") !== null");
         assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, route + ' at ' + width);
@@ -291,9 +291,7 @@ try {
     await call('Network.setCacheDisabled', {cacheDisabled: true});
     await call('Fetch.enable', {patterns: [{urlPattern: '*/src/camera.ts*'},
       ...(missingSprite ? [{urlPattern: '*/src/art/kenney-oopi.webp'}] : [])]});
-    const rapid = process.env.MOTIONLEAGUE_ARCADE_FIXTURE === 'rapid';
-    const arcadeRoute = rapid ? 'rapid-dodge' : 'obstacles';
-    const arcadeTitle = rapid ? 'Rapid Dodge' : 'Obstacle Run';
+    const arcadeRoute = 'obstacles', arcadeTitle = 'Obstacle Run';
     await call('Page.navigate', {url: origin + '/?arcade-fixture-preview#' + arcadeRoute});
     await until(`location.search === '?arcade-fixture-preview' && !!window.arcadeFixture && document.querySelector('h1')?.textContent === ${JSON.stringify(arcadeTitle)}`);
     await evaluate("window.arcadeFixture.followCountdown=true");
@@ -348,7 +346,7 @@ try {
     if (graphics) {
       if (graphics === 'high') {
         await until('window.spriteFrames.size >= 3');
-        if (!rapid) assert.ok(await evaluate('window.propDraws > 0'));
+        assert.ok(await evaluate('window.propDraws > 0'));
       }
       else {
         assert.equal(await evaluate('window.spriteFrames.size'),0);
@@ -381,7 +379,7 @@ try {
     if (process.env.MOTIONLEAGUE_FULL_ARCADE) {
       await until("document.querySelector('h1')?.textContent === 'Run complete'", 470);
       assert.equal(await evaluate("document.querySelector('.result-count').textContent"), '100');
-      assert.equal(await evaluate("localStorage.getItem(" + JSON.stringify('motionleague.' + (rapid ? 'rapid-dodge-v1' : 'obstacle-run-v1') + '.best') + ")"), '100');
+      assert.equal(await evaluate("localStorage.getItem(" + JSON.stringify('motionleague.obstacle-run-v1.best') + ")"), '100');
       if (screenshots) for (const [width, height] of [[1440, 900], [390, 844]]) {
         await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
         const resultCapture = await call('Page.captureScreenshot', {format: 'png'});
@@ -402,14 +400,14 @@ try {
     assert.equal(await evaluate("window.arcadeFixture.stops"),2);
     assert.equal(await evaluate("document.querySelector('.game-hud')===null"),true);
     console.log('Synthetic ' + arcadeTitle + ' browser PASS: countdown, step cue, +100, exit, replay reset and countdown cancellation.');
-    if (rapid) {
+    {
       await press('Play');
       await until("window.arcadeFixture.starts === 3");
       await until("document.querySelector('.countdown') === null && document.querySelector('.game-hud strong')?.textContent === '0'",100);
       await evaluate("window.arcadeFixture.width = 800");
       await until("document.querySelector('h1')?.textContent === 'Run stopped'");
       assert.equal(await evaluate("window.arcadeFixture.stops"), 3);
-      console.log('Synthetic Rapid Dodge browser PASS: a live frame-size change stops the round.');
+      console.log('Synthetic Obstacle Run browser PASS: a live frame-size change stops the round.');
     }
 
 
@@ -449,7 +447,7 @@ try {
     await captureFitness('fitness-results-fixture');
     console.log('Synthetic fitness browser PASS: countdown, valid rep, stop and results.');
     if (process.env.MOTIONLEAGUE_ALL_AUTO_ENTRY) {
-      for(const [route,score] of [['jacks',1],[rapid?'obstacles':'rapid-dodge',100]]) {
+      for(const [route,score] of [['jacks',1]]) {
         await call('Page.navigate',{url:origin+'/?additional-entry='+route+'#'+route});
         await until("!!window.arcadeFixture && document.querySelector('.play-cta')!==null");
         await evaluate("window.arcadeFixture.followCountdown=true");
@@ -467,7 +465,7 @@ try {
         await until("window.arcadeFixture.stops===1");
         assert.equal(await evaluate("document.querySelector('.result-count')?.textContent"),String(score));
       }
-      console.log('PASS automatic entry and valid scoring in all four solo activities.');
+      console.log('PASS automatic entry and valid scoring in Jumping Jacks.');
     }
   }
   if (release) {

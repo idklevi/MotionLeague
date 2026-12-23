@@ -13,7 +13,7 @@ The preview includes experimental features and allowlisted private multiplayer. 
 | Category | Activity | Implementation |
 | --- | --- | --- |
 | Motion Arcade | Obstacle Run | Three.js runner based on Saurabh’s Sprint, with IRLSurfer standing calibration, motion controls and a compact skeleton camera preview. Tactical competition is a private validation mode. |
-| Motion Arcade | Rapid Dodge | Camera-driven steps and ducks against nine timed cues. |
+| Motion Arcade | Beat Strike | Two-handed rhythm game with full songs and concert stages that follow the music. Scores stay on the device. Local builds can import personal recordings. [Guide](docs/BEAT_STRIKE.md). Rapid Dodge, which it replaces, keeps its past scores. |
 | Motion Arcade | PhysTris | Falling-block motion, keyboard and touch play with seven solo variations. Includes daily challenges, achievements and local records. Private rooms and the gesture tutorial are validation features. |
 | Fitness Arena | Squat Challenge | Side-on controlled repetitions, practice and a timed challenge. |
 | Fitness Arena | Jumping Jacks | Full-body jump recognition with independent arm and foot returns, practice and a timed challenge. |
@@ -21,7 +21,7 @@ The preview includes experimental features and allowlisted private multiplayer. 
 
 Physical verification and feature availability are tracked in [Implementation status](IMPLEMENTATION_STATUS.md). The [public Hall of Fame](https://motionleague.motionleague.workers.dev/#rankings) has opt-in casual leaderboards for all six games, with separate categories, UTC periods and personal records. Browser-reported casual scores are labelled Beta. Verified competitive rankings remain disabled pending physical acceptance.
 
-![Obstacle Run in the validation preview with synthetic pose input](docs/media/obstacle-run.png)
+![Obstacle Run in a local build, driven by a scripted player: motion settings above, keyboard below](docs/media/obstacle-run-density/after-motion-keyboard.jpg)
 
 [Mobile countdown screenshot](docs/media/obstacle-run-mobile.png)
 

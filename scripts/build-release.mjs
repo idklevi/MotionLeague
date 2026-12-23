@@ -42,10 +42,16 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mod
 });
 
 if (includeSprint) cpSync('public/sprint', join(dist,'sprint'), {recursive:true});
-else rmSync(join(dist,'sprint'), {recursive:true,force:true});
-const sprintFiles=/^sprint\/(?:index\.html|host\.js|LICENSE\.txt|THREE-LICENSE\.txt|IRLSURFER-LICENSE\.txt|css\/style\.css|lib\/three\.min\.js|js\/(?:audio|chaser|collectibles|input|main|missions|player|storage|ui|world)\.js)$/;
+else {
+  rmSync(join(dist,'sprint'), {recursive:true,force:true});
+  // Beat Strike draws its stages with the same vendored renderer, so the offline preview keeps that one file.
+  mkdirSync(join(dist,'sprint/lib'), {recursive:true});
+  for (const name of ['lib/three.min.js','THREE-LICENSE.txt']) cpSync(join('public/sprint',name), join(dist,'sprint',name));
+}
+const sprintFiles=/^sprint\/(?:index\.html|host\.js|LICENSE\.txt|THREE-LICENSE\.txt|IRLSURFER-LICENSE\.txt|ASSETS-LICENSE\.txt|css\/style\.css|assets\/(?:hero|world|course)\.glb|lib\/(?:three\.min|GLTFLoader)\.js|js\/(?:art|audio|chaser|collectibles|course|fx|hero|input|main|missions|player|scenery|storage|ui|world)\.js)$/;
 const permit = [
   /^index\.html$/, /^assets\/[A-Za-z0-9_-]+\.(?:js|css)$/,
+  /^sprint\/(?:lib\/three\.min\.js|THREE-LICENSE\.txt)$/,
   /^assets\/kenney-oopi-[A-Za-z0-9_-]+\.webp$/,
   /^pose\/lite-v1\.task$/, new RegExp('^pose/wasm-' + sdk.version.replaceAll('.', '\\.') + '/vision_wasm_(?:nosimd_)?internal\\.(?:js|wasm)$'),
 ];
@@ -73,8 +79,8 @@ for (const file of files) {
   }
   if (/^assets\/.*\.(?:js|css)$/.test(file)) {
     const code = readFileSync(path, 'utf8');
-    if (/https?:\/\/(?:localhost|127\.0\.0\.1):54321|sb_secret_[A-Za-z0-9_-]{12,}|arcadeFixture|motionleague\.test|sourceMappingURL=data:/.test(code)) {
-      throw Error('Forbidden backend endpoint, secret marker or fixture in ' + file);
+    if (/https?:\/\/(?:localhost|127\.0\.0\.1):54321|sb_secret_[A-Za-z0-9_-]{12,}|arcadeFixture|beatCamera|motionleague-beat-strike|beat-strike-chart|motionleague\.test|sourceMappingURL=data:/.test(code)) {
+      throw Error('Forbidden backend endpoint, secret marker, fixture or personal music code in ' + file);
     }
   }
 }
@@ -98,7 +104,7 @@ writeFileSync(join(dist, '_headers'), `/*
 
 ${includeSprint ? `/sprint/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
   ! Permissions-Policy
@@ -133,8 +139,9 @@ for (const name of ['react', 'react-dom', 'scheduler', 'tslib', '@supabase/auth-
   if (!license) throw Error('Missing redistribution notice: ' + name);
   notices.push(name + '\n' + readFileSync(join(directory, license), 'utf8'));
 }
-if(includeSprint) for(const file of ['LICENSE.txt','THREE-LICENSE.txt','IRLSURFER-LICENSE.txt'])
+if(includeSprint) for(const file of ['LICENSE.txt','THREE-LICENSE.txt','IRLSURFER-LICENSE.txt','ASSETS-LICENSE.txt'])
   notices.push(readFileSync(join(dist,'sprint',file),'utf8'));
+else notices.push(readFileSync(join(dist,'sprint/THREE-LICENSE.txt'),'utf8'));
 if (privateValidation) for (const [name, file] of [['qrcode', 'license'], ['dijkstrajs', 'LICENSE.md']]) {
   notices.push(name + '\n' + readFileSync(join('node_modules', name, file), 'utf8'));
 }

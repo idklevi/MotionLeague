@@ -9,10 +9,10 @@ export class FrameGate {
   }
 }
 
-export function scheduleVideoFrame(video: HTMLVideoElement, callback: (time: number, frame: number, mediaTime: number) => void) {
+export function scheduleVideoFrame(video: HTMLVideoElement, callback: (time: number, frame: number, mediaTime: number, captured?: number) => void) {
   if (typeof video.requestVideoFrameCallback === 'function') {
     const id = video.requestVideoFrameCallback((now, metadata) =>
-      callback(now, metadata.presentedFrames, metadata.mediaTime));
+      callback(now, metadata.presentedFrames, metadata.mediaTime, metadata.captureTime));
     return () => video.cancelVideoFrameCallback(id);
   }
   if (typeof video.getVideoPlaybackQuality !== 'function') {

@@ -25,4 +25,7 @@ for attempt in {1..60}; do
   fi
   sleep .25
 done
-MOTIONLEAGUE_URL=http://127.0.0.1:5173 MOTIONLEAGUE_FOUR_ACTIVITIES=1 MOTIONLEAGUE_ARCADE_FIXTURE=rapid MOTIONLEAGUE_ALL_AUTO_ENTRY=1 node scripts/squat-browser-smoke.mjs
+MOTIONLEAGUE_URL=http://127.0.0.1:5173 MOTIONLEAGUE_FOUR_ACTIVITIES=1 MOTIONLEAGUE_ARCADE_FIXTURE=obstacle MOTIONLEAGUE_ALL_AUTO_ENTRY=1 node scripts/squat-browser-smoke.mjs
+for scenario in routes keyboard camera loss tutorial rounds music; do
+  MOTIONLEAGUE_URL=http://127.0.0.1:5173 node scripts/beat-strike-smoke.mjs "$scenario"
+done

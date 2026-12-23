@@ -3,7 +3,9 @@
 | Component | Basis and notice |
 | --- | --- |
 | Saurabh's Sprint browser game and procedural art/audio | MIT at pinned revision. [Inventory and license references](SPRINT.md). |
-| Three.js r128 | MIT. Vendored license in `public/sprint/THREE-LICENSE.txt`. |
+| Obstacle Run 3D models | Original work plus CC0 packs by Kay Lousberg and Quaternius. [Asset manifest](ASSET_ATTRIBUTIONS.md). |
+| Beat Strike | Original charts, music, stage geometry, shaders and drawings. Uses the Three.js r128 file already shipped with Obstacle Run (MIT). |
+| Three.js r128 and its GLTFLoader | MIT. Vendored license in `public/sprint/THREE-LICENSE.txt`. |
 | PhysTris authorized browser engine, gesture logic, renderer and effects | Reuse authorized by the project owner. [Provenance](PHYSTRIS.md). The unlicensed SherlockWalker source and assets were inspected and excluded. |
 | Jake Gordon road projection and Mark Stent runner helper | MIT. [Source pins and notices](ARCADE_REUSE.md). |
 | Kenney Platformer Kit scene atlas | CC0, derived sprite sheet. [Asset notes](ARCADE_REUSE.md). |

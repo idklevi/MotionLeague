@@ -33,3 +33,7 @@ coverage/
 *.mov
 *.y4m
 /pose-recordings/
+
+# Personal Beat Strike music. Imports stay in the browser; these cover files saved by hand.
+/my-music/
+beat-strike-chart-*.json

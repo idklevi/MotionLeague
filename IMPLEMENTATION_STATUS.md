@@ -1,5 +1,39 @@
 # Implementation status
 
+## Beat Strike
+
+- Status: PARTIAL. The game is built and passes its automated checks. Real camera play and listening are **NOT RUN**. Committed locally on `feature/obstacle-run-premium`. Not pushed or deployed.
+- Beat Strike replaces Rapid Dodge in the arcade, with its own route (`#beat-strike`), scoring version (`beat-strike-v1`) and local score table. `#rapid-dodge` links open it. Rapid Dodge scores stay in the Hall of Fame and are not mixed in. Its solo code is no longer reachable from the arcade, and neither is the Rapid Dodge duel link on its card. The duel route itself is unchanged.
+- It has camera, short-reach, keyboard and touch play, a warm-up, three difficulties, ten stages, three original test tracks, and a private My Music library with a chart editor. See [Beat Strike](docs/BEAT_STRIKE.md).
+- `npm test` passed 173 tests in 21 files. TypeScript and the production build passed. Hosted and offline release builds passed in a scratch copy with a placeholder backend, and both played a keyboard round under the release content security policy.
+- All seven Beat Strike Chrome scenarios passed: camera, tracking loss, warm-up, keyboard, repeated rounds, My Music and routes. The camera ones use **synthetic** wrists. The existing Chrome smoke passed after its Rapid Dodge cases moved to Obstacle Run and Beat Strike. A run without WebGL stayed playable.
+- Release files contain no importer, storage code, audio, cover or chart. No scenario sent a request to another origin or made anything but a GET request.
+- One personal recording was imported and played for 34 seconds by a scripted keyboard player in a local build. Its tags, cover, tempo and three charts loaded, and the notes sat within 5 ms (median) of detected onsets. The recording is not in the repository.
+- **NOT RUN**: real camera, audio by ear, a full personal song, Safari, Firefox, phones, tablets, screen readers, `scripts/duel-browser-smoke.mjs` and the Supabase scripts.
+- Rollback: delete `src/beat/`, `scripts/beat-*.mjs` and `docs/BEAT_STRIKE.md`, then reverse the Beat Strike edits in `src/arena.tsx`, `src/arcade-art.tsx`, `src/rankings.tsx`, `src/camera.ts`, `src/video-frames.ts`, `src/squat.ts`, `scripts/build-release.mjs`, `scripts/ci-check.sh`, `scripts/squat-browser-smoke.mjs`, `.gitignore`, `README.md` and `docs/`. Keep the Obstacle Run edits, which are separate and also uncommitted.
+
+## Obstacle Run density and app-wide UI refinement
+
+- Status: PARTIAL. Implementation and automated checks are complete. Physical acceptance is **NOT TESTED**. Local branch `feature/obstacle-run-premium`, from `68a0400`. Committed locally only. Not pushed or deployed.
+- Obstacle Run rule version 2 adds 46 seeded patterns, four separate difficulty settings, denser scenery in every zone and a fairness solver. Version 1 scores stay separate. See [density, method and measurements](docs/OBSTACLE_RUN_DENSITY.md).
+- Every app screen was audited and refined, with camera setup, Settings, PhysTris, push-ups and the runner interface redesigned. Keys, revives, mystery boxes, Lucky Spin, daily rewards and the upgrade shop are retired. See [the audit](docs/UI_AUDIT.md).
+- `npm test` passed 140 tests in 18 files. TypeScript, `npm run build` and `git diff --check` passed. Hosted and offline release builds passed in a scratch copy with a placeholder backend. The four-activity Chrome smoke passed.
+- The solver found a route through all 2,400 final courses, 600 per mode. A scripted player followed the cues through 90 seconds of the shipped physics in all four modes without a crash.
+- Headless Chrome completed start, pause, crash, results, replay and exit. Blocked and stalled model downloads, the release content security policy and repeated runs also passed.
+- Migration `202612230001_runner_v2.sql` is **NOT APPLIED** and has not been run. Local Supabase was not available, so `scripts/test-casual.mjs` was updated but not run. Version 2 scores stay on the device until it is applied.
+- **NOT TESTED**: real camera play, movement comfort, phones, tablets, integrated GPUs, Safari, Firefox, screen readers and audio by ear.
+- Rollback: discard the branch's working changes. The base commit is the previous game.
+
+## Obstacle Run visual upgrade
+
+- Status: PARTIAL. Implementation and automated checks are complete. Physical acceptance is **NOT TESTED**. Local branch `feature/obstacle-run-premium`, from `68a0400`. Committed locally only. Not pushed or deployed.
+- Added a rigged runner for all 26 skins, 26 board colourways, four redesigned environments, new trains, hazards, pickups and effects, and a sweep bot in place of the police chaser. Rules, scoring, storage and motion detection are unchanged. See [details and measurements](docs/SPRINT.md#visual-upgrade) and [asset attributions](docs/ASSET_ATTRIBUTIONS.md).
+- `npm test` passed 118 tests, 10 of them new. `npm run build` passed. Hosted and offline release builds passed in a scratch copy with a placeholder backend. The existing four-activity Chrome smoke passed.
+- Headless Chrome with synthetic input completed start, pause, crash, revive, results, replay and exit at 1280×720 and 390×844. It also passed 18 repeated loads, blocked and stalled model downloads, the release content security policy, and five consecutive runs without geometry growth.
+- **NOT TESTED**: real camera play, phones, tablets, integrated GPUs, Safari, Firefox and audio by ear.
+- Rollback: discard the branch's working changes. The base commit is the previous game.
+
+
 ## Obstacle Run 3D IRLSurfer integration
 
 - Replaced the original Sprint activity detector with IRLSurfer's MIT-licensed browser pose, calibration, and movement engine. Kept Saurabh's Sprint's Three.js player and native MotionLeague UI. Added IRLSurfer's upper-body skeleton and compact recovery. Removed the same-color countdown tile and full-scene scrim.

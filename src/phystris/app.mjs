@@ -186,8 +186,11 @@ function finish() {
   effect(won?'won':'lost');
   $('result-title').textContent=won?'Challenge cleared':'Run complete';
   $('result-score').textContent=game.score.toLocaleString();
-  $('result-detail').textContent=formatMode()+' · '+game.lines+' lines · '+timeLabel(game.elapsed)+
-    ' · Personal best '+Math.max(0,...currentRecords().map(result=>result.score));
+  $('result-detail').replaceChildren(...[['Mode',formatMode()],['Lines',game.lines],['Time',timeLabel(game.elapsed)],
+    ['Best',Math.max(0,...currentRecords().map(result=>result.score)).toLocaleString()]].map(([name,value])=>{
+    const row=document.createElement('div'),term=document.createElement('dt'),fact=document.createElement('dd');
+    term.textContent=name;fact.textContent=String(value);row.append(term,fact);return row;
+  }));
   audio.setTheme(won?'victory':'results');
   if(mode!=='practice' && (mode!=='sprint'||won)) ui.finishCasual(mode,input,game.score);
   if(record){ui.record();effect('record');}
@@ -484,16 +487,17 @@ let layoutKey='';
 function syncLayout() {
   const setup=phase==='calibrate'||phase==='tutorial'||preparingMatch;
   const active=['count','playing','tracking','paused'].includes(phase) || !!match && (phase==='ended'||!!match.start);
-  const key=[phase,setup,active,!!match,!!camera,previewVisible,setup?cameraMessage:''].join('|');
+  const key=[phase,setup,active,!!match,!!camera,previewVisible,input,setup?cameraMessage+(performance.now()-lastValid<900):''].join('|');
   if(key===layoutKey)return;
   layoutKey=key;
   ui.playing(active&&!match?.done);
-  root.classList.toggle('phystris-solo-active',active&&!match);
-  root.classList.toggle('phystris-match-active',!!match&&!match.done&&active&&phase!=='ended');
+  root.dataset.input=input;
+  if(!setup)ui.setup(undefined);
+  root.toggleAttribute('data-solo-active',active&&!match);
+  root.toggleAttribute('data-match-active',!!match&&!match.done&&active&&phase!=='ended');
   $('intro').hidden=phase!=='ready'||!!match;
   $('setup').hidden=!setup;
   $('tutorial-panel').hidden=phase!=='tutorial';
-  $('setup-kicker').textContent=phase==='tutorial'?'Gesture tutorial':'Get ready';
   $('start-round').hidden=phase!=='tutorial';
   if(phase==='tutorial')$('use-pose').hidden=true;
   $('station').hidden=!active;
@@ -501,9 +505,9 @@ function syncLayout() {
   $('points-label').textContent=match?'DETECTED POINTS':'POINTS';
   $('results').hidden=phase!=='ended'||!!match;
   if(setup) {
-    $('setup-status').textContent=cameraMessage;
     $('camera-detail').textContent=cameraMessage;
-    $('progress').value=phase==='tutorial'?3:lastValid?2:0;
+    const waiting=cameraMessage==='Allow camera access';
+    ui.setup({loaded:!waiting,waiting,tracking:!!lastValid&&performance.now()-lastValid<900,ready:phase==='tutorial',cue:cameraMessage});
   }
   const target=setup ? $('camera-origin') : $('pip');
   if ((setup || active) && target!==$('camera').parentNode) {

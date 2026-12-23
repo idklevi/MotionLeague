@@ -6,6 +6,7 @@
  * 3. Streamlined 3D Subway Trains (Aerodynamic Nose, LED Headlights, Rooftop Catwalks, Bogies & Ramps)
  * 4. High-Performance Modern City Skyline & Overhead Railway Catenary Wires
  * 5. Accurate Precision Collision & Side-Graze Stumble Detection
+ * Obstacles and collectibles are placed by course.js.
  */
 
 class WorldManager {
@@ -20,13 +21,13 @@ class WorldManager {
     this.VISIBLE_CHUNKS = 6; // 270m horizon: Seamless endless generation
     this.chunks = [];
     this.activeObstacles = [];
-    this.movingTrains = [];
+    this.pool = new Map(); // Retired obstacle models by skin, reused instead of rebuilt.
+    this.mode = 'keyboard'; // Set by the host before each run.
+    this.seed = undefined;  // Fixed by tests and captures; otherwise a new course every run.
 
     this.nextChunkZ = 0;
     this.currentThemeIndex = 0;
     this.themeChangeDistance = 350;
-    this.chunksSinceKey = 0;          // Counter for periodic key spawning
-    this.nextKeyAfterChunks = 4 + Math.floor(Math.random() * 4); // Spawn every 4-7 chunks
 
     // Sky & Cloud System
     this.clouds = [];
@@ -92,8 +93,15 @@ class WorldManager {
       }
     ];
 
+    this.scenery = window.Art?.ready ? new Scenery(scene) : undefined;
+    if (this.scenery) {
+      Art.prepareContact();
+      this.contacts = Art.batch('contact', 'contact', 96); // One soft ground shadow per obstacle, one draw call.
+      this.contacts.renderOrder = 1;
+      scene.add(this.contacts);
+    }
     this.initMaterials();
-    this.initSky();
+    if (!this.scenery) this.initSky();
     this.initEnvironment();
   }
 
@@ -290,15 +298,31 @@ class WorldManager {
     this.scene.fog = new THREE.FogExp2(theme.fogColor, theme.fogDensity);
     this.scene.background = new THREE.Color(theme.skyColor);
 
+    this.scenery?.update({ z: 0 });
     this.nextChunkZ = 15;
+    const id = theme.id;
+    this.course = new Course({
+      mode: this.mode,
+      seed: this.seed ?? 1 + Math.floor(Math.random() * 2147483646),
+      zoneAt: at => Scenery.zoneOf(id, Math.max(0, Math.floor((at + 15) / this.CHUNK_LENGTH)))[0]
+    });
     for (let i = 0; i < this.VISIBLE_CHUNKS; i++) {
       this.spawnChunk(i === 0);
     }
   }
 
   spawnChunk(isFirst = false) {
-    const chunk = new THREE.Group();
     const chunkZ = this.nextChunkZ;
+    if (this.scenery) {
+      const model = this.scenery.chunk(this.getCurrentTheme().id, Math.round((15 - chunkZ) / this.CHUNK_LENGTH), isFirst);
+      model.position.z = chunkZ;
+      this.extendCourse(this.CHUNK_LENGTH - chunkZ);
+      this.scene.add(model);
+      this.chunks.push({ mesh: model, z: chunkZ, themeIndex: this.currentThemeIndex });
+      this.nextChunkZ -= this.CHUNK_LENGTH;
+      return;
+    }
+    const chunk = new THREE.Group();
     chunk.position.z = chunkZ;
 
     const theme = this.getCurrentTheme();
@@ -372,9 +396,7 @@ class WorldManager {
     }
 
     // 4. Obstacles & Collectibles
-    if (!isFirst) {
-      this.populateObstacles(chunk, chunkZ);
-    }
+    this.extendCourse(this.CHUNK_LENGTH - chunkZ);
 
     this.scene.add(chunk);
     this.chunks.push({ mesh: chunk, z: chunkZ, themeIndex: this.currentThemeIndex });
@@ -1617,7 +1639,7 @@ class WorldManager {
     roof.receiveShadow = true;
     group.add(roof);
 
-    // 4. Rooftop Walkable Catwalk Deck (Subway Surfers signature anti-slip track)
+    // 4. Rooftop Walkable Catwalk Deck (signature anti-slip track)
     const catwalkGeo = new THREE.BoxGeometry(width * 0.72, 0.02, length * 0.98);
     const catwalkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9, metalness: 0.2 });
     const catwalk = new THREE.Mesh(catwalkGeo, catwalkMat);
@@ -1779,431 +1801,83 @@ class WorldManager {
     return group;
   }
 
-  spawnTrain(x, z, isMoving = false, hasRamp = false) {
-    const length = 18.0;
-    const height = 3.2;
-    const width = 2.0;
-
-    const group = this.createAdvancedTrainMesh(length, height, width, isMoving, hasRamp);
-    group.position.set(x, 0, z);
-    this.scene.add(group);
-
-    const obstacleObj = {
-      type: 'train',
-      mesh: group,
-      isMoving: isMoving,
-      moveSpeed: isMoving ? 12 : 0,
-      hasRamp: hasRamp,
-      width: width,
-      height: height,
-      length: length,
-      topY: height,
-      getBounds: () => {
-        const pos = group.position;
-        return {
-          minX: pos.x - width / 2,
-          maxX: pos.x + width / 2,
-          minY: 0,
-          maxY: height,
-          minZ: pos.z - length / 2,
-          maxZ: pos.z + length / 2 + (hasRamp ? 4.4 : 0)
-        };
-      }
-    };
-
-    this.activeObstacles.push(obstacleObj);
-    if (isMoving) this.movingTrains.push(obstacleObj);
-    return obstacleObj;
+  // Lays course patterns until they reach this distance. Rendering follows the data; it never changes it.
+  extendCourse(distance) {
+    while (this.course.end < distance) {
+      const { obstacles, items } = this.course.next();
+      obstacles.forEach(item => this.spawnObstacle(item));
+      items.forEach(item => this.spawnItem(item));
+    }
   }
 
-  spawnHighGirder(x, z) {
+  spawnItem({ type, power, lane, y, at }) {
+    const x = this.LANES[lane];
+    if (type === 'coin') this.collectibles.spawnCoin(x, y, -at);
+    else if (type === 'power') this.collectibles.spawnPowerUp(power, x, y, -at);
+    else if (type === 'bonus') this.collectibles.spawnBonus(x, y, -at);
+    else {
+      const letter = window.Missions?.getNextTargetLetter?.();
+      if (letter) this.collectibles.spawnLetter(letter, x, y, -at);
+    }
+  }
+
+  // One collision box per kind, whatever the model looks like. `at` is the near edge, in metres from the start.
+  spawnObstacle({ kind, skin, lane, at }) {
+    const train = 'trfx'.includes(kind), hasRamp = kind === 'r', isMoving = kind === 'x';
+    const [type, halfX, minY, maxY, halfZ] = train ? ['train', 1, 0, 3.2, 9] : { l: ['low_barrier', 0.95, 0, 0.9, 0.3], h: ['high_girder', 1, 1.15, 2.4, 0.25], b: ['block', 1, 0, 2.6, 2] }[kind];
+    const rampLength = hasRamp ? 4.4 : 0;
+    const mesh = this.pool.get(skin + hasRamp)?.pop() || (this.scenery ? this.obstacleModel(skin, hasRamp) : this.plainModel(type, isMoving, hasRamp));
+    mesh.position.set(this.LANES[lane], 0, -at - rampLength - halfZ);
+    this.scene.add(mesh);
+    const obstacle = {
+      type, skin, mesh, isMoving, hasRamp, topY: maxY, poolKey: skin + hasRamp,
+      // An oncoming train reaches `meet` exactly when the runner does, so it can never arrive early or late.
+      meet: isMoving ? at : undefined, ratio: 0.6,
+      shade: train ? [3, 1, 19.4] : [2.4, 1, kind === 'b' ? 5 : 1.3],
+      getBounds: () => {
+        const { x, z } = mesh.position;
+        return { minX: x - halfX, maxX: x + halfX, minY, maxY, minZ: z - halfZ, maxZ: z + halfZ + rampLength };
+      }
+    };
+    this.activeObstacles.push(obstacle);
+    return obstacle;
+  }
+
+  obstacleModel(skin, hasRamp) {
     const group = new THREE.Group();
-    group.position.set(x, 0, z);
-
-    const beamGeo = new THREE.BoxGeometry(2.1, 1.1, 0.35);
-    const beam = new THREE.Mesh(beamGeo, this.barrierMat);
-    beam.position.y = 1.75;
-    beam.castShadow = true;
-    group.add(beam);
-
-    const stripeGeo = new THREE.BoxGeometry(2.12, 0.25, 0.37);
-    const stripe = new THREE.Mesh(stripeGeo, this.barrierStripeMat);
-    stripe.position.y = 1.75;
-    group.add(stripe);
-
-    const postGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6);
-    const postL = new THREE.Mesh(postGeo, this.overheadMat);
-    postL.position.set(-1.0, 1.2, 0);
-    const postR = postL.clone();
-    postR.position.x = 1.0;
-    group.add(postL);
-    group.add(postR);
-
-    this.scene.add(group);
-
-    const obstacleObj = {
-      type: 'high_girder',
-      mesh: group,
-      getBounds: () => {
-        const pos = group.position;
-        return {
-          minX: pos.x - 1.0,
-          maxX: pos.x + 1.0,
-          minY: 1.15,
-          maxY: 2.4,
-          minZ: pos.z - 0.25,
-          maxZ: pos.z + 0.25
-        };
-      }
-    };
-
-    this.activeObstacles.push(obstacleObj);
-    return obstacleObj;
+    group.add(Art.mesh(skin, 'gloss'));
+    if (hasRamp) {
+      const ramp = Art.mesh('ramp', 'gloss');
+      ramp.position.z = 9;
+      group.add(ramp);
+    }
+    return group;
   }
 
-  spawnLowBarrier(x, z) {
+  // Used only when the authored models cannot be downloaded.
+  plainModel(type, isMoving, hasRamp) {
+    if (type === 'train') return this.createAdvancedTrainMesh(18, 3.2, 2, isMoving, hasRamp);
     const group = new THREE.Group();
-    group.position.set(x, 0, z);
-
-    const boardGeo = new THREE.BoxGeometry(1.9, 0.55, 0.2);
-    const board = new THREE.Mesh(boardGeo, this.barrierMat);
-    board.position.y = 0.55;
-    board.castShadow = true;
-    group.add(board);
-
-    const stripeGeo = new THREE.BoxGeometry(1.92, 0.18, 0.22);
-    const stripe = new THREE.Mesh(stripeGeo, this.barrierStripeMat);
-    stripe.position.y = 0.55;
-    group.add(stripe);
-
-    const legGeo = new THREE.BoxGeometry(0.12, 0.65, 0.5);
-    const legL = new THREE.Mesh(legGeo, this.overheadMat);
-    legL.position.set(-0.85, 0.32, 0);
-    const legR = legL.clone();
-    legR.position.x = 0.85;
-    group.add(legL);
-    group.add(legR);
-
-    this.scene.add(group);
-
-    const obstacleObj = {
-      type: 'low_barrier',
-      mesh: group,
-      getBounds: () => {
-        const pos = group.position;
-        return {
-          minX: pos.x - 0.95,
-          maxX: pos.x + 0.95,
-          minY: 0,
-          maxY: 0.85,
-          minZ: pos.z - 0.2,
-          maxZ: pos.z + 0.2
-        };
-      }
+    const box = (w, h, d, y, material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.y = y;
+      mesh.castShadow = true;
+      group.add(mesh);
+      return mesh;
     };
-
-    this.activeObstacles.push(obstacleObj);
-    return obstacleObj;
-  }
-
-  spawnStationLuggage(x, z) {
-    const group = new THREE.Group();
-    group.position.set(x, 0, z);
-
-    // Luggage Cart Base Frame
-    const cartGeo = new THREE.BoxGeometry(1.8, 0.25, 1.2);
-    const cartMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, metalness: 0.8 });
-    const cart = new THREE.Mesh(cartGeo, cartMat);
-    cart.position.y = 0.25;
-    cart.castShadow = true;
-    group.add(cart);
-
-    // Stacked Colorful Suitcases
-    const colors = [0xff3838, 0x0984e3, 0xf1c40f, 0x2ed573];
-    for (let s = 0; s < 3; s++) {
-      const caseGeo = new THREE.BoxGeometry(0.55, 0.35, 0.85);
-      const caseMat = new THREE.MeshLambertMaterial({ color: colors[s % colors.length] });
-      const suitcase = new THREE.Mesh(caseGeo, caseMat);
-      suitcase.position.set((s - 1) * 0.52, 0.55, (s % 2 === 0 ? 0.05 : -0.05));
-      suitcase.castShadow = true;
-      group.add(suitcase);
+    if (type === 'low_barrier') {
+      box(1.9, 0.5, 0.25, 0.62, this.barrierMat);
+      box(1.92, 0.14, 0.27, 0.62, this.barrierStripeMat);
+      for (const x of [-0.8, 0.8]) box(0.1, 0.6, 0.1, 0.3, this.overheadMat).position.x = x;
+    } else if (type === 'high_girder') {
+      box(2.1, 1.1, 0.35, 1.75, this.barrierMat);
+      box(2.12, 0.25, 0.37, 1.75, this.barrierStripeMat);
+      for (const x of [-1, 1]) box(0.14, 2.4, 0.14, 1.2, this.overheadMat).position.x = x;
+    } else {
+      box(1.96, 2.6, 4, 1.3, this.barrierMat);
+      box(1.98, 0.4, 4.02, 1.1, this.barrierStripeMat);
     }
-
-    // Warning Beacon LED
-    const ledGeo = new THREE.SphereGeometry(0.09, 8, 8);
-    const led = new THREE.Mesh(ledGeo, new THREE.MeshBasicMaterial({ color: 0xfffa65 }));
-    led.position.set(0.7, 0.8, 0.4);
-    group.add(led);
-
-    this.scene.add(group);
-
-    const obstacleObj = {
-      type: 'station_luggage',
-      mesh: group,
-      getBounds: () => {
-        const pos = group.position;
-        return {
-          minX: pos.x - 0.9,
-          maxX: pos.x + 0.9,
-          minY: 0,
-          maxY: 0.95,
-          minZ: pos.z - 0.6,
-          maxZ: pos.z + 0.6
-        };
-      }
-    };
-
-    this.activeObstacles.push(obstacleObj);
-    return obstacleObj;
-  }
-
-  spawnHazardBarricade(x, z) {
-    const group = new THREE.Group();
-    group.position.set(x, 0, z);
-
-    // Diagonal Striped Barrier Board
-    const boardGeo = new THREE.BoxGeometry(1.9, 0.65, 0.15);
-    const board = new THREE.Mesh(boardGeo, this.barrierMat);
-    board.position.y = 0.6;
-    board.castShadow = true;
-    group.add(board);
-
-    const stripeGeo = new THREE.BoxGeometry(1.92, 0.22, 0.17);
-    const stripe = new THREE.Mesh(stripeGeo, this.barrierStripeMat);
-    stripe.position.y = 0.6;
-    group.add(stripe);
-
-    // Tripod Legs & Amber Flashing Beacon Lamps
-    for (let s of [-0.8, 0.8]) {
-      const legGeo = new THREE.BoxGeometry(0.12, 0.7, 0.5);
-      const leg = new THREE.Mesh(legGeo, this.overheadMat);
-      leg.position.set(s, 0.35, 0);
-      group.add(leg);
-
-      const lampGeo = new THREE.SphereGeometry(0.1, 8, 8);
-      const lamp = new THREE.Mesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xff9f1a }));
-      lamp.position.set(s, 1.05, 0);
-      group.add(lamp);
-    }
-
-    this.scene.add(group);
-
-    const obstacleObj = {
-      type: 'hazard_barricade',
-      mesh: group,
-      getBounds: () => {
-        const pos = group.position;
-        return {
-          minX: pos.x - 0.95,
-          maxX: pos.x + 0.95,
-          minY: 0,
-          maxY: 0.9,
-          minZ: pos.z - 0.3,
-          maxZ: pos.z + 0.3
-        };
-      }
-    };
-
-    this.activeObstacles.push(obstacleObj);
-    return obstacleObj;
-  }
-
-  spawnRoadblockCones(x, z) {
-    const group = new THREE.Group();
-    group.position.set(x, 0, z);
-
-    const coneGeo = new THREE.ConeGeometry(0.3, 0.75, 6);
-    for (let c of [-0.6, 0, 0.6]) {
-      const cone = new THREE.Mesh(coneGeo, this.coneMat);
-      cone.position.set(c, 0.37, 0);
-      group.add(cone);
-    }
-
-    this.scene.add(group);
-
-    const obstacleObj = {
-      type: 'roadblock',
-      mesh: group,
-      getBounds: () => {
-        const pos = group.position;
-        return {
-          minX: pos.x - 0.9,
-          maxX: pos.x + 0.9,
-          minY: 0,
-          maxY: 0.8,
-          minZ: pos.z - 0.3,
-          maxZ: pos.z + 0.3
-        };
-      }
-    };
-
-    this.activeObstacles.push(obstacleObj);
-    return obstacleObj;
-  }
-
-  populateObstacles(chunk, chunkZ) {
-    if (this.bodyControls) {
-      // One stationary, readable hazard per 45 m chunk, with two clear lanes.
-      const index = Math.max(0, Math.round((15 - chunkZ) / this.CHUNK_LENGTH));
-      const lane = [1, 0, 1, 2, 1, 0, 2][index % 7];
-      const z = chunkZ - 24;
-      const x = this.LANES[lane];
-      if (index % 3 === 0) this.spawnTrain(x, z, false, false);
-      else if (index % 3 === 1) this.spawnLowBarrier(x, z);
-      else this.spawnHighGirder(x, z);
-      this.collectibles.spawnCoinArc(this.LANES[(lane + 1) % 3], z + 10, 5);
-      if (index % 4 === 0) this.collectibles.spawnPowerUp('magnet', this.LANES[(lane + 2) % 3], 0, z);
-      return;
-    }
-    const patterns = [
-      'ONCOMING_EXPRESS',
-      'TRAIN_LANE',
-      'LOW_JUMP',
-      'TRAIN_RAMP',
-      'STATION_GAUNTLET',
-      'SPLIT_HURDLES',
-      'DOUBLE_TRAINS',
-      'RAMP_TO_ROOF_RUN',
-      'ZIGZAG_BARRIERS',
-      'ROADBLOCK_SQUEEZE',
-      'TRIPLE_CHALLENGE'
-    ];
-    const chosenPattern = patterns[Math.floor(Math.random() * patterns.length)];
-    const powerupTypes = ['magnet', 'multiplier', 'hoverboard', 'jetpack', 'sneakers'];
-
-    if (chosenPattern === 'ONCOMING_EXPRESS') {
-      const trainLane = Math.floor(Math.random() * 3);
-      const trainX = this.LANES[trainLane];
-      const trainZ = chunkZ - 28;
-
-      this.spawnTrain(trainX, trainZ, true, false);
-      const openLane1 = (trainLane + 1) % 3;
-      const openLane2 = (trainLane + 2) % 3;
-      this.collectibles.spawnCoinArc(this.LANES[openLane1], chunkZ - 15, 5);
-
-      if (Math.random() > 0.5) {
-        const pu = powerupTypes[Math.floor(Math.random() * powerupTypes.length)];
-        this.collectibles.spawnPowerUp(pu, this.LANES[openLane2], 0, chunkZ - 20);
-      }
-
-    } else if (chosenPattern === 'TRAIN_LANE') {
-      const trainLane = Math.floor(Math.random() * 3);
-      const isMoving = Math.random() > 0.45;
-      const trainX = this.LANES[trainLane];
-      const trainZ = chunkZ - 22;
-
-      this.spawnTrain(trainX, trainZ, isMoving, false);
-      const openLane = (trainLane + 1) % 3;
-      this.collectibles.spawnCoinArc(this.LANES[openLane], chunkZ - 15, 5);
-
-      if (Math.random() > 0.6) {
-        const pu = powerupTypes[Math.floor(Math.random() * powerupTypes.length)];
-        this.collectibles.spawnPowerUp(pu, this.LANES[(trainLane + 2) % 3], 0, chunkZ - 22);
-      }
-
-    } else if (chosenPattern === 'DOUBLE_TRAINS') {
-      const safeLane = Math.floor(Math.random() * 3);
-      for (let i = 0; i < 3; i++) {
-        if (i !== safeLane) {
-          const trainX = this.LANES[i];
-          const trainZ = chunkZ - 22;
-          this.spawnTrain(trainX, trainZ, false, Math.random() > 0.5);
-        } else {
-          this.collectibles.spawnCoinArc(this.LANES[i], chunkZ - 15, 5);
-        }
-      }
-
-    } else if (chosenPattern === 'TRAIN_RAMP' || chosenPattern === 'RAMP_TO_ROOF_RUN') {
-      const trainLane = Math.floor(Math.random() * 3);
-      const trainX = this.LANES[trainLane];
-      const trainZ = chunkZ - 22;
-
-      this.spawnTrain(trainX, trainZ, false, true);
-
-      this.collectibles.spawnCoin(trainX, 1.0, trainZ + 9.0);
-      this.collectibles.spawnCoin(trainX, 2.0, trainZ + 7.0);
-      this.collectibles.spawnCoin(trainX, 3.0, trainZ + 5.0);
-
-      for (let c = 0; c < 4; c++) {
-        this.collectibles.spawnCoin(trainX, 3.2, trainZ + 2.0 - c * 2.5);
-      }
-
-      if (Math.random() > 0.35) {
-        const pu = powerupTypes[Math.floor(Math.random() * powerupTypes.length)];
-        this.collectibles.spawnPowerUp(pu, trainX, 3.2, trainZ - 11);
-      }
-
-    } else if (chosenPattern === 'STATION_GAUNTLET') {
-      this.spawnStationLuggage(this.LANES[0], chunkZ - 16);
-      this.spawnLowBarrier(this.LANES[1], chunkZ - 24);
-      this.collectibles.spawnCoinArc(this.LANES[2], chunkZ - 18, 4);
-
-    } else if (chosenPattern === 'LOW_JUMP') {
-      const jumpLane = Math.floor(Math.random() * 3);
-      const jumpX = this.LANES[jumpLane];
-      const jumpZ = chunkZ - 20;
-
-      this.spawnLowBarrier(jumpX, jumpZ);
-      this.collectibles.spawnCoinArc(jumpX, jumpZ + 4, 5);
-
-    } else if (chosenPattern === 'ZIGZAG_BARRIERS') {
-      this.spawnLowBarrier(this.LANES[0], chunkZ - 12);
-      this.spawnLowBarrier(this.LANES[2], chunkZ - 22);
-      this.spawnStationLuggage(this.LANES[1], chunkZ - 32);
-      this.collectibles.spawnCoinArc(this.LANES[1], chunkZ - 12, 3);
-      this.collectibles.spawnCoinArc(this.LANES[0], chunkZ - 22, 3);
-      this.collectibles.spawnCoinArc(this.LANES[2], chunkZ - 32, 3);
-
-    } else if (chosenPattern === 'ROADBLOCK_SQUEEZE') {
-      this.spawnRoadblockCones(this.LANES[0], chunkZ - 18);
-      this.spawnLowBarrier(this.LANES[1], chunkZ - 18);
-      this.collectibles.spawnCoinArc(this.LANES[2], chunkZ - 18, 4);
-
-    } else if (chosenPattern === 'TRIPLE_CHALLENGE') {
-      this.spawnLowBarrier(this.LANES[0], chunkZ - 20);
-      this.spawnStationLuggage(this.LANES[1], chunkZ - 20);
-      this.spawnTrain(this.LANES[2], chunkZ - 20, false, true);
-      this.collectibles.spawnCoinArc(this.LANES[1], chunkZ - 16, 4);
-
-      if (Math.random() > 0.5) {
-        const pu = powerupTypes[Math.floor(Math.random() * powerupTypes.length)];
-        this.collectibles.spawnPowerUp(pu, this.LANES[0], 0, chunkZ - 26);
-      }
-
-    } else if (chosenPattern === 'SPLIT_HURDLES') {
-      const freeLane = Math.floor(Math.random() * 3);
-      for (let i = 0; i < 3; i++) {
-        if (i !== freeLane) {
-          this.spawnLowBarrier(this.LANES[i], chunkZ - 22);
-        } else {
-          this.collectibles.spawnCoinArc(this.LANES[i], chunkZ - 22, 4);
-        }
-      }
-    }
-
-    // Daily Word Hunt Alphabet Letter Spawning
-    if (Math.random() > 0.45) {
-      let targetLetter = null;
-      if (typeof Missions !== 'undefined' && Missions.getNextTargetLetter) {
-        targetLetter = Missions.getNextTargetLetter();
-      } else if (typeof window !== 'undefined' && window.Missions && window.Missions.getNextTargetLetter) {
-        targetLetter = window.Missions.getNextTargetLetter();
-      }
-
-      if (targetLetter) {
-        const letterLane = this.LANES[Math.floor(Math.random() * 3)];
-        this.collectibles.spawnLetter(targetLetter, letterLane, 0.4, chunkZ - 32);
-      }
-    }
-
-    // Collectible 3D Golden Key Spawning — every 4-7 chunks (infrequent but reliable)
-    this.chunksSinceKey++;
-    if (this.chunksSinceKey >= this.nextKeyAfterChunks) {
-      this.chunksSinceKey = 0;
-      this.nextKeyAfterChunks = 4 + Math.floor(Math.random() * 4); // Next key in 4-7 chunks
-      const keyLane = this.LANES[Math.floor(Math.random() * 3)];
-      this.collectibles.spawnKey(keyLane, 0.45, chunkZ - 24);
-    }
+    return group;
   }
 
   update(delta, player, gameSpeed, onCrash, onStumble, totalDistance) {
@@ -2212,6 +1886,7 @@ class WorldManager {
 
     // 1. Follow player with Sky & Animate Clouds smoothly
     this.skyGroup.position.z = playerPos.z;
+    this.scenery?.update(playerPos, this.chunks);
     for (let c = 0; c < this.clouds.length; c++) {
       this.clouds[c].position.x += Math.sin(c + playerPos.z * 0.002) * delta * 1.5;
     }
@@ -2220,10 +1895,14 @@ class WorldManager {
     this.currentThemeIndex = this.selectedTheme || 0;
 
     // 3. Update Moving Trains
-    for (let i = 0; i < this.movingTrains.length; i++) {
-      const train = this.movingTrains[i];
-      train.mesh.position.z += (train.moveSpeed + gameSpeed * 0.15) * delta;
+    for (const train of this.activeObstacles) {
+      if (train.isMoving) train.mesh.position.z = -(train.meet + 9 + train.ratio * Math.min(60, train.meet + playerPos.z));
     }
+
+    this.contacts?.draw(this.activeObstacles, (at, { mesh, shade }) => {
+      at.position.set(mesh.position.x, 0.075, mesh.position.z);
+      at.scale.set(...shade);
+    });
 
     // 4. Collision, Accurate Rooftop Heights & Ramp Ascending
     let calculatedGroundHeight = 0;
@@ -2278,7 +1957,7 @@ class WorldManager {
           continue; // Safely slid underneath
         }
 
-        if (obs.type === 'low_barrier' || obs.type === 'hazard_barricade' || obs.type === 'station_luggage' || obs.type === 'roadblock') {
+        if (obs.type === 'low_barrier') {
           if (player.isGrounded === false && player.y > 0.8) {
             continue; // Safely jumped over
           }
@@ -2328,20 +2007,11 @@ class WorldManager {
   }
 
   removeObstacle(index) {
-    const obs = this.activeObstacles[index];
-    if (obs) {
-      if (obs.mesh) {
-        obs.mesh.traverse((child) => {
-          if (child.isMesh && child.geometry && !child.geometry._isShared) {
-            child.geometry.dispose();
-          }
-        });
-        this.scene.remove(obs.mesh);
-      }
-      this.activeObstacles.splice(index, 1);
-      const mIdx = this.movingTrains.indexOf(obs);
-      if (mIdx !== -1) this.movingTrains.splice(mIdx, 1);
-    }
+    const [obstacle] = this.activeObstacles.splice(index, 1);
+    if (!obstacle) return;
+    this.scene.remove(obstacle.mesh);
+    if (!this.pool.has(obstacle.poolKey)) this.pool.set(obstacle.poolKey, []);
+    this.pool.get(obstacle.poolKey).push(obstacle.mesh);
   }
 
   clear() {
@@ -2350,7 +2020,6 @@ class WorldManager {
     while (this.activeObstacles.length > 0) {
       this.removeObstacle(0);
     }
-    this.movingTrains = [];
     this.nextChunkZ = 0;
     this.currentThemeIndex = this.selectedTheme || 0;
     this.initEnvironment();
