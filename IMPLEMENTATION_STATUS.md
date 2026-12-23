@@ -2,7 +2,7 @@
 
 ## Beat Strike
 
-- Status: PARTIAL. The game is built and passes its automated checks. Real camera play and listening are **NOT RUN**. Committed locally on `feature/obstacle-run-premium`. Not pushed or deployed.
+- Status: PARTIAL. The game is built and passes its automated checks. Real camera play and listening are **NOT RUN**. Released on 23 December 2026 with the Obstacle Run upgrade, at the owner's request and before physical acceptance. Production serves commit [c132b06](https://github.com/idklevi/MotionLeague/commit/c132b0602134348d9e4de2cf8548c0082d5dd8ab) as Worker version `469cb735-fda6-4061-88b6-a976ed27a210`, deployed directly with Wrangler because GitHub has no Cloudflare token. To roll back: `npx wrangler@4.173.0 rollback 141a03ab-1249-435b-a9c6-ef4bfb9d1f05 --name motionleague`.
 - Beat Strike replaces Rapid Dodge in the arcade, with its own route (`#beat-strike`), scoring version (`beat-strike-v1`) and local score table. `#rapid-dodge` links open it. Rapid Dodge scores stay in the Hall of Fame and are not mixed in. Its solo code is no longer reachable from the arcade, and neither is the Rapid Dodge duel link on its card. The duel route itself is unchanged.
 - It has camera, short-reach, keyboard and touch play, a warm-up, three difficulties, ten stages, three original test tracks, and a private My Music library with a chart editor. See [Beat Strike](docs/BEAT_STRIKE.md).
 - `npm test` passed 173 tests in 21 files. TypeScript and the production build passed. Hosted and offline release builds passed in a scratch copy with a placeholder backend, and both played a keyboard round under the release content security policy.
