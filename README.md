@@ -4,7 +4,9 @@
 
 [Play the public release](https://motionleague.motionleague.workers.dev/) · [Open the isolated validation preview](https://motionleague-duel-validation.motionleague.workers.dev/)
 
-![MotionLeague homepage with the Motion Arcade and Fitness Arena choices](docs/images/motionleague-homepage.png)
+![MotionLeague homepage above its six games: Obstacle Run, Beat Strike, PhysTris, Squat Challenge, Jumping Jacks and Push-up Battle](docs/images/motionleague-overview.jpg)
+
+*Captured in December 2026 from automated browser runs. The fitness players are synthetic test poses, and the scores are test data.*
 
 The preview includes experimental features and allowlisted private multiplayer. Screenshot input and automated testing do not establish real-world movement accuracy.
 
