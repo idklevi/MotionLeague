@@ -19,10 +19,13 @@ browser.once('exit', processExited.resolve);
 let socket;
 try {
   const endpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error('Chrome startup timed out')), 10000);
+    let output = '';
+    // The first start on a fresh CI machine can be slow.
+    const timer = setTimeout(() => reject(Error('Chrome startup timed out\n' + output.slice(-2000))), 30000);
     browser.once('error', error => { clearTimeout(timer); reject(error); });
     browser.stderr.on('data', chunk => {
-      const match = String(chunk).match(/DevTools listening on (ws:\/\/\S+)/);
+      output += chunk;
+      const match = output.match(/DevTools listening on (ws:\/\/\S+)/);
       if (match) { clearTimeout(timer); resolve(new URL(match[1])); }
     });
   });
