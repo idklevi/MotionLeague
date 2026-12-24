@@ -53,6 +53,7 @@ const permit = [
   /^index\.html$/, /^assets\/[A-Za-z0-9_-]+\.(?:js|css)$/,
   /^sprint\/(?:lib\/three\.min\.js|THREE-LICENSE\.txt)$/,
   /^assets\/kenney-oopi-[A-Za-z0-9_-]+\.webp$/,
+  /^assets\/(?:squats|jacks|pushups|run|strike|stack|moves)-[A-Za-z0-9_-]+\.webp$/,
   /^pose\/lite-v1\.task$/, new RegExp('^pose/wasm-' + sdk.version.replaceAll('.', '\\.') + '/vision_wasm_(?:nosimd_)?internal\\.(?:js|wasm)$'),
 ];
 function walk(directory, prefix = '') {

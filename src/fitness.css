@@ -17,7 +17,7 @@
 .fit-pace strong { font-size: clamp(1.7rem, 3vw, 2.7rem); line-height: 1.2; }
 .fit-pace[data-lead="1"] { background: var(--yellow); }
 .fit-pace > div { display: grid; gap: 5px; }
-.fit-pace span { height: 12px; min-width: 6px; background: #c9a6ef; border: 2px solid var(--ink); border-radius: 4px; transition: width 200ms; }
+.fit-pace span { height: 12px; min-width: 14px; background: #c9a6ef; border: 2px solid var(--ink); border-radius: 4px; transition: width 200ms; }
 .fit-pace span[data-you] { background: var(--lime); }
 .fit-tools { grid-area: tools; display: flex; justify-content: flex-end; gap: 12px; }
 .fit-tools button { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; }

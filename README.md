@@ -6,7 +6,7 @@
 
 ![MotionLeague homepage above its six games: Obstacle Run, Beat Strike, PhysTris, Squat Challenge, Jumping Jacks and Push-up Battle](docs/images/motionleague-overview.jpg)
 
-*Captured in December 2026 from automated browser runs. The fitness players are synthetic test poses, and the scores are test data.*
+*Captured in December 2026 from automated browser runs. The scores are test data.*
 
 The preview includes experimental features and allowlisted private multiplayer. Screenshot input and automated testing do not establish real-world movement accuracy.
 
@@ -14,7 +14,7 @@ The preview includes experimental features and allowlisted private multiplayer. 
 
 | Category | Activity | Implementation |
 | --- | --- | --- |
-| Motion Arcade | Obstacle Run | Three.js runner based on Saurabh’s Sprint, with IRLSurfer standing calibration, motion controls and a compact skeleton camera preview. Tactical competition is a private validation mode. |
+| Motion Arcade | Obstacle Run | Three.js runner based on Saurabh’s Sprint, with IRLSurfer standing calibration, motion controls and a compact camera preview. Tactical competition is a private validation mode. |
 | Motion Arcade | Beat Strike | Two-handed rhythm game with full songs and concert stages that follow the music. Scores stay on the device. Players can add their own recordings, which stay on their device and are gone when the page closes. [Guide](docs/BEAT_STRIKE.md). Rapid Dodge, which it replaces, keeps its past scores. |
 | Motion Arcade | PhysTris | Falling-block motion, keyboard and touch play with seven solo variations. Includes daily challenges, achievements, local records and a practice screen for the camera moves. Private rooms are a validation feature. |
 | Fitness Arena | Squat Challenge | Side-on controlled repetitions, practice and a timed challenge raced against your best round. |

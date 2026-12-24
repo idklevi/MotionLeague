@@ -41,10 +41,10 @@
 .pt-poses, .pt-keys { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .pt-poses { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .pt-poses li { display: grid; justify-items: center; align-content: start; padding: 5px 2px 6px; text-align: center; border: 2px solid var(--ink); border-radius: var(--r-s); background: var(--white); min-width: 0; }
-.pt-poses svg { width: 100%; max-width: 54px; height: auto; }
+.pt-poses svg { width: 100%; max-width: 74px; height: auto; }
 .pt-poses strong { font-size: .8rem; line-height: 1.1; }
 .pt-poses span { font-size: .75rem; line-height: 1.15; margin-top: 2px; }
-.pt-poses [data-on], .pt-poses [data-detected] { background: var(--lime); --pose: var(--pink); }
+.pt-poses [data-on], .pt-poses [data-detected] { background: var(--lime); }
 .pt-swipes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pt-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
 .pt-keys li { display: flex; align-items: center; gap: 8px; min-width: 0; }

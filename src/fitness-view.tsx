@@ -1,52 +1,9 @@
-import {useState,type Ref} from 'react';
+import type {Ref} from 'react';
 import {bestAt} from './effort';
 import {ScoreValue} from './score-feedback';
 import './fitness.css';
 
 export type Exercise = 'squats'|'jacks'|'pushups';
-type Pose = {head:[number,number]; arms:string; body:string; legs:string};
-// Each exercise as the camera should see it: side on, face on, and low in front.
-const poses: Record<Exercise,[Pose,Pose]> = {
-  squats:[
-    {head:[156,52],arms:'M151 84 157 107 160 130',body:'M151 84 150 104 150 128',legs:'M150 132 153 168 149 203 167 204'},
-    {head:[166,86],arms:'M152 112 178 118 206 113',body:'M152 112 138 130 124 146',legs:'M121 152 166 162 149 203 167 204'},
-  ],
-  jacks:[
-    {head:[160,56],arms:'M140 92 133 114 132 138M180 92 187 114 188 138',body:'M160 94 160 112 160 130',legs:'M153 138 149 170 147 204M167 138 171 170 173 204'},
-    {head:[160,48],arms:'M140 84 121 62 116 34M180 84 199 62 204 34',body:'M160 86 160 104 160 122',legs:'M153 130 133 166 114 204M167 130 187 166 206 204'},
-  ],
-  pushups:[
-    {head:[160,80],arms:'M124 108 118 154 114 200M196 108 202 154 206 200',body:'M136 112 160 118 184 112',legs:'M150 132 146 146 146 158M170 132 174 146 174 158'},
-    {head:[160,142],arms:'M124 168 84 164 114 200M196 168 236 164 206 200',body:'M136 172 160 176 184 172',legs:'M150 186 148 190 148 194M170 186 172 190 172 194'},
-  ],
-};
-const colors: Record<Exercise,[string,string]> = {squats:['#a7d82e','#ffd900'],jacks:['#ffd900','#00d4e8'],pushups:['#6900c8','#ffd900']};
-const beat: Record<Exercise,string> = {squats:'3s',jacks:'1.1s',pushups:'2.4s'};
-
-/** A looping demonstration. With reduced motion it shows both ends of the movement at once. */
-export function MoveFigure({exercise}:{exercise:Exercise}) {
-  const [still]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [rest,far]=poses[exercise], [back,sun]=colors[exercise], wide=exercise==='pushups';
-  const loop=(name:string,a:string|number,b:string|number)=>still ? null :
-    <animate attributeName={name} dur={beat[exercise]} repeatCount="indefinite" values={[a,b,b,a,a].join(';')}
-      keyTimes="0;.42;.5;.92;1" calcMode="spline" keySplines=".45 0 .55 1;0 0 1 1;.45 0 .55 1;0 0 1 1"/>;
-  const limb=(part:'arms'|'body'|'legs',color:string,width:number,pose:Pose)=>[
-    <path key={part} d={pose[part]} stroke="#18151b" strokeWidth={width+7}>{loop('d',rest[part],far[part])}</path>,
-    <path key={part+'-fill'} d={pose[part]} stroke={color} strokeWidth={width}>{loop('d',rest[part],far[part])}</path>];
-  const figure=(pose:Pose)=><>
-    {limb('legs','#00d4e8',wide ? 15 : 14,pose)}{limb('body','#f50092',wide ? 34 : exercise==='jacks' ? 32 : 24,pose)}{limb('arms','#fff9ed',wide ? 13 : 10,pose)}
-    <circle cx={pose.head[0]} cy={pose.head[1]} r={wide ? 22 : 18} fill="#fff9ed" stroke="#18151b" strokeWidth="4">
-      {loop('cx',rest.head[0],far.head[0])}{loop('cy',rest.head[1],far.head[1])}</circle>
-  </>;
-  return <svg className="squat-art move-figure" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid meet" aria-hidden="true"
-    fill="none" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="-400" y="-200" width="1120" height="640" fill={back}/><circle cx="160" cy="124" r="88" fill={sun} stroke="#18151b" strokeWidth="4"/>
-    <path d="M-400 210h1120v300H-400Z" fill="#273522"/><path d="M-400 210h1120" stroke="#18151b" strokeWidth="5"/>
-    {still && <g opacity=".35">{figure(rest)}</g>}{figure(still ? far : rest)}
-    <path d="M58 46V24h22M262 46V24h-22M58 180v14h22M262 180v14h-22" stroke="#fff9ed" strokeWidth="6"/>
-  </svg>;
-}
-
 /** Fills as the player moves. The mark is the range the detector needs. */
 export function MoveGauge({ref,exercise}:{ref:Ref<HTMLDivElement>;exercise:Exercise}) {
   return <div ref={ref} className="move-gauge" data-way={exercise==='jacks' ? 'up' : 'down'} aria-hidden="true"><i/><b/></div>;

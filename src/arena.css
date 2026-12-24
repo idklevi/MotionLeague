@@ -280,6 +280,7 @@ button:disabled { opacity: .65; cursor: default; }
   .challenge-intro { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 14px; padding: 16px; margin-top: 16px; }
   .challenge-intro .squat-art { display: block; order: -1; width: 100%; aspect-ratio: 2.3 / 1; }
   .challenge-intro h1 { font-size: clamp(2.1rem, 10.5vw, 3.1rem); }
+  .entry-actions > .controls { width: 100%; }
   .play-cta { flex: 1 1 150px; }
 }
 
@@ -366,3 +367,9 @@ input[type=range] { height: 32px; }
 .audio-settings label:has([type=checkbox]) { flex-direction: row-reverse; }
 .settings .audio-settings .audio-settings { border: 0; border-top: var(--line); border-radius: 0; padding: 12px 0 0; }
 .board-tabs button { white-space: nowrap; }
+
+/* This device's best scores: the whole Hall of Fame while the online board is off. */
+.local-bests { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.local-bests li { grid-template-columns: minmax(4.2ch, auto) minmax(0, 1fr) auto; padding: 10px 12px; }
+.local-bests span { font-weight: 800; }
+.link-button { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
