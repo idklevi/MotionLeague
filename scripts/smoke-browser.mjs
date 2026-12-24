@@ -24,7 +24,9 @@ export async function openBrowser({fixture:source,size=[1280,800]}={}) {
     const gone=new Promise(resolve=>browser.once('exit',resolve));
     socket?.close();browser.kill();
     await Promise.race([gone,delay(4000)]);
-    await rm(profile,{recursive:true,force:true}).catch(()=>{});
+    // Leftover browser helpers can hold these pipes open and keep Node running.
+    browser.stdout.destroy();browser.stderr.destroy();
+    await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200}).catch(()=>{});
   };
   const send=(method,params={})=>new Promise((resolve,reject)=>{
     const request=++id, timer=setTimeout(()=>{pending.delete(request);reject(Error(method+' timed out'));},30000);

@@ -482,5 +482,9 @@ try {
   socket?.close();
   browser.kill();
   await processExited.promise;
-  await rm(profile, {recursive: true, force: true});
+  // Leftover browser helpers can hold these pipes open and keep Node running.
+  browser.stdout.destroy();
+  browser.stderr.destroy();
+  // Browser helpers can write to the profile for a moment after the browser exits.
+  await rm(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 200});
 }
