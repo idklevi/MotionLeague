@@ -6,6 +6,28 @@ import {Trophy} from './trophy';
 type MatchStats = {format:string;rules_id:string;played:number;wins:number;losses:number;draws:number;best:number;streak:number};
 const periods = [['all','All time'], ['weekly','This week'], ['daily','Today']] as const;
 
+/** The best score each game has saved in this browser. Games without one are listed as not played. */
+function localBests(): {route:string;title:string;best:number}[] {
+  const number=(key:string)=>Number(localStorage.getItem(key)) || 0;
+  const json=(key:string)=>JSON.parse(localStorage.getItem(key) ?? 'null');
+  const top=(scores:unknown[])=>scores.reduce<number>((best,score)=>Math.max(best,Number(score) || 0),0);
+  const read=(find:()=>number)=>{try {return find();} catch {return 0;}};
+  return [
+    {route:'obstacles',title:'Obstacle Run',best:read(()=>top(Object.keys(localStorage).filter(key=>key.startsWith('motionleague.sprint.v1.ss_highscore')).map(number)))},
+    {route:'beat-strike',title:'Beat Strike',best:read(()=>top(Object.values(json('motionleague.beat-strike.scores.v1') ?? {}).flat().map(row=>(row as {score?:number})?.score)))},
+    {route:'phystris',title:'PhysTris',best:read(()=>top((json('phystris.scores') ?? []).map((row:{score?:number})=>row?.score)))},
+    {route:'squats',title:'Squat Challenge',best:read(()=>number('motionleague.fitness-squat-standard-45s-solo-v1.best'))},
+    {route:'jacks',title:'Jumping Jacks',best:read(()=>number('motionleague.jumping-jacks-v2.best'))},
+    {route:'pushups',title:'Push-up Battle',best:read(()=>number('motionleague.pushups-v1.best'))},
+  ];
+}
+function LocalBests() {
+  const [bests]=useState(localBests);
+  return <ul className="board-rows local-bests">{bests.map(({route,title,best})=><li key={route}>
+    <strong>{best ? best.toLocaleString() : '–'}</strong><span>{title}</span>
+    <a className="button" href={'#'+route} aria-label={'Play '+title}>{best ? 'Beat it' : 'Play'}</a></li>)}</ul>;
+}
+
 export function Rankings() {
   const filters = new URLSearchParams(location.hash.split('?')[1]);
   const requestedGame = filters.get('game');
@@ -23,6 +45,8 @@ export function Rankings() {
   const [saving,setSaving] = useState(false);
   const [history,setHistory] = useState<OnlineResult[]>([]);
   const [matches,setMatches] = useState<MatchStats[]>([]);
+  // Until the list of boards arrives there is nothing online to show, so this device's scores fill the page.
+  const offline = !rules.length, checking = !!competition && !error;
   const categories = rules.filter(rule=>rule.casual_game===game);
   const rule = categories.find(category=>category.id===selected) ?? categories.find(category=>category.id==='casual-jacks-motion-v2' || category.id==='casual-runner-standard-motion-v2') ?? categories.find(category=>category.id.endsWith('standard-motion-v1') || category.id.endsWith('classic-motion-v1')) ?? categories[0];
 
@@ -75,10 +99,14 @@ export function Rankings() {
   }
 
   return <section className="catalogue board" aria-labelledby="board-title">
-    <header className="board-header"><div><span className="chip">Casual scores · Beta</span>
+    <header className="board-header"><div><span className="chip">{offline ? 'On this device' : 'Casual scores · Beta'}</span>
       <h1 id="board-title">Hall of Fame</h1>
     </div><Trophy/></header>
-    <div className="board-paper">
+    {offline && <div className="board-paper"><h2>Your best scores</h2><LocalBests/>
+      <p className="board-note" role="status">{checking ? 'Checking the online leaderboard…' : 'The online leaderboard is off right now. Every game still works, and your best scores stay in this browser.'}
+        {competition && !checking && <> <button className="link-button" onClick={()=>{setError(false);setRetry(retry+1);}}>Check again</button></>}</p>
+    </div>}
+    {!offline && <><div className="board-paper">
       <nav className="controls board-tabs" aria-label="Leaderboard games">
         {casualGames.map(([id,title])=><button key={id} aria-pressed={game===id}
           onClick={()=>{setGame(id);setSelected('');setOffset(0);}}>{title}</button>)}
@@ -90,8 +118,7 @@ export function Rankings() {
         {periods.map(([id,label])=><button key={id} aria-pressed={id===period}
           onClick={()=>{setPeriod(id);setOffset(0);}}>{label}</button>)}
       </div></div>
-      {!competition ? <p>Online leaderboard unavailable. You can still play locally.</p> : <>
-        {error ? <p role="status">Leaderboard could not load. <button onClick={()=>{setError(false);setRetry(retry+1);}}>Retry</button></p>
+      {error ? <p role="status">Leaderboard could not load. <button onClick={()=>{setError(false);setRetry(retry+1);}}>Retry</button></p>
           : !board && <p role="status">Loading rankings…</p>}
         {board && <><p><strong>{board.total.toLocaleString()}</strong> ranked players
           {board.own && <> · Your rank <strong>#{board.own.position}</strong> · Your best <strong>{board.own.score.toLocaleString()}</strong></>}</p>
@@ -105,22 +132,13 @@ export function Rankings() {
             <button disabled={offset+20>=board.total} onClick={()=>setOffset(offset+20)}>Next page</button>
           </div>}
         </>}
-      </>}
       {game==='rapid-dodge' ? <><p>Rapid Dodge has been retired. Its scores stay here, separate from every other game.</p><a className="button primary" href="#beat-strike">Play Beat Strike</a></> :
         <a className="button primary" href={'#'+game}>Play {casualGames.find(([id])=>id===game)?.[1] ?? 'a game'}</a>}
       <p className="board-note">Each player’s browser reports its own score, so movement is not independently verified. Days and weeks use UTC.</p>
     </div>
     <details className="board-paper">
-      <summary>Local practice bests</summary>
-      <ul className="board-rows">{[
-        ['obstacle-run-v1','Obstacle Run'], ['rapid-dodge-v1','Rapid Dodge'],
-        ['fitness-squat-standard-45s-solo-v1','Squat Challenge'], ['jumping-jacks-v2','Jumping Jacks'],
-        ['pushups-v1','Push-up Battle'],
-      ].map(([id,title])=>{
-        let best=0;
-        try { best=Number(localStorage.getItem('motionleague.'+id+'.best')); } catch { /* Storage is optional. */ }
-        return <li key={id}><span>{title}</span><strong>{best || '—'}</strong></li>;
-      })}</ul>
+      <summary>Your best scores on this device</summary>
+      <LocalBests/>
     </details>
     {competition && <div className="board-paper">
       <h2>Join the casual leaderboard</h2>
@@ -139,6 +157,6 @@ export function Rankings() {
           <p>{row.played} played · {row.wins} wins · {row.losses} losses · {row.draws} draws · {Math.round(100*row.wins/row.played)}% win rate · Best {row.best} · Win streak {row.streak}</p>
         </li>)}</ul> : <p>No finished matches recorded.</p>}
       </>}
-    </div>}
+    </div>}</>}
   </section>;
 }

@@ -12,10 +12,11 @@ import {PushupProbe,PUSHUPS_CAMERA,PUSHUPS_COUNTDOWN_MS,PUSHUPS_RULES} from './p
 import {JackProbe, JACKS_RULES, JACKS_CASUAL} from './jumping-jacks';
 import {COUNTDOWN_MS, ROUND_MS, SquatRound} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, SQUAT_CATEGORY, type Category, type OnlineResult} from './competition';
-import {SkeletonPreview} from './skeleton';
+import {BodyMarks} from './body-marks';
 import {effort,readSplits,writeSplits,RepWatch} from './effort';
 import {coach} from './coach';
-import {LiveHud,MoveFigure,MoveGauge,RepChart,type Exercise,type Rival} from './fitness-view';
+import {MoveFigure} from './figures';
+import {LiveHud,MoveGauge,RepChart,type Exercise,type Rival} from './fitness-view';
 import {Trophy} from './trophy';
 import {RivalVideo} from './rival-video';
 import {ArenaAudio} from './arena-audio';
@@ -49,7 +50,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
   const duelStarted = useRef(false);
   const video = useRef<HTMLVideoElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
-  const skeleton = useRef<SkeletonPreview | null>(null);
+  const marks = useRef<BodyMarks | null>(null);
   const [poseSeen, setPoseSeen] = useState(false);
   const [part, setPart] = useState(0);
   const [tracking, setTracking] = useState(false);
@@ -129,7 +130,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
   function runIsActive() { return !!round.current; }
 
   function clearPreview() {
-    skeleton.current?.clear();
+    marks.current?.clear();
     setPoseSeen(false);
     setTracking(false);
   }
@@ -239,7 +240,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
       if (!alive) return;
       setEnabledCategory(categories.find(category => category.id === categoryId && category.version === (jacks?2:1) && category.kind === 'rep') ?? null);
       setProfileReady(!!profile);
-    }).catch(() => { if (alive) setConnection('Online service unavailable. Local play is unranked.'); });
+    }).catch(() => { if (alive) setConnection(''); });
     return () => { alive = false; };
   }, []);
 
@@ -333,7 +334,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
     if (opening.current) return;
     const element = video.current;
     if (!element || !overlay.current) return;
-    skeleton.current ??= new SkeletonPreview(overlay.current,pushups ? .35 : 0);
+    marks.current ??= new BodyMarks(overlay.current,exercise);
     camera.current ??= new Camera(element,pushups?PUSHUPS_CAMERA:undefined);
     stop();
     opening.current=true;
@@ -368,8 +369,8 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
         setCount(0);
       }
       const now = performance.now();
-      if (now - frame.time <= 150) skeleton.current?.draw(frame,reached.current);
-      else skeleton.current?.clear();
+      if (now - frame.time <= 150) marks.current?.draw(frame,reached.current);
+      else marks.current?.clear();
       lastFrame.current = frame.time;
       const current = round.current;
       const activeFrame = current?.phase(now) === 'active' && frame.time >= current.start;

@@ -1,5 +1,16 @@
 # Implementation status
 
+## Characters and Hall of Fame
+
+- Status: PARTIAL. The stick figures are gone from the arena banners, game cards, fitness start screens, PhysTris and the live camera views. Automated checks pass. Real camera play is **NOT RUN**, and this is not on the public site yet.
+- The new characters are the Obstacle Run athlete posed for each exercise and drawn once to pictures. No new dependency or outside asset was added. The small move icons on the Obstacle Run screen are unchanged, because that file has uncommitted work. See [Fitness Arena play screens](docs/FITNESS_ARENA.md).
+- Live camera views show small marks on the tracked body parts in place of a skeleton. Detectors, thresholds, scores and rules are unchanged.
+- The Hall of Fame shows this device's best scores for all six games while the online leaderboard cannot be reached. Both hosted Supabase projects were paused for inactivity when checked on 24 December 2026, and the owner chose to leave them paused.
+- An "Online service unavailable" note no longer covers part of the screen during squats and jumping jacks.
+- `npx vitest run` passed 189 tests in 23 files, and TypeScript passed. All six fitness scenarios and the PhysTris camera scenario passed in headless Chrome with **synthetic** landmarks, and squats also passed in Firefox. The app smoke, the PhysTris keyboard round and the Beat Strike routes passed in Chrome. These runs included the uncommitted Obstacle Run changes in this worktree.
+- **NOT RUN**: real camera, real phones and tablets, Safari and screen readers.
+- Rollback: revert the commit that adds `src/figures.tsx`.
+
 ## Fitness Arena redesign
 
 - Status: PARTIAL. Squat Challenge, Jumping Jacks and Push-up Battle have a new shared play screen that passes its automated checks. Real camera play is **NOT RUN**. Released on 24 December 2026 at the owner's request and before physical acceptance. Production serves commit [bc11461](https://github.com/idklevi/MotionLeague/commit/bc11461a327924ac279131525a13fdd9be8ad9cc) as Worker version `37962ef9-0fd8-4142-a64c-6870e6216059`, deployed directly with Wrangler because GitHub has no Cloudflare token. To roll back: `npx wrangler@4.173.0 rollback a9777368-9c22-4b55-9899-e9bc92e7dbcd --name motionleague`.

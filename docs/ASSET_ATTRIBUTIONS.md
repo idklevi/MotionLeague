@@ -20,6 +20,8 @@ Each pack's own licence file was read and states CC0 1.0. The archives are not i
 | Universal Animation Library Standard, Quaternius | https://quaternius.itch.io/universal-animation-library | `cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724` | Skeleton and motion clips | Proportions changed, bones removed, clips retargeted and trimmed |
 | Universal Animation Library 2 Standard, Quaternius | https://quaternius.itch.io/universal-animation-library-2 | `4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68` | Additional motion clips | Same as above |
 
+The pictures in `src/art/figures` are drawn from `hero.glb` by `scripts/render-figures.mjs`. The poses are authored there, except the running pose, which is a frame of a retargeted clip from the packs above.
+
 CC0 does not require credit. `public/sprint/ASSETS-LICENSE.txt` gives it anyway and ships with the game.
 
 ## Authored for MotionLeague

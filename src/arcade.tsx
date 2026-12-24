@@ -5,7 +5,7 @@ import {Camera} from './camera';
 import type {DuelGame} from './duel-client';
 import {DuelBoard} from './duel-board';
 import {ValidationCapture, ValidationControls} from './validation';
-import {SkeletonPreview} from './skeleton';
+import {BodyMarks} from './body-marks';
 import {RivalVideo} from './rival-video';
 import {ArenaAudio} from './arena-audio';
 import {getAudioPreferences,subscribeAudioPreferences,updateAudioPreferences} from './audio-preferences';
@@ -47,7 +47,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const camera = useRef<Camera | null>(null);
   const validation = useRef(new ValidationCapture());
   const delegate = useRef('Unknown');
-  const preview = useRef<SkeletonPreview | null>(null);
+  const preview = useRef<BodyMarks | null>(null);
   const tracker = useRef(new ArcadeTracking());
   const run = useRef<ObstacleRun | null>(null);
   const network = useRef<OnlineSolo | null>(null);
@@ -385,7 +385,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     practice.current = new ArcadePractice();
     tracker.current = new ArcadeTracking();
     camera.current ??= new Camera(video.current);
-    preview.current ??= new SkeletonPreview(overlay.current);
+    preview.current ??= new BodyMarks(overlay.current);
     let size = '';
     let samples: {time: number; valid: boolean; delay: number}[] = [];
     let report = -Infinity;

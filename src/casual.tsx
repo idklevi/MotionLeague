@@ -14,7 +14,7 @@ type Round = {rule: string; started: number; session: Promise<string | null>};
 
 export async function casualRules(): Promise<CasualRule[]> {
   const {data,error} = await competition!.from('competition_rules').select('id,label,casual_game')
-    .not('casual_game','is',null).order('label');
+    .not('casual_game','is',null).order('label').abortSignal(AbortSignal.timeout(6000));
   if (error) throw error;
   return data as CasualRule[];
 }

@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react';
+import {MovePose} from '../figures';
 
 export type Action='left'|'right'|'ccw'|'cw'|'down'|'drop'|'hold';
 const actionPaths: Record<Action,string> = {
@@ -10,28 +11,17 @@ export function ActionIcon({action}:{action:Action}) {
   return <svg className="pt-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d={actionPaths[action]}/></svg>;
 }
 
-const poses: [Action,string,string,number,string][] = [
-  ['left','Lean left','Move',17,'M9 25 5 37M25 25l7 11'],
-  ['right','Lean right','Move',37,'M29 25l-7 11M45 25l4 12'],
-  ['ccw','Raise left hand','Turn left',27,'M18 25l-8 3-2-15M36 25l4 14'],
-  ['cw','Raise right hand','Turn right',27,'M18 25l-4 14M36 25l8 3 2-15'],
-  ['drop','Raise both hands','Drop',27,'M18 25l-8 3-2-15M36 25l8 3 2-15'],
-  ['down','Arms out wide','Fall faster',27,'M18 25 3 26M36 25l15 1'],
-  ['hold','Cross your wrists','Hold',27,'M18 24l-1 6 18 9M36 24l1 6-18 9'],
+// In the order the figures were drawn. The player sees them as in a mirror.
+const poses: [Action,string,string][] = [
+  ['left','Lean left','Move'], ['right','Lean right','Move'], ['ccw','Raise left hand','Turn left'], ['cw','Raise right hand','Turn right'],
+  ['drop','Raise both hands','Drop'], ['down','Arms out wide','Fall faster'], ['hold','Cross your wrists','Hold'],
 ];
 /** `check` adds the marks that the practice screen fills in as each move is recognized. */
 export function PoseGuide({check=false}:{check?:boolean}) {
-  return <ul className="pt-poses" aria-label="Camera controls">{poses.map(([action,move,effect,head,arms])=>{
-    const lines=`M${head} 20 27 38`;
-    return <li key={action} data-control={action} data-gesture={check ? action : undefined}>
-      <svg viewBox="0 0 54 46" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <path d={lines} stroke="var(--ink)" strokeWidth="13"/><path d={lines} stroke="var(--cyan)" strokeWidth="8"/>
-        <path d={arms} stroke="var(--ink)" strokeWidth="9"/><path d={arms} stroke="var(--pose,var(--yellow))" strokeWidth="4"/>
-        <circle cx={head} cy="11" r="7" fill="var(--paper)" stroke="var(--ink)" strokeWidth="3"/>
-      </svg>
-      <strong>{effect}</strong><span>{move}</span>
-    </li>;
-  })}</ul>;
+  return <ul className="pt-poses" aria-label="Camera controls">{poses.map(([action,move,effect],index)=>
+    <li key={action} data-control={action} data-gesture={check ? action : undefined}>
+      <MovePose index={index}/><strong>{effect}</strong><span>{move}</span>
+    </li>)}</ul>;
 }
 
 const keys: [Action[],string[],string][] = [
