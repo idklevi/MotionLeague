@@ -31,6 +31,11 @@ class CollectibleManager {
       roughness: 0.25
     });
     this.coinMaterials = [this.coinSideMat, this.coinCapMat, this.coinCapMat];
+    this.art = Boolean(window.Art?.ready);
+    if (this.art) {
+      this.coinBatch = Art.batch('coin', 'gold', 260);
+      this.scene.add(this.coinBatch);
+    }
 
     // Particle Sparks on collection
     this.particles = [];
@@ -110,11 +115,11 @@ class CollectibleManager {
   }
 
   spawnCoin(x, y, z) {
-    const coin = this.coinPool.pop() || new THREE.Mesh(this.coinGeo, this.coinMaterials);
-    coin.rotation.set(Math.PI / 2, 0, 0);
+    const coin = this.coinPool.pop() || (this.art ? new THREE.Object3D() : new THREE.Mesh(this.coinGeo, this.coinMaterials));
+    if (this.art) coin.rotation.set(0, z * 0.22, 0); // Neighbours spin slightly out of phase.
+    else coin.rotation.set(Math.PI / 2, 0, 0);
     coin.scale.setScalar(1);
     coin.position.set(x, y + 0.45, z);
-    coin.castShadow = true;
 
     const itemObj = {
       type: 'coin',
@@ -124,7 +129,7 @@ class CollectibleManager {
       collected: false
     };
 
-    this.scene.add(coin);
+    if (!this.art) this.scene.add(coin); // Authored coins are drawn together in one call.
     this.items.push(itemObj);
     return itemObj;
   }
@@ -173,7 +178,26 @@ class CollectibleManager {
   }
 
   // Spawn 3D Power-Up Device (Upright standing orientation on track)
+  // Shared model plus a floor halo. Pickup range is unchanged.
+  spawnModel(type, part, x, height, z, scale = 1) {
+    const group = new THREE.Group();
+    group.position.set(x, height, z);
+    const model = typeof part === 'string' ? Art.mesh(part, 'gloss', false) : part;
+    model.scale.setScalar(scale);
+    const halo = Art.mesh('halo', 'gloss', false);
+    halo.position.y = -0.62;
+    group.add(model, halo);
+    const item = { type, mesh: group, baseY: height, collected: false, shared: true };
+    this.scene.add(group);
+    this.items.push(item);
+    return item;
+  }
+
   spawnPowerUp(type, x, y, z) {
+    if (this.art) {
+      const part = type === 'hoverboard' || type === 'jetpack' ? Art.gear(type) : 'power_' + type;
+      return this.spawnModel(type, part, x, y + 0.8, z, type === 'hoverboard' ? 0.8 : type === 'jetpack' ? 1.5 : 1.15);
+    }
     const group = new THREE.Group();
     group.position.set(x, y + 0.8, z);
 
@@ -439,6 +463,12 @@ class CollectibleManager {
   }
 
   spawnLetter(char, x, y, z) {
+    if (this.art) {
+      const item = this.spawnModel('letter', 'letter', x, y + 0.85, z);
+      item.letter = char;
+      item.mesh.children[0].add(Art.letterFace(char));
+      return item;
+    }
     const tex = this.createLetterTexture(char);
     const boxGeo = new THREE.BoxGeometry(0.7, 0.7, 0.7);
     const boxMat = new THREE.MeshPhongMaterial({
@@ -465,82 +495,26 @@ class CollectibleManager {
     return itemObj;
   }
 
-  // 3D Shiny Golden Key Collectible for Second Chance Revivals
-  spawnKey(x, y, z) {
-    const keyGroup = new THREE.Group();
-    keyGroup.position.set(x, y + 0.75, z);
-
-    // Rich Imperial Golden Material for 3D Key
-    const keyMat = new THREE.MeshStandardMaterial({
-      color: 0xffd700,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.45,
-      metalness: 0.9,
-      roughness: 0.15
-    });
-
-    const keyGlowMat = new THREE.MeshBasicMaterial({
-      color: 0xfff08a,
-      transparent: true,
-      opacity: 0.65
-    });
-
-    // 1. Key Bow / Loop (Head ring)
-    const bowGeo = new THREE.TorusGeometry(0.24, 0.07, 12, 24);
-    const bow = new THREE.Mesh(bowGeo, keyMat);
-    bow.position.set(0, 0.35, 0);
-    bow.castShadow = true;
-    keyGroup.add(bow);
-
-    // Inner crown emblem / jewel inside bow
-    const crownGeo = new THREE.OctahedronGeometry(0.12, 0);
-    const crown = new THREE.Mesh(crownGeo, keyGlowMat);
-    crown.position.set(0, 0.35, 0);
-    keyGroup.add(crown);
-
-    // 2. Key Stem / Shaft
-    const shaftGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.65, 12);
-    const shaft = new THREE.Mesh(shaftGeo, keyMat);
-    shaft.position.set(0, -0.05, 0);
-    shaft.castShadow = true;
-    keyGroup.add(shaft);
-
-    // 3. Key Teeth / Bit
-    const toothGeo1 = new THREE.BoxGeometry(0.18, 0.09, 0.08);
-    const tooth1 = new THREE.Mesh(toothGeo1, keyMat);
-    tooth1.position.set(0.11, -0.22, 0);
-    keyGroup.add(tooth1);
-
-    const toothGeo2 = new THREE.BoxGeometry(0.22, 0.09, 0.08);
-    const tooth2 = new THREE.Mesh(toothGeo2, keyMat);
-    tooth2.position.set(0.13, -0.32, 0);
-    keyGroup.add(tooth2);
-
-    // Sparkling Golden Halo ring around key
-    const haloGeo = new THREE.RingGeometry(0.42, 0.46, 20);
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.5
-    });
-    const halo = new THREE.Mesh(haloGeo, haloMat);
-    halo.rotation.x = Math.PI / 2;
-    keyGroup.add(halo);
-
-    const itemObj = {
-      type: 'key',
-      mesh: keyGroup,
-      baseY: y + 0.75,
-      collected: false
-    };
-
-    this.scene.add(keyGroup);
-    this.items.push(itemObj);
-    return itemObj;
+  // Large bonus coin. It adds score only, so the coin count stays the number of coins collected.
+  spawnBonus(x, y, z) {
+    if (this.art) return this.spawnModel('bonus', Art.mesh('coin', 'gold', false), x, y + 0.75, z, 1.9);
+    const mesh = new THREE.Mesh(this.coinGeo, this.coinMaterials);
+    mesh.rotation.x = Math.PI / 2;
+    mesh.scale.setScalar(1.9);
+    mesh.position.set(x, y + 0.75, z);
+    const item = { type: 'bonus', mesh, baseY: y + 0.75, collected: false, shared: true };
+    this.scene.add(mesh);
+    this.items.push(item);
+    return item;
   }
 
   createPickupParticles(x, y, z, colorHex = 0xffd700) {
+    if (Art.fx) {
+      const coin = colorHex === 0xffd700;
+      Art.fx.burst(x, y, z, colorHex, coin ? 6 : 18, coin ? 3 : 5);
+      Art.fx.ring(x, y, z, colorHex, { size: coin ? 0.7 : 1.7, life: coin ? 0.2 : 0.4, flat: false });
+      return;
+    }
     if (!this._particleMats) this._particleMats = {};
     if (!this._particleMats[colorHex]) {
       this._particleMats[colorHex] = new THREE.MeshBasicMaterial({ color: colorHex });
@@ -563,7 +537,7 @@ class CollectibleManager {
     }
   }
 
-  update(delta, player, onCollectCoin, onCollectPowerUp, onCollectLetter, onCollectKey) {
+  update(delta, player, onCollectCoin, onCollectPowerUp, onCollectLetter, onCollectBonus) {
     const playerPos = player.mesh.position;
     const playerCol = player.getCollider();
     const magnetActive = player.hasMagnet;
@@ -616,8 +590,8 @@ class CollectibleManager {
           if (onCollectCoin) onCollectCoin(item.value);
           Audio.playCoin();
           this.createPickupParticles(mesh.position.x, mesh.position.y, mesh.position.z, 0xffd700);
-        } else if (item.type === 'key') {
-          if (onCollectKey) onCollectKey(item);
+        } else if (item.type === 'bonus') {
+          if (onCollectBonus) onCollectBonus();
           if (typeof Audio !== 'undefined' && Audio.playKey) Audio.playKey();
           this.createPickupParticles(mesh.position.x, mesh.position.y, mesh.position.z, 0x00d2ff);
         } else if (item.type === 'letter') {
@@ -645,6 +619,10 @@ class CollectibleManager {
         this.items.splice(i, 1);
       }
     }
+    this.coinBatch?.draw(this.items.filter(item => item.type === 'coin'), (at, { mesh }) => {
+      at.position.copy(mesh.position);
+      at.rotation.copy(mesh.rotation);
+    });
   }
 
   releaseItem(item) {
@@ -653,6 +631,7 @@ class CollectibleManager {
       if (this.coinPool.length < 128) this.coinPool.push(item.mesh);
       return;
     }
+    if (item.shared) return; // Art geometry, materials and letter textures live until Art.dispose.
     item.mesh.traverse(object => {
       object.geometry?.dispose();
       const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -666,6 +645,7 @@ class CollectibleManager {
   clear() {
     this.items.forEach(item => this.releaseItem(item));
     this.items = [];
+    if (this.coinBatch) this.coinBatch.count = 0;
     this.particles.forEach(p => { this.scene.remove(p.mesh); this.pickupPool.push(p.mesh); });
     this.particles = [];
   }

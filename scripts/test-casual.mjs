@@ -32,7 +32,7 @@ try {
   const visitor=make();
   assert.ok((await start(visitor,id)).error);
   const categories=await ok(visitor.from('competition_rules').select('id,enabled,casual_game'));
-  assert.equal(categories.length,40);
+  assert.equal(categories.length,44);
   assert.deepEqual(new Set(categories.map(r=>r.casual_game)),new Set(['obstacles','rapid-dodge','phystris','squats','jacks','pushups']));
   assert.ok(categories.every(r=>!r.enabled));
   const a=await join('Fixture Alpha '+randomUUID().slice(0,4));
@@ -79,6 +79,7 @@ try {
     ['casual-pushups-motion-v1',8,46500,{}],
     ['casual-rapid-motion-v1',500,31500,{}],
     ['casual-runner-standard-motion-v1',1200,46500,{p_distance:350,p_coins:2}],
+    ['casual-runner-standard-motion-v2',1300,46500,{p_distance:350,p_coins:9}],
   ]) {
     const session=await ok(start(a.c,rule));
     oldSession(session);

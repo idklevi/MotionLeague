@@ -951,7 +951,7 @@ class Player {
       torso.add(agletMesh);
     }
 
-    // Signature Subway Surfers Street Backpack on Back
+    // Signature Street Backpack on Back
     const backpackGeo = new THREE.CylinderGeometry(0.20, 0.18, torsoH * 0.62, 12);
     const backpackMat = new THREE.MeshLambertMaterial({ color: skinTheme.cap || skinTheme.shoes || 0x2d3436 });
     const backpack = new THREE.Mesh(backpackGeo, backpackMat);
@@ -1408,6 +1408,10 @@ class Player {
     }
 
     const skinTheme = this.skins[this.currentSkin] || this.skins.cyber_dash;
+    if (window.Art?.ready) {
+      this.buildHeroModel(skinTheme);
+      return;
+    }
     const isFemale = skinTheme.gender === 'female';
     const legH = isFemale ? 0.60 : 0.64;
 
@@ -1522,10 +1526,39 @@ class Player {
     this.bodyGroup.add(this.magnetAuraGroup);
   }
 
+  // Rigged runner. Collision still uses getCollider, never this model.
+  buildHeroModel(skin) {
+    if (!this.rig) {
+      this.rig = new HeroRig(Art.hero);
+      this.rig.skinIndex = this.skins;
+      this.rig.tilt = new THREE.Group();
+      this.rig.tilt.add(this.rig.group);
+      this.jetpackGroup = new THREE.Group(); // Activation code toggles this; the rig draws the pack.
+      this.contact = Art.contactShadow(1.15, 1.15);
+      this.magnetAuraGroup = new THREE.Group();
+      this.floatingMagnet = Art.mesh('power_magnet', 'gloss', false);
+      this.floatingMagnet.scale.setScalar(0.5);
+      this.floatingMagnet.position.set(0.62, 1.55, 0);
+      this.fluxRing1 = Art.mesh('halo', 'gloss', false);
+      this.fluxRing1.position.y = 0.95;
+      this.magnetAuraGroup.add(this.floatingMagnet, this.fluxRing1);
+      this.magnetAuraGroup.visible = false;
+    }
+    this.mesh.add(this.rig.tilt, this.contact, this.magnetAuraGroup);
+    this.rig.applySkin(skin);
+    this.applyBoard(this.currentBoard || Storage.getSelectedBoard());
+  }
+
   // Builder for 26 High-Fidelity 3D Skateboards / Hoverboards
   buildHoverboardMesh(boardId = 'freestyle') {
     const bGroup = new THREE.Group();
     const boardData = this.boards[boardId] || this.boards.freestyle;
+    if (this.rig) {
+      const deck = this.rig.board(boardData);
+      deck.visible = true;
+      bGroup.add(deck);
+      return bGroup;
+    }
 
     // 1. Main Deck with Curvature
     const deckGeo = new THREE.BoxGeometry(0.74, 0.08, 1.62);
@@ -1786,6 +1819,12 @@ class Player {
   }
 
   spawnFootstepParticle(colorHex = 0x00d2d3) {
+    if (Art.fx) {
+      const { x, y, z } = this.mesh.position;
+      if (colorHex === 0xffffff) { if (Math.random() < 0.3) Art.fx.dust(x, y, z); }
+      else Art.fx.emit(x + (Math.random() - 0.5) * 0.5, y + 0.1, z + 0.3, colorHex, { vy: 1.4, vz: -4, life: 0.3, size: 0.09, alpha: 0.85 });
+      return;
+    }
     if (this.trailParticles.length > 35) return;
     const p = new THREE.Mesh(this.particleGeo, this.getParticleMat(colorHex));
     p.position.set(
@@ -1799,6 +1838,16 @@ class Player {
 
   // High-performance Jetpack Thruster Flame with cached materials
   spawnJetFlameParticle() {
+    if (Art.fx) {
+      const { x, y, z } = this.mesh.position;
+      for (const side of [-0.13, 0.13]) {
+        // Particles inherit most of the runner's speed so the flame stays attached to the nozzle.
+        const vz = -this.flightSpeed * 0.82;
+        Art.fx.emit(x + side, y + 0.5, z + 0.35, 0xffc21f, { vy: -6, vz, life: 0.13, size: 0.19 });
+        Art.fx.emit(x + side, y + 0.25, z + 0.4, 0xff5a3c, { vy: -6, vz, life: 0.2, size: 0.13, alpha: 0.75 });
+      }
+      return;
+    }
     if (this.trailParticles.length > 30) return;
     for (let side of [-0.22, 0.22]) {
       const coreP = new THREE.Mesh(this.particleGeo, this.jetCoreMat);
@@ -1823,6 +1872,11 @@ class Player {
 
   // Electric Spark Blast for Magnet
   spawnMagnetSpark() {
+    if (Art.fx) {
+      const { x, y, z } = this.mesh.position, angle = Math.random() * Math.PI * 2;
+      Art.fx.emit(x + Math.cos(angle) * 0.8, y + 0.9 + Math.sin(angle) * 0.7, z, 0xff2f8e, { vx: -Math.cos(angle) * 2, vy: -Math.sin(angle) * 2, life: 0.25, size: 0.1 });
+      return;
+    }
     if (this.trailParticles.length > 30) return;
     const mat = Math.random() > 0.5 ? this.jetCyanMat : this.sparkYellowMat;
     const spark = new THREE.Mesh(this.particleGeo, mat);
@@ -1839,6 +1893,12 @@ class Player {
 
   // Golden Shockwave Landing Blast for Sneakers
   spawnSneakerShockwave() {
+    if (Art.fx) {
+      const { x, y, z } = this.mesh.position;
+      Art.fx.ring(x, y + 0.05, z, 0xffd900, { size: 1.6 });
+      Art.fx.dust(x, y, z, 0xffe97a, 6);
+      return;
+    }
     for (let i = 0; i < 6; i++) {
       const p = new THREE.Mesh(this.particleGeo, this.shockwaveMat);
       const angle = (i / 6) * Math.PI * 2;
@@ -1882,7 +1942,7 @@ class Player {
     // 1. Lane X interpolation & Bank Roll
     this.mesh.position.x += (this.targetX - this.mesh.position.x) * Math.min(delta * 16, 1.0);
     this.bankRoll += (0 - this.bankRoll) * delta * 8;
-    this.mesh.rotation.z = this.bankRoll;
+    this.mesh.rotation.z = this.rig ? 0 : this.bankRoll;
 
     // Stumble recovery timer
     if (this.isStumbling) {
@@ -1899,6 +1959,7 @@ class Player {
       this.jetpackTimer -= delta;
 
       // Twin Thruster Smoke & High-Speed Plasma Particles
+      this.flightSpeed = gameSpeed;
       this.spawnJetFlameParticle();
 
       if (this.jetpackTimer <= 0) {
@@ -1916,6 +1977,8 @@ class Player {
           this.isGrounded = true;
           if (this.hasSneakers) {
             this.spawnSneakerShockwave();
+          } else if (Art.fx) {
+            Art.fx.dust(this.mesh.position.x, this.y, this.mesh.position.z, 0xe9e2ff, 7);
           } else {
             this.spawnFootstepParticle(0xffffff);
           }
@@ -2005,6 +2068,19 @@ class Player {
   }
 
   animate(delta, gameSpeed) {
+    if (this.rig) {
+      this.rig.update(delta, this, gameSpeed);
+      if (this.hasHoverboard) {
+        const hover = Math.sin(performance.now() * 0.006) * 0.03;
+        this.hoverboardGroup.position.y = 0.13 + hover;
+        this.hoverboardGroup.rotation.set(-0.04, 0, -this.rig.lean * 1.2);
+      }
+      // The contact shadow stays on the ground and fades with height.
+      const height = this.y - (this.groundHeight || 0);
+      this.contact.position.y = 0.03 - height;
+      this.contact.scale.setScalar(Math.max(0.35, 1 - height * 0.14));
+      return;
+    }
     if (this.isDead) {
       // Knockdown / Fall on Ground animation outside obstacle
       this.bodyGroup.position.set(0, -0.65, 0.4);
@@ -2090,8 +2166,16 @@ class Player {
     this.headGroup.rotation.y = -stride * 0.05;
   }
 
-  // Subway Surfers Character Idle Presentation in Home Menu
+  // Character Idle Presentation in Home Menu
   updateIdle(delta) {
+    if (this.rig) {
+      this.mesh.position.set(0, 0, 0);
+      this.mesh.rotation.set(0, 0, 0);
+      this.contact.position.y = 0.03;
+      this.contact.scale.setScalar(1);
+      this.rig.update(delta, this, 0, true);
+      return;
+    }
     if (this.sprayCanGroup) this.sprayCanGroup.visible = true;
 
     this.sprayCycle += delta * 2.5;
@@ -2140,6 +2224,7 @@ class Player {
     this.vy = 0;
     this.y = 0;
     this.mesh.position.y = 0;
+    if (this.rig) return;
     this.bodyGroup.position.set(0, -0.65, 0.4);
     this.bodyGroup.rotation.set(-Math.PI / 2, 0, 0.12);
     this.headGroup.rotation.set(0.35, 0.2, 0);
@@ -2147,38 +2232,6 @@ class Player {
     this.rightLegGroup.rotation.set(0.1, 0, -0.35);
     this.leftArmGroup.rotation.set(-1.4, 0, -0.7);
     this.rightArmGroup.rotation.set(-1.4, 0, 0.7);
-  }
-
-  // Stand back up after revive — resets all body parts to upright running pose
-  revive() {
-    this.isDead = false;
-    this.isSliding = false;
-    this.isStumbling = false;
-    this.slideTimer = 0;
-    this.stumbleTimer = 0;
-    this.y = 0;
-    this.vy = 0;
-    this.isGrounded = true;
-    this.bankRoll = 0;
-    this.mesh.position.y = 0;
-    this.mesh.rotation.set(0, 0, 0);
-
-    // Reset body parts back to neutral upright standing pose
-    if (this.bodyGroup) this.bodyGroup.position.set(0, 0, 0);
-    if (this.bodyGroup) this.bodyGroup.rotation.set(0, 0, 0);
-    if (this.headGroup) this.headGroup.rotation.set(0, 0, 0);
-    if (this.leftLegGroup) this.leftLegGroup.rotation.set(0, 0, 0);
-    if (this.rightLegGroup) this.rightLegGroup.rotation.set(0, 0, 0);
-    if (this.leftArmGroup) this.leftArmGroup.rotation.set(0, 0, 0);
-    if (this.rightArmGroup) this.rightArmGroup.rotation.set(0, 0, 0);
-
-    // Clear trail particles so no stale death particles linger
-    if (this.trailParticles) {
-      this.trailParticles.forEach(p => {
-        if (p && p.mesh) this.scene.remove(p.mesh);
-      });
-      this.trailParticles = [];
-    }
   }
 
   getCollider() {
@@ -2211,6 +2264,7 @@ class Player {
     this.hasHoverboard = false;
     this.hasJetpack = false;
     this.hasSneakers = false;
+    if (this.magnetAuraGroup) this.magnetAuraGroup.visible = false;
     if (this.hoverboardGroup) this.hoverboardGroup.visible = false;
     if (this.jetpackGroup) this.jetpackGroup.visible = false;
     if (this.sprayCanGroup) this.sprayCanGroup.visible = false;

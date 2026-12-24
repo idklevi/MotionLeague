@@ -94,7 +94,7 @@ export class Camera {
         if (!current()) return;
         this.cancel = scheduleVideoFrame(this.video, run);
       };
-      const run = (time: number, presented: number) => {
+      const run = (time: number, presented: number, _mediaTime?: number, captured?: number) => {
         if (!current()) return;
         if (!this.model || this.video.readyState < 2 || time<nextInference || !frames.accept(presented)) {
           schedule();
@@ -120,7 +120,8 @@ export class Camera {
         try {
           const inference=performance.now()-before;
           nextInference=time+Math.max(profile?.minIntervalMs ?? 0,inference*(profile?.inferenceRatio ?? 0));
-          onFrame({id: ++id,time,width:this.video.videoWidth,height:this.video.videoHeight,joints},inference);
+          onFrame({id: ++id,time,width:this.video.videoWidth,height:this.video.videoHeight,joints,
+            ...(captured===undefined ? {} : {captured})},inference);
           schedule();
         } catch (error) { fail(error); }
       };

@@ -31,17 +31,11 @@ const Storage = {
   KEYS: {
     HIGH_SCORE: 'ss_highscore',
     TOTAL_COINS: 'ss_total_coins',
-    TOTAL_KEYS: 'ss_total_keys',
     TOTAL_DISTANCE: 'ss_total_distance',
     TOTAL_RUNS: 'ss_total_runs',
     SOUND_ENABLED: 'ss_sound_enabled',
     SELECTED_SKIN: 'ss_selected_skin',
     UNLOCKED_SKINS: 'ss_unlocked_skins',
-    UPGRADE_MAGNET: 'ss_upg_magnet',
-    UPGRADE_MULTIPLIER: 'ss_upg_multiplier',
-    UPGRADE_HOVERBOARD: 'ss_upg_hoverboard',
-    UPGRADE_JETPACK: 'ss_upg_jetpack',
-    UPGRADE_SNEAKERS: 'ss_upg_sneakers',
     MISSIONS_DATA: 'ss_missions_data',
     STATS_DATA: 'ss_lifetime_stats'
   },
@@ -80,33 +74,6 @@ const Storage = {
     return false;
   },
 
-  getTotalKeys() {
-    const val = this._getItem(this.KEYS.TOTAL_KEYS);
-    if (val === null) {
-      this._setItem(this.KEYS.TOTAL_KEYS, '5'); // Starter bonus of 5 keys
-      return 5;
-    }
-    return Math.max(0, parseInt(val, 10) || 0);
-  },
-
-  addKeys(amount) {
-    const current = this.getTotalKeys();
-    const updated = current + Math.max(0, Math.floor(amount));
-    this._setItem(this.KEYS.TOTAL_KEYS, updated.toString());
-    this.incrementStat('totalKeysCollected', amount);
-    return updated;
-  },
-
-  spendKeys(amount) {
-    const current = this.getTotalKeys();
-    if (current >= amount) {
-      const updated = current - amount;
-      this._setItem(this.KEYS.TOTAL_KEYS, updated.toString());
-      return true;
-    }
-    return false;
-  },
-
   isSoundEnabled() {
     const val = this._getItem(this.KEYS.SOUND_ENABLED);
     return val === null ? true : val === 'true';
@@ -134,39 +101,10 @@ const Storage = {
     this._setItem('ss_sfx_enabled', enabled.toString());
   },
 
-  getUpgradeLevel(type) {
-    const key = this.KEYS['UPGRADE_' + type.toUpperCase()];
-    return parseInt(this._getItem(key) || '1', 10);
-  },
-
-  setUpgradeLevel(type, level) {
-    const key = this.KEYS['UPGRADE_' + type.toUpperCase()];
-    this._setItem(key, level.toString());
-  },
-
-  // Base duration in seconds + (level * bonus)
+  // Everyone runs with the same power-up time, so scores stay comparable.
+  // Keys, boxes, reward streaks and upgrade levels saved by earlier versions stay in localStorage, unread.
   getPowerUpDuration(type) {
-    const level = this.getUpgradeLevel(type);
-    const baseDurations = {
-      magnet: 6,
-      multiplier: 8,
-      hoverboard: 10,
-      jetpack: 6,
-      sneakers: 8
-    };
-    const step = 2.0;
-    return (baseDurations[type] || 6) + (level - 1) * step;
-  },
-
-  getUpgradeCost(type, currentLevel) {
-    const baseCosts = {
-      magnet: 100,
-      multiplier: 150,
-      hoverboard: 200,
-      jetpack: 300,
-      sneakers: 150
-    };
-    return (baseCosts[type] || 100) * currentLevel;
+    return { magnet: 6, multiplier: 8, hoverboard: 10, jetpack: 6, sneakers: 8 }[type] || 6;
   },
 
   getSelectedSkin() {
@@ -307,124 +245,6 @@ const Storage = {
     } catch (e) {}
   },
 
-  // --- DAILY LOGIN REWARDS SYSTEM (7-Day Streak) ---
-  getDailyRewardsData() {
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const raw = this._getItem('ss_daily_rewards');
-      let data = raw ? JSON.parse(raw) : { lastClaimDate: null, streak: 1 };
-
-      if (!data.lastClaimDate) {
-        return { streak: 1, canClaim: true, claimedToday: false, todayStr: today };
-      }
-
-      if (data.lastClaimDate === today) {
-        return { streak: data.streak || 1, canClaim: false, claimedToday: true, todayStr: today };
-      }
-
-      const lastDate = new Date(data.lastClaimDate);
-      const currDate = new Date(today);
-      const diffDays = Math.round((currDate - lastDate) / (1000 * 60 * 60 * 24));
-
-      let nextStreak = data.streak || 1;
-      if (diffDays === 1) {
-        nextStreak = (nextStreak >= 7) ? 1 : nextStreak + 1;
-      } else {
-        nextStreak = 1;
-      }
-
-      return { streak: nextStreak, canClaim: true, claimedToday: false, todayStr: today };
-    } catch (e) {
-      return { streak: 1, canClaim: true, claimedToday: false, todayStr: '' };
-    }
-  },
-
-  claimDailyReward(dayNumber) {
-    const today = new Date().toISOString().split('T')[0];
-    const rewards = [
-      { day: 1, type: 'coins', amount: 250, label: '250 Coins', icon: '🪙' },
-      { day: 2, type: 'coins', amount: 500, label: '500 Coins', icon: '🪙' },
-      { day: 3, type: 'keys', amount: 1, label: '1 Key', icon: '🗝️' },
-      { day: 4, type: 'coins', amount: 1000, label: '1,000 Coins', icon: '🪙' },
-      { day: 5, type: 'mystery', amount: 1, label: '1 Mystery Box', icon: '📦' },
-      { day: 6, type: 'keys', amount: 3, label: '3 Keys', icon: '🗝️' },
-      { day: 7, type: 'super', coins: 3000, keys: 5, label: '3,000 Coins + 5 Keys', icon: '🎁' }
-    ];
-
-    const reward = rewards[dayNumber - 1] || rewards[0];
-    if (reward.type === 'coins') {
-      this.addCoins(reward.amount);
-    } else if (reward.type === 'keys') {
-      this.addKeys(reward.amount);
-    } else if (reward.type === 'mystery') {
-      this.addMysteryBoxes(reward.amount);
-    } else if (reward.type === 'super') {
-      this.addCoins(reward.coins);
-      this.addKeys(reward.keys);
-    }
-
-    const data = { lastClaimDate: today, streak: dayNumber };
-    this._setItem('ss_daily_rewards', JSON.stringify(data));
-    return reward;
-  },
-
-  // --- LUCKY SPIN WHEEL SYSTEM ---
-  getSpinWheelData() {
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const raw = this._getItem('ss_spin_wheel');
-      let data = raw ? JSON.parse(raw) : { lastFreeSpinDate: null };
-      const canFreeSpin = (data.lastFreeSpinDate !== today);
-      return { canFreeSpin, lastFreeSpinDate: data.lastFreeSpinDate, todayStr: today };
-    } catch (e) {
-      return { canFreeSpin: true, lastFreeSpinDate: null, todayStr: '' };
-    }
-  },
-
-  useFreeSpin() {
-    const today = new Date().toISOString().split('T')[0];
-    this._setItem('ss_spin_wheel', JSON.stringify({ lastFreeSpinDate: today }));
-  },
-
-  // --- MYSTERY BOX SYSTEM ---
-  getMysteryBoxes() {
-    return parseInt(this._getItem('ss_mystery_boxes') || '0', 10);
-  },
-
-  addMysteryBoxes(qty = 1) {
-    const current = this.getMysteryBoxes();
-    const updated = current + Math.max(0, qty);
-    this._setItem('ss_mystery_boxes', updated.toString());
-    return updated;
-  },
-
-  openMysteryBox() {
-    const count = this.getMysteryBoxes();
-    if (count <= 0) return null;
-    this._setItem('ss_mystery_boxes', (count - 1).toString());
-
-    const roll = Math.random();
-    let reward;
-    if (roll < 0.40) {
-      const coins = 300 + Math.floor(Math.random() * 5) * 100;
-      this.addCoins(coins);
-      reward = { type: 'coins', amount: coins, title: `${coins} Coins`, icon: '🪙' };
-    } else if (roll < 0.70) {
-      const coins = 800 + Math.floor(Math.random() * 5) * 150;
-      this.addCoins(coins);
-      reward = { type: 'coins', amount: coins, title: `${coins} Coins`, icon: '🪙' };
-    } else if (roll < 0.90) {
-      const keys = Math.random() < 0.7 ? 1 : 2;
-      this.addKeys(keys);
-      reward = { type: 'keys', amount: keys, title: `${keys} Key${keys > 1 ? 's' : ''}`, icon: '🗝️' };
-    } else {
-      this.addCoins(2500);
-      this.addKeys(3);
-      reward = { type: 'jackpot', amount: 2500, keys: 3, title: '2,500 Coins + 3 Keys!', icon: '💎' };
-    }
-    return reward;
-  },
-
   // --- ACHIEVEMENTS TROPHY ROOM SYSTEM ---
   getAchievementsData() {
     try {
@@ -443,11 +263,7 @@ const Storage = {
     data.claimed.push(achId);
     this._setItem('ss_achievements', JSON.stringify(data));
 
-    if (rewardType === 'coins') {
-      this.addCoins(rewardAmount);
-    } else if (rewardType === 'keys') {
-      this.addKeys(rewardAmount);
-    }
+    if (rewardType === 'coins') this.addCoins(rewardAmount);
     return true;
   }
 };

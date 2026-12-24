@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Saurabh's Sprint - 3D Endless Subway Runner</title>
+  <title>MotionLeague Obstacle Run</title>
   
   <meta name="theme-color" content="#6900c8">
   <!-- Pinned local Three.js 3D library -->
   <script src="lib/three.min.js"></script>
+  <script src="lib/GLTFLoader.js"></script>
   <!-- Stylesheet -->
   <link rel="stylesheet" href="css/style.css?v=5.3">
 </head>
@@ -38,10 +39,6 @@
         <div class="hud-card coin-card">
           <span class="hud-label">🪙</span>
           <span id="hud-coins" class="hud-val">0</span>
-        </div>
-        <div class="hud-card key-card">
-          <span class="hud-label">🗝️</span>
-          <span id="hud-keys" class="hud-val">5</span>
         </div>
         <button id="btn-pause" class="hud-btn-circle" aria-label="Pause">⏸️</button>
       </div>
@@ -85,12 +82,12 @@
 
   <!-- Floating Toast Notification Banner -->
   <div id="game-toast" class="game-toast hidden">
-    <span id="toast-message">🗝️ KEY COLLECTED!</span>
+    <span id="toast-message"></span>
   </div>
 
-  <!-- Main Start Menu Overlay (Subway Surfers Home Page) -->
+  <!-- Main Start Menu Overlay -->
   <div id="start-screen" class="overlay-layer menu-active start-screen-layout">
-    <!-- Top Header Bar (Subway Surfers Header) -->
+    <!-- Top Header Bar -->
     <div class="start-top-bar glass-panel">
       <div class="header-left-group">
         <button id="btn-open-settings" class="btn-top-circle" aria-label="Settings" title="Settings">
@@ -104,7 +101,7 @@
       </div>
 
       <div class="logo-group">
-        <h1 class="game-logo-compact">SAURABH'S <span class="highlight">SPRINT</span></h1>
+        <h1 class="game-logo-compact">OBSTACLE <span class="highlight">RUN</span></h1>
       </div>
 
       <div class="header-right-group">
@@ -112,18 +109,14 @@
           <span class="stat-pill-icon">🪙</span>
           <span id="menu-coins">0</span>
         </div>
-        <div class="stat-pill key-pill">
-          <span class="stat-pill-icon">🗝️</span>
-          <span id="menu-keys">5</span>
-        </div>
       </div>
     </div>
 
-    <!-- Center Screen Floating Side Docks (Subway Surfers UI) -->
+    <!-- Center Screen Floating Side Docks -->
     <div class="home-middle-zone">
-      <!-- Left Floating Dock: Daily Word Hunt, Daily Rewards, Spin, Trophies, Missions -->
+      <!-- Left Floating Dock: word hunt, trophies and missions -->
       <div class="home-dock-left">
-        <!-- Daily Word Hunt Widget -->
+        <!-- Word hunt -->
         <div class="home-word-hunt-card glass-panel" id="home-word-hunt">
           <div class="word-hunt-header">
             <span class="wh-tag">🔤 WORD HUNT</span>
@@ -133,18 +126,6 @@
             <!-- Dynamically populated: [S] [P] [R] [I] [N] [T] -->
           </div>
         </div>
-
-        <button id="btn-open-daily" class="btn-dock-action position-relative glass-panel highlight-dock">
-          <span class="dock-icon">🎁</span>
-          <span class="dock-label">DAILY GIFTS</span>
-          <span id="daily-badge" class="badge-dot hidden"></span>
-        </button>
-
-        <button id="btn-open-spin" class="btn-dock-action position-relative glass-panel highlight-dock">
-          <span class="dock-icon">🎡</span>
-          <span class="dock-label">LUCKY SPIN</span>
-          <span id="spin-badge" class="badge-dot hidden"></span>
-        </button>
 
         <button id="btn-open-achievements" class="btn-dock-action position-relative glass-panel">
           <span class="dock-icon">🏆</span>
@@ -159,7 +140,7 @@
         </button>
       </div>
 
-      <!-- Right Floating Dock: Heroes, Boards, Shop & Guide -->
+      <!-- Right Floating Dock: heroes, boards and guide -->
       <div class="home-dock-right">
         <button id="btn-open-skins" class="btn-dock-action glass-panel highlight-dock">
           <span class="dock-icon">👥</span>
@@ -173,11 +154,6 @@
           <span class="dock-badge">26</span>
         </button>
 
-        <button id="btn-open-shop" class="btn-dock-action glass-panel">
-          <span class="dock-icon">🛒</span>
-          <span class="dock-label">SHOP</span>
-        </button>
-
         <button id="btn-open-help" class="btn-dock-action glass-panel">
           <span class="dock-icon">❓</span>
           <span class="dock-label">RULES</span>
@@ -185,7 +161,7 @@
       </div>
     </div>
 
-    <!-- Bottom Subway Surfers Floating Action Dock -->
+    <!-- Bottom Floating Action Dock -->
     <div class="start-bottom-bar glass-panel">
       <!-- Character Quick Switcher Widget -->
       <div class="home-character-widget">
@@ -201,11 +177,11 @@
         <button id="btn-next-char" class="btn-char-arrow" aria-label="Next Character">&gt;</button>
       </div>
 
-      <!-- Big Subway Surfers Sprint Play Button -->
+      <!-- Big Sprint Play Button -->
       <button id="btn-start" class="btn-primary-action pulse-anim btn-subway-play">
         <div class="btn-play-text-group">
           <span class="btn-text">▶️ TAP TO SPRINT</span>
-          <span class="btn-sub">SUBWAY RUNNER 3D</span>
+          <span class="btn-sub">MOTIONLEAGUE</span>
         </div>
       </button>
 
@@ -214,30 +190,12 @@
         <div class="pwa-info">
           
           <div>
-            <strong>Install Saurabh's Sprint</strong>
+            <strong>Install Obstacle Run</strong>
             <span>Tap to install on iPhone, Android or PC</span>
           </div>
         </div>
         <button id="btn-install-pwa" class="btn-install">📲 INSTALL</button>
       </div>
-    </div>
-  </div>
-
-  <!-- Save Me / Revive Modal Overlay -->
-  <div id="revive-modal" class="overlay-layer menu-hidden">
-    <div class="menu-glass-panel revive-panel">
-      <div class="revive-badge">🗝️ SECOND CHANCE</div>
-      <h2 class="revive-title">SAVE ME!</h2>
-      <div class="revive-countdown-circle">
-        <span id="revive-countdown">5</span>
-      </div>
-      <p class="revive-hint">Continue sprint with your current score & distance!</p>
-      <button id="btn-revive-action" class="btn-primary-action btn-revive-glow pulse-anim">
-        <span>🗝️ REVIVE (2 KEYS)</span>
-      </button>
-      <button id="btn-revive-skip" class="btn-secondary btn-skip-revive">
-        <span>❌ NO THANKS, END RUN</span>
-      </button>
     </div>
   </div>
 
@@ -271,18 +229,11 @@
       </div>
 
       <div class="gameover-buttons">
-        <button id="btn-gameover-mystery" class="btn-primary-action pulse-anim btn-mystery-glow hidden">
-          <span>📦 OPEN MYSTERY BOX</span>
-        </button>
-        <button id="btn-gameover-revive" class="btn-primary-action btn-revive-glow pulse-anim">
-          <span>🗝️ REVIVE & CONTINUE (2 KEYS)</span>
-        </button>
         <button id="btn-restart" class="btn-primary-action btn-restart-glow">
           <span>🔄 RUN AGAIN</span>
         </button>
         <div class="dual-buttons">
           <button id="btn-share-score" class="btn-secondary btn-accent-share">📸 SHARE SCORE</button>
-          <button id="btn-go-shop" class="btn-secondary btn-accent-shop">🛒 SHOP</button>
           <button id="btn-go-menu" class="btn-secondary btn-accent-menu">🏠 MENU</button>
         </div>
       </div>
@@ -314,118 +265,6 @@
         <button id="btn-quit-to-menu" class="btn-secondary btn-pause-quit">
           <span>🏠 QUIT TO MENU</span>
         </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Shop & Upgrades Modal Overlay -->
-  <div id="shop-modal" class="modal-layer menu-hidden">
-    <div class="modal-content glass-panel">
-      <div class="modal-header">
-        <h2 class="text-3d-title">🛒 POWER-UP UPGRADE SHOP</h2>
-        <button id="btn-close-shop" class="btn-close-modal">&times;</button>
-      </div>
-      <div class="shop-bank-bar">
-        <span>🪙 COIN BANK:</span>
-        <strong id="shop-coins-display">0</strong>
-      </div>
-
-      <div class="shop-items-container">
-        <!-- Coin Magnet Upgrade -->
-        <div class="shop-item-card">
-          <div class="item-icon-box magnet-theme">🧲</div>
-          <div class="item-info">
-            <h3>Coin Magnet</h3>
-            <p>Attracts all coins from all 3 lanes</p>
-            <div class="level-indicator" id="magnet-level-dots">
-              <span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            </div>
-          </div>
-          <button id="btn-upgrade-magnet" class="btn-buy" data-type="magnet">
-            <span class="price-val">100 C</span>
-            <span class="buy-label">UPGRADE</span>
-          </button>
-        </div>
-
-        <!-- Super Jump Sneakers Upgrade -->
-        <div class="shop-item-card">
-          <div class="item-icon-box sneakers-theme">👟</div>
-          <div class="item-info">
-            <h3>Super Jump Sneakers</h3>
-            <p>Spring-loaded shoes to leap over trains!</p>
-            <div class="level-indicator" id="sneakers-level-dots">
-              <span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            </div>
-          </div>
-          <button id="btn-upgrade-sneakers" class="btn-buy" data-type="sneakers">
-            <span class="price-val">150 C</span>
-            <span class="buy-label">UPGRADE</span>
-          </button>
-        </div>
-
-        <!-- 2X Multiplier Upgrade -->
-        <div class="shop-item-card">
-          <div class="item-icon-box multiplier-theme">⚡</div>
-          <div class="item-info">
-            <h3>2X Score Multiplier</h3>
-            <p>Doubles score gains during active run</p>
-            <div class="level-indicator" id="multiplier-level-dots">
-              <span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            </div>
-          </div>
-          <button id="btn-upgrade-multiplier" class="btn-buy" data-type="multiplier">
-            <span class="price-val">150 C</span>
-            <span class="buy-label">UPGRADE</span>
-          </button>
-        </div>
-
-        <!-- Hoverboard Shield Upgrade -->
-        <div class="shop-item-card">
-          <div class="item-icon-box hoverboard-theme">🛹</div>
-          <div class="item-info">
-            <h3>Hoverboard Shield</h3>
-            <p>Crash protection! Double-tap to activate</p>
-            <div class="level-indicator" id="hoverboard-level-dots">
-              <span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            </div>
-          </div>
-          <button id="btn-upgrade-hoverboard" class="btn-buy" data-type="hoverboard">
-            <span class="price-val">200 C</span>
-            <span class="buy-label">UPGRADE</span>
-          </button>
-        </div>
-
-        <!-- Jetpack Boost Upgrade -->
-        <div class="shop-item-card">
-          <div class="item-icon-box jetpack-theme">🚀</div>
-          <div class="item-info">
-            <h3>Jetpack Flight</h3>
-            <p>Fly high into the sky collecting coin trails</p>
-            <div class="level-indicator" id="jetpack-level-dots">
-              <span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            </div>
-          </div>
-          <button id="btn-upgrade-jetpack" class="btn-buy" data-type="jetpack">
-            <span class="price-val">300 C</span>
-            <span class="buy-label">UPGRADE</span>
-          </button>
-        </div>
-
-        <!-- Key Bundle Purchase -->
-        <div class="shop-item-card shop-item-keys">
-          <div class="item-icon-box" style="background: linear-gradient(135deg,#ffd700,#f59e0b); font-size:22px; box-shadow: 0 4px 14px rgba(245,158,11,0.35);">🗝️</div>
-          <div class="item-info">
-            <h3>🗝️ Revive Key Bundle</h3>
-            <p>Buy <strong>3 Golden Revive Keys</strong> — continue runs after crash!</p>
-            <div class="level-indicator" style="justify-content:flex-start;gap:4px;">
-              <span style="font-size:11px;color:#d97706;font-weight:700;">🗝️ 🗝️ 🗝️ = 150 coins</span>
-            </div>
-          </div>
-          <button id="btn-buy-keys" class="btn-buy" style="background:linear-gradient(135deg,#ffd700,#f59e0b);color:#1e293b;border:1px solid #fde68a;box-shadow: 0 4px 12px rgba(245,158,11,0.3);">
-            <span class="price-val">150 C</span>
-            <span class="buy-label">BUY KEYS</span>
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -597,7 +436,7 @@
             <div class="rule-icon-circle bg-orange">⬇️</div>
             <div class="rule-text">
               <strong>SWIPE DOWN / SLIDE</strong>
-              <span>Duck under high subway arches (<kbd>S</kbd> / <kbd>&darr;</kbd>)</span>
+              <span>Duck under high arches (<kbd>S</kbd> / <kbd>&darr;</kbd>)</span>
             </div>
           </div>
           <div class="rule-card">
@@ -729,7 +568,7 @@
               <div class="step-num">3</div>
               <div class="step-details">
                 <h4>Tap "Add"</h4>
-                <p>Tap <strong>Add</strong> at top right. Saurabh's Sprint is ready on your Home Screen!</p>
+                <p>Tap <strong>Add</strong> at top right. Obstacle Run is ready on your Home Screen!</p>
               </div>
             </div>
           </div>
@@ -766,50 +605,6 @@
     </div>
   </div>
 
-  <!-- 1. Daily Rewards Modal (7-Day Streak Calendar) -->
-  <div id="daily-rewards-modal" class="modal-layer menu-hidden">
-    <div class="modal-content glass-panel daily-modal-panel">
-      <div class="modal-header">
-        <h2 class="text-3d-title" style="font-size: 18px; color: #f59e0b;">🎁 7-DAY LOGIN GIFTS</h2>
-        <button id="btn-close-daily" class="btn-close-modal">&times;</button>
-      </div>
-      <p class="modal-subtitle">Log in every day for bigger coins, keys & surprise crates!</p>
-      
-      <div class="daily-streak-grid" id="daily-streak-container">
-        <!-- Rendered by JavaScript -->
-      </div>
-      
-      <div class="daily-streak-footer">
-        <button id="btn-claim-daily" class="btn-primary-action pulse-anim btn-claim-glow" disabled>
-          <span id="daily-claim-btn-text">🎁 CLAIM TODAY'S REWARD</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 2. Lucky Spin Wheel Modal -->
-  <div id="spin-wheel-modal" class="modal-layer menu-hidden">
-    <div class="modal-content glass-panel spin-modal-panel">
-      <div class="modal-header">
-        <h2 class="text-3d-title" style="font-size: 18px; color: #ec4899;">🎡 LUCKY SPIN WHEEL</h2>
-        <button id="btn-close-spin" class="btn-close-modal">&times;</button>
-      </div>
-      <p class="modal-subtitle">Spin every day for FREE coins, boards & revive keys!</p>
-
-      <div class="spin-wheel-stage">
-        <div class="wheel-pointer">▼</div>
-        <canvas id="spin-wheel-canvas" width="280" height="280"></canvas>
-      </div>
-      <div id="spin-wheel-status" class="spin-status-banner">🎡 1 FREE DAILY SPIN READY!</div>
-
-      <div class="spin-wheel-footer">
-        <button id="btn-spin-action" class="btn-primary-action pulse-anim btn-spin-glow">
-          <span id="spin-btn-text">🎡 SPIN NOW (FREE)</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- 3. Achievements / Trophies Modal -->
   <div id="achievements-modal" class="modal-layer menu-hidden">
     <div class="modal-content glass-panel achievements-modal-panel">
@@ -827,41 +622,22 @@
     </div>
   </div>
 
-  <!-- 4. Mystery Box Modal -->
-  <div id="mystery-box-modal" class="modal-layer menu-hidden">
-    <div class="modal-content glass-panel mystery-modal-panel">
-      <div class="modal-header">
-        <h2 class="text-3d-title" style="font-size: 18px; color: #a855f7;">📦 MYSTERY BOX</h2>
-        <button id="btn-close-mystery" class="btn-close-modal">&times;</button>
-      </div>
-      <div class="mystery-unboxing-area">
-        <div id="mystery-box-graphic" class="mystery-box-3d-anim">📦</div>
-        <h3 id="mystery-headline" class="mystery-headline">TAP TO UNBOX!</h3>
-        <p id="mystery-subtext" class="mystery-subtext">Mystery crates contain coins, revive keys & surprises!</p>
-        <div id="mystery-reward-reveal" class="mystery-reward-display hidden">
-          <div id="mystery-reward-icon" class="mystery-reward-icon">🪙</div>
-          <div id="mystery-reward-amount" class="mystery-reward-amount">+500 COINS!</div>
-        </div>
-      </div>
-      <div class="mystery-footer">
-        <button id="btn-open-box-action" class="btn-primary-action pulse-anim btn-mystery-action">
-          <span id="mystery-btn-text">📦 OPEN CRATE (<span id="mystery-boxes-count">0</span> LEFT)</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- Scripts -->
-  <script src="js/storage.js?v=5.9"></script>
-  <script src="js/audio.js?v=5.9"></script>
-  <script src="js/missions.js?v=5.9"></script>
-  <script src="js/collectibles.js?v=5.9"></script>
-  <script src="js/player.js?v=5.9"></script>
-  <script src="js/chaser.js?v=5.9"></script>
-  <script src="js/world.js?v=5.9"></script>
-  <script src="js/input.js?v=5.9"></script>
-  <script src="js/ui.js?v=5.9"></script>
-  <script src="js/main.js?v=5.9"></script>
+  <script src="js/art.js?v=8.0"></script>
+  <script src="js/fx.js?v=8.0"></script>
+  <script src="js/hero.js?v=8.0"></script>
+  <script src="js/scenery.js?v=8.0"></script>
+  <script src="js/course.js?v=8.0"></script>
+  <script src="js/storage.js?v=8.0"></script>
+  <script src="js/audio.js?v=8.0"></script>
+  <script src="js/missions.js?v=8.0"></script>
+  <script src="js/collectibles.js?v=8.0"></script>
+  <script src="js/player.js?v=8.0"></script>
+  <script src="js/chaser.js?v=8.0"></script>
+  <script src="js/world.js?v=8.0"></script>
+  <script src="js/input.js?v=8.0"></script>
+  <script src="js/ui.js?v=8.0"></script>
+  <script src="js/main.js?v=8.0"></script>
   <script src="host.js"></script>
 </body>
 </html>

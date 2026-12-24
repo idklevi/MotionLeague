@@ -1,6 +1,7 @@
-import {CasualResult,useCasualScore} from './casual';
-import {useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
-import {CameraRecovery,EntryActions,Preparation,cameraAdvanced,cameraCpu,useAutoCountdown,type EntryMode} from './game-entry';
+import {CasualResult,casualHref,useCasualScore} from './casual';
+import {ResultTicket} from './results';
+import {useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode} from 'react';
+import {CameraRecovery,EntryActions,IntroFacts,Preparation,PreviewGuide,cameraAdvanced,cameraCpu,useAutoCountdown,type EntryMode} from './game-entry';
 import {MovementDiagnostics} from './movement-diagnostics';
 import {Camera} from './camera';
 import type {DuelGame} from './duel-client';
@@ -12,14 +13,22 @@ import {JackProbe, JACKS_RULES, JACKS_CASUAL} from './jumping-jacks';
 import {COUNTDOWN_MS, ROUND_MS, SquatRound} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, SQUAT_CATEGORY, type Category, type OnlineResult} from './competition';
 import {SkeletonPreview} from './skeleton';
-import {JackArt, PushupArt, SquatArt} from './arena';
+import {effort,readSplits,writeSplits,RepWatch} from './effort';
+import {coach} from './coach';
+import {LiveHud,MoveFigure,MoveGauge,RepChart,type Exercise,type Rival} from './fitness-view';
 import {Trophy} from './trophy';
 import {RivalVideo} from './rival-video';
 import {ArenaAudio} from './arena-audio';
 import {getAudioPreferences,subscribeAudioPreferences,updateAudioPreferences} from './audio-preferences';
 import {ScoreFeedback, ScoreValue, isNewRecord, useScoreFeedback} from './score-feedback';
 
+/** Average time between reps. One rep has no interval to measure. */
+function secondsPerRep(times:number[]) {
+  return times.length>1 ? ((times[times.length-1]-times[0])/(times.length-1)/1000).toFixed(1)+' s' : '–';
+}
+
 export default function Challenge({chrome, duel, jacks = false, pushups=false}: {chrome: ReactNode; duel?: DuelGame; jacks?: boolean; pushups?:boolean}) {
+  const exercise: Exercise = pushups?'pushups':jacks?'jacks':'squats';
   const duration = jacks ? 30000 : ROUND_MS;
   const countdownMs=pushups?PUSHUPS_COUNTDOWN_MS:COUNTDOWN_MS;
   const categoryId = pushups?PUSHUPS_RULES:jacks ? JACKS_RULES : SQUAT_CATEGORY;
@@ -42,6 +51,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
   const overlay = useRef<HTMLCanvasElement>(null);
   const skeleton = useRef<SkeletonPreview | null>(null);
   const [poseSeen, setPoseSeen] = useState(false);
+  const [part, setPart] = useState(0);
   const [tracking, setTracking] = useState(false);
   const [aspect, setAspect] = useState(4 / 3);
   const camera = useRef<Camera | null>(null);
@@ -49,6 +59,8 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
   const delegate = useRef('Unknown');
   const [status, setStatus] = useState('Camera off');
   const [entry,setEntry]=useState<EntryMode|null>(null);
+  const modeRef=useRef(entry);
+  modeRef.current=entry;
   const [advanced]=useState(cameraAdvanced);
   const opening=useRef(false);
   const [metrics, setMetrics] = useState('');
@@ -82,6 +94,37 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
   const pending = useRef<{solo: OnlineSolo; cancelled: boolean; complete: boolean} | null>(null);
   const startGeneration = useRef(0);
   const lastFrame = useRef(-Infinity);
+
+  // The movement bar follows every camera frame, so it is painted directly instead of through React.
+  const gauge = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const watch = useRef(new RepWatch());
+  const reached = useRef(false);
+  const [miss,setMiss] = useState({word:'',id:0});
+  const splits = useRef<number[]>([]);
+  const [rival,setRival] = useState<Rival>({best:0,splits:[]});
+  const [newBest,setNewBest] = useState(false);
+
+  function paintEffort(detector:ReturnType<typeof createProbe>, rep:boolean, playing:boolean) {
+    const now = effort(detector);
+    if (now?.reached && !reached.current && playing) audio.current.play(540,0,{length:.09,level:.07});
+    if (now) {
+      reached.current = now.reached;
+      gauge.current?.style.setProperty('--travel',String(now.reached ? Math.max(.12,now.travel) : now.travel));
+      gauge.current?.toggleAttribute('data-reached',reached.current);
+      if (stage.current) stage.current.dataset.state = now.reached ? 'reached' : now.attempt>.2 ? 'moving' : 'rest';
+    }
+    const word = watch.current.update(detector,now,rep);
+    if (word && playing) {
+      setMiss(old=>({word,id:old.id+1}));
+      audio.current.feedback('miss');
+    } else if (rep || now?.reached) setMiss(old=>old.word ? {word:'',id:old.id} : old);
+  }
+  useEffect(()=>{
+    if (!miss.word) return;
+    const timer=window.setTimeout(()=>setMiss(old=>({...old,word:''})),1400);
+    return ()=>window.clearTimeout(timer);
+  },[miss]);
 
   function runIsActive() { return !!round.current; }
 
@@ -178,6 +221,10 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
       pushups ? 'casual-pushups-motion-v1' : jacks ? JACKS_CASUAL : 'casual-squats-motion-v1' : undefined);
     round.current = new SquatRound(start,pushups&&entry==='practice'?Infinity:duration,countdownMs);
     feedback.clear();
+    splits.current = [];
+    setRival({best:bestRef.current,splits:readSplits(key,bestRef.current)});
+    setNewBest(false);
+    setMiss({word:'',id:0});
     setScore(0);
     lastTick.current = countdownMs/1000;
     audio.current.feedback('countdown');
@@ -240,6 +287,8 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
         setScore(current.score);
         if (local && isNewRecord(current.score,bestRef.current)) {
           setBest(current.score);
+          setNewBest(true);
+          writeSplits(key,splits.current);
           if (feedback.emit('local-record','record')) audio.current.feedback('record',.23);
           try {
             if (current.score > Number(localStorage.getItem(key))) localStorage.setItem(key, String(current.score));
@@ -319,7 +368,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
         setCount(0);
       }
       const now = performance.now();
-      if (now - frame.time <= 150) skeleton.current?.draw(frame);
+      if (now - frame.time <= 150) skeleton.current?.draw(frame,reached.current);
       else skeleton.current?.clear();
       lastFrame.current = frame.time;
       const current = round.current;
@@ -330,9 +379,11 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
         else if(detector instanceof PushupProbe)detector.resetRep();
         else detector.lose();
       }
+      if (activeFrame && !roundWasActive) watch.current.reset();
       roundWasActive = activeFrame;
       const wasReady=detector.ready;
       const rep=detector instanceof PushupProbe?detector.observe(frame,now,!!activeFrame):detector.observe(frame,now);
+      paintEffort(detector,rep,current ? !!activeFrame : modeRef.current==='practice');
       if(pushups&&detector.ready&&!wasReady&&!current)audio.current.feedback('ready');
       if (rep) {
         if (current && activeFrame) {
@@ -340,7 +391,10 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
           const id = 'rep-'+current.score;
           const confirm = () => { if (round.current===current) feedback.confirm(id,'rep'); };
           if (feedback.emit(id,'rep',!!(duelRef.current || online.current)))
-            audio.current.feedback('rep');
+            audio.current.feedback(current.score%5 ? 'rep' : 'streak');
+          if (splits.current.length<current.score) splits.current.push(frame.time-current.start);
+          if (!duelRef.current && !online.current && modeRef.current!=='practice' && bestRef.current>0 && current.score===bestRef.current+1 &&
+              feedback.emit('passed-best','record')) audio.current.feedback('record',.2);
           if (detector.completedCycle) duelRef.current?.claim(detector.completedCycle.start-current.start,
             detector.completedCycle.end-current.start,undefined,undefined,confirm);
           if (detector.completedCycle && current.phase(now) === 'active') online.current?.claim(detector.completedCycle,undefined,confirm);
@@ -362,6 +416,7 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
       if (frame.time - lastReport < 400) return;
       setPoseSeen(sample.pose);
       setReady(detector.ready);
+      setPart(detector instanceof SquatProbe ? detector.progress : 0);
       setTracking(detector.valid);
       lastReport = frame.time;
       setCue(detector.cue);
@@ -430,7 +485,9 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
   const finished = phase === 'finished' || phase === 'cancelled';
   const busy = status.startsWith('Loading') || status.startsWith('Waiting') || status.startsWith('GPU failed');
   const trouble = !loaded && !busy && status !== 'Camera off';
-  const preparing=!!entry && !finished && phase!=='active';
+  // Solo rounds count down on the play screen, so the picture does not move when the round starts.
+  const live=playing && !duel;
+  const preparing=!!entry && !finished && phase!=='active' && !live;
   useAutoCountdown(!!entry && (pushups||entry!=='practice') && !duel && loaded && ready && !playing && !finished && !starting,
     ()=>void beginRound(entry==='ranked'));
   function backFromCamera() {
@@ -447,6 +504,21 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
     }
   }, [preparing,playing,finished]);
 
+  // Enter starts and replays, unless a control already has the key.
+  const idle=!duel && (finished || !entry);
+  const startLatest=useRef(start);
+  startLatest.current=start;
+  useEffect(() => {
+    if (!idle) return;
+    const enter = (event: KeyboardEvent) => {
+      if (event.key!=='Enter' || event.repeat || (event.target as Element).closest?.('a,button,input,summary,select,textarea,dialog')) return;
+      event.preventDefault();
+      startLatest.current(modeRef.current==='ranked'?'ranked':'play');
+    };
+    window.addEventListener('keydown', enter);
+    return () => window.removeEventListener('keydown', enter);
+  }, [idle]);
+
   useEffect(() => {
     if (!playing) return;
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') stop(); };
@@ -454,16 +526,18 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
     return () => window.removeEventListener('keydown', escape);
   }, [playing]);
 
-  return <>{(pushups&&!duel || !playing && (!entry || !!duel || finished)) && chrome}<main className={preparing ? 'game-preparing' :
-    playing ? 'game-screen'+(pushups?' pushup-screen':'')+(duel?.rival ? ' rival-fitness' : '') : 'wrap challenge'} tabIndex={-1}>
+  return <>{(!playing && (!entry || !!duel || finished)) && chrome}<main className={preparing ? 'game-preparing' :
+    playing ? 'game-screen'+(live?' fit-live':'')+(pushups?' pushup-screen':'')+(duel?.rival ? ' rival-fitness' : '') : 'wrap challenge'} tabIndex={-1}>
     {!entry && !finished && <section className="challenge-intro">
       <div><a href="#fitness">← Fitness Arena</a><h1>{pushups?'Push-up Battle':jacks ? 'Jumping Jacks' : 'Squat Challenge'}</h1>
-        <p>{pushups?'Set the camera low in front of you. Face it, hold the raised position, then lower and press back up.':jacks ? 'Face the camera. Jump lightly with both arms up and feet apart, then return to standing.' :
-          'Stand sideways or slightly diagonal. Lower into a squat, then stand tall.'}</p>
+        <p>{pushups?'Hold the raised position, lower, then press back up.':jacks ? 'Jump with arms up and feet apart, then return to standing.' :
+          'Lower into a squat, then stand tall.'}</p>
+        <IntroFacts best={best} items={pushups?['45 seconds','Low camera, facing you','Hands and shoulders in view']:jacks?['30 seconds','Face the camera','Whole body in view']:
+          ['45 seconds','Stand sideways','Whole body in view']}/>
         <EntryActions activity={categoryId} duel={!!duel} ranked={!!enabledCategory && profileReady} start={start}
           options={pushups&&<><label><input type="checkbox" checked={spoken} onChange={event=>setSpoken(event.target.checked)}/> Spoken movement guidance</label>
             <label><input type="checkbox" checked={showForm} onChange={event=>setShowForm(event.target.checked)}/> Show form tips</label></>}/>
-      </div>{pushups?<PushupArt/>:jacks ? <JackArt/> : <SquatArt/>}
+      </div><MoveFigure exercise={exercise}/>
     </section>}
     {connection && !finished && <p className="connection-note" role="status">{connection}</p>}
     {phase==='active' && duel && <DuelBoard game={duel}/>}
@@ -471,27 +545,40 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
       camera={()=>video.current?.srcObject instanceof MediaStream ? video.current.srcObject : null}
       playing={phase==='active'} exit={()=>{duel.cancel();location.hash='#home';}}/>}
 
-    {phase==='active' && <div className="game-hud">
-      <div><span>{duel || online.current ? 'DETECTED REPS' : 'REPS'}</span><ScoreValue value={score}/></div>
+    {live && <LiveHud score={score} seconds={phase==='active'?seconds:duration/1000} duration={duration} untimed={pushups&&entry==='practice'}
+      elapsed={phase==='active'&&round.current?performance.now()-round.current.start:0} rival={entry==='practice'?{best:0,splits:[]}:rival}
+      sound={soundEnabled} toggleSound={()=>void toggleSound()} exit={stop}/>}
+    {phase==='active' && duel && <div className="game-hud">
+      <div><span>DETECTED REPS</span><ScoreValue value={score}/></div>
       <span className={'chip ' + (tracking ? 'tracking' : 'warning')}>{tracking ? 'Body detected' : 'Tracking unavailable'}</span>
-      <div><span>{pushups&&entry==='practice'?'UNTIMED':'SECONDS'}</span><strong>{pushups&&entry==='practice'?'Practice':seconds}</strong></div>
+      <div><span>SECONDS</span><strong>{seconds}</strong></div>
     </div>}
-    {playing && <ScoreFeedback events={feedback.events}/>}
+    {playing && duel && <ScoreFeedback events={feedback.events}/>}
     <div className="preview-set game-entry-preview" hidden={!entry || finished || trouble}>
-      <div className="squat-preview" style={phase==='active' ? {width: 'min(calc(100vw - 38px), calc(min(50dvh, 540px) * ' + aspect + '))', aspectRatio: aspect} : undefined}>
+      <div ref={stage} className="squat-preview" style={live ? {'--aspect':aspect} as CSSProperties :
+        phase==='active' ? {width: 'min(calc(100vw - 38px), calc(min(62dvh, 720px) * ' + aspect + '))', aspectRatio: aspect} : undefined}>
         <video ref={video} muted playsInline />
         <canvas ref={overlay} aria-hidden="true" />
-        {!loaded && <p className="preview-placeholder">Camera preview</p>}
-        {loaded && preparing && !pushups && <div className="framing-guide" aria-hidden="true"/>}
+        {preparing && phase!=='countdown' && <PreviewGuide live={loaded} waiting={status.startsWith('Waiting')} tracking={poseSeen}
+          ready={ready} stance={pushups?'pushup':jacks?'front':'side'}/>}
         {phase === 'countdown' && <div className="countdown" role="status" aria-label={'Starting in ' + seconds}>{seconds}</div>}
+        {(phase==='active' || entry==='practice' && loaded) && <MoveGauge ref={gauge} exercise={exercise}/>}
+        {miss.word && <span key={miss.id} className="move-word" data-way={jacks?'up':'down'} role="status">{miss.word}</span>}
+        {live && <ScoreFeedback events={feedback.events}/>}
+        {live && phase==='active' && <>
+          {score>0 && <span key={score} className="rep-burst" data-five={score%5===0||undefined} aria-hidden="true">{score}</span>}
+          {!tracking && <p className="fit-lost" role="status">{coach(cue || 'back in view').text}</p>}
+          {showForm&&probe.current instanceof PushupProbe&&probe.current.formTip&&<p className="fit-tip">{probe.current.formTip}</p>}
+        </>}
       </div>
       {entry && preparing && <Preparation loaded={loaded} waiting={status.startsWith('Waiting')}
-        tracking={poseSeen} ready={ready} guide={pushups?'Place the camera low in front of you with both hands and shoulders visible.':jacks?'Face the camera. Keep both feet visible.':'Stand sideways with both feet visible.'}
+        tracking={poseSeen} ready={ready} guide={pushups?'Place the camera low in front of you.':jacks?'Face the camera with your whole body in view.':'Stand sideways with your whole body in view.'}
+        part={part}
         cue={phase==='countdown'?(pushups?'Hold the raised position.':'Stand tall.'):loaded ? cue : ''} mode={entry} busy={starting} duel={!!duel&&!pushups}
         back={backFromCamera} cancelCountdown={phase==='countdown'} sound={soundEnabled} toggleSound={()=>void toggleSound()}>
-        {phase==='countdown' && <p>Starting in {seconds}</p>}
         {audioError && <p role="status">Sound unavailable. Visual cues are still on.</p>}
-        {entry==='practice' && !pushups && <p role="status">{count} {count===1?'rep':'reps'}</p>}
+        {entry==='practice' && !pushups && !duel && loaded && <><p className="practice-count" role="status"><strong>{count}</strong> {count===1?'rep':'reps'}</p>
+          <button className="primary" onClick={()=>setEntry('play')}>Start a round</button></>}
         {advanced && <details className="diagnostics"><summary>Advanced camera tools</summary>
           <p>{status}</p><output>{metrics}</output>
           <label><input type="checkbox" checked={cpu} onChange={event=>setCpu(event.target.checked)}/> Force CPU on next start</label>
@@ -502,30 +589,27 @@ export default function Challenge({chrome, duel, jacks = false, pushups=false}: 
       </Preparation>}
     </div>
     {entry && trouble && <CameraRecovery error={status} retry={()=>start(entry)} back={backFromCamera}/>}
-    {phase==='active' && <div className="game-controls">
+    {phase==='active' && duel && <div className="game-controls">
       <p role="status" className={cue === 'Rep counted' ? 'rep-cue' : ''}>{cue === 'Rep counted' ? 'Ready for the next rep' : cue}</p>
       {showForm&&probe.current instanceof PushupProbe&&probe.current.formTip&&<p>{probe.current.formTip}</p>}
-      {pushups&&!duel&&<p>Local personal best: <strong>{best}</strong></p>}
-      <button aria-pressed={soundEnabled} onClick={()=>void toggleSound()}>Sound {soundEnabled?'on':'off'}</button><button onClick={stop}>Exit</button>
+      <button className="quiet" aria-pressed={soundEnabled} onClick={()=>void toggleSound()}>Sound {soundEnabled?'on':'off'}</button><button className="quiet" onClick={stop}>Exit</button>
     </div>}
     {finished && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
-    {finished && !duel && <section className="results-frame" aria-label="Results">
-      <div className="score-ticket"><span className="chip">{receipt?.state === 'confirmed' ? 'Confirmed' :
-          sending || receiptError ? 'Pending' : phase === 'finished' ? 'Unranked' : 'Cancelled'}</span>
-        {receipt?.state === 'confirmed' && <Trophy/>}
-        <h1>{phase === 'finished' ? 'Round complete' : 'Round stopped'}</h1>
-        <ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/>
-        <p className="result-count">{receipt?.state === 'confirmed' ? receipt.score : score}</p>
-        <p>{pushups?(entry==='practice'?'Push-up Battle · Practice':'Push-up Battle · 45 sec challenge'):jacks ? 'Jumping Jacks · 30 sec challenge' : 'Bodyweight squats · 45 sec challenge'}</p>
-        {phase==='finished' && entry!=='practice' && <CasualResult result={casual.result} game={pushups?'pushups':jacks?'jacks':'squats'}/>}
-        <p>Local personal best: <strong>{best}</strong></p>
-        {advanced && <ValidationControls capture={validation.current} label={categoryId} available={false}/>}
-        {sending && <p role="status">Confirming score…</p>}
-        {receiptError && <p role="status">Score confirmation is unavailable. Your local count is shown.</p>}
-        {receiptError && <button onClick={() => { if (pending.current) void submitResult(pending.current); }}>Retry confirmation</button>}
-        {receipt?.state === 'confirmed' && <a href="#rankings">View rankings</a>}
-        <div className="controls"><button className="primary" onClick={()=>start(entry==='ranked'?'ranked':'play')}>Play again</button><a className="button" href="#fitness">Change game</a><a className="button" href="#home">Return home</a></div>
-      </div>
-    </section>}
+    {finished && !duel && <ResultTicket
+      chip={receipt?.state === 'confirmed' ? 'Confirmed' : sending || receiptError ? 'Pending' : phase === 'finished' ? 'Unranked' : 'Cancelled'}
+      title={phase === 'finished' ? 'Round complete' : 'Round stopped'}
+      score={receipt?.state === 'confirmed' ? receipt.score : score} unit={(receipt?.state === 'confirmed' ? receipt.score : score)===1?'rep':'reps'}
+      record={<>{newBest && !receipt && <p className="fit-stamp">New best!</p>}{receipt?.state === 'confirmed' && <Trophy/>}<ScoreFeedback events={feedback.events.filter(event=>event.id==='casual-record'||event.id==='online-record')} result/></>}
+      facts={[['Round',pushups&&entry==='practice'?'Practice':duration/1000+' sec'],['Per rep',secondsPerRep(splits.current)],['Personal best',best]]}
+      actions={<><button className="primary" onClick={()=>start(entry==='ranked'?'ranked':'play')}>Play again</button>
+        <a className="button" href={receipt?.state === 'confirmed' ? '#rankings' : casualHref(pushups?'pushups':jacks?'jacks':'squats',casual.result?.rule)}>Leaderboard</a>
+        <a className="button quiet" href="#fitness">Change game</a></>}>
+      {entry!=='practice' && <RepChart splits={splits.current} rival={rival} duration={duration}/>}
+      {phase==='finished' && entry!=='practice' && <CasualResult result={casual.result} game={pushups?'pushups':jacks?'jacks':'squats'}/>}
+      {advanced && <ValidationControls capture={validation.current} label={categoryId} available={false}/>}
+      {sending && <p role="status">Confirming score…</p>}
+      {receiptError && <p role="status">Score confirmation is unavailable. Your local count is shown.</p>}
+      {receiptError && <button onClick={() => { if (pending.current) void submitResult(pending.current); }}>Retry confirmation</button>}
+    </ResultTicket>}
   </main></>;
 }
