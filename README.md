@@ -4,7 +4,9 @@
 
 [Play the public release](https://motionleague.motionleague.workers.dev/) · [Open the isolated validation preview](https://motionleague-duel-validation.motionleague.workers.dev/)
 
-![MotionLeague homepage with the Motion Arcade and Fitness Arena choices](docs/images/motionleague-homepage.png)
+![MotionLeague homepage above its six games: Obstacle Run, Beat Strike, PhysTris, Squat Challenge, Jumping Jacks and Push-up Battle](docs/images/motionleague-overview.jpg)
+
+*Captured in December 2026 from automated browser runs of the current games, whose code is on the `develop` branch. Beat Strike replaces Rapid Dodge there. The fitness players are synthetic test poses, and the scores are test data.*
 
 The preview includes experimental features and allowlisted private multiplayer. Screenshot input and automated testing do not establish real-world movement accuracy.
 
@@ -21,11 +23,11 @@ The preview includes experimental features and allowlisted private multiplayer. 
 
 Physical verification and feature availability are tracked in [Implementation status](IMPLEMENTATION_STATUS.md). The [public Hall of Fame](https://motionleague.motionleague.workers.dev/#rankings) has opt-in casual leaderboards for all six games, with separate categories, UTC periods and personal records. Browser-reported casual scores are labelled Beta. Verified competitive rankings remain disabled pending physical acceptance.
 
-![Obstacle Run in the validation preview with synthetic pose input](docs/media/obstacle-run.png)
+![Obstacle Run in a local build, driven by a scripted player: motion settings above, keyboard below](docs/media/obstacle-run-density/after-motion-keyboard.jpg)
 
 [Mobile countdown screenshot](docs/media/obstacle-run-mobile.png)
 
-![PhysTris scoring feedback from a browser fixture](docs/media/phystris.png)
+![PhysTris clearing four rows, from a browser test with a prepared board](docs/media/phystris.png)
 
 ## Architecture and privacy
 
