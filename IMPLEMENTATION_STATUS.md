@@ -1,5 +1,64 @@
 # Implementation status
 
+## Fitness Arena redesign
+
+- Status: PARTIAL. Squat Challenge, Jumping Jacks and Push-up Battle have a new shared play screen that passes its automated checks. Real camera play is **NOT RUN**. Released on 24 December 2026 at the owner's request and before physical acceptance. Production serves commit [bc11461](https://github.com/idklevi/MotionLeague/commit/bc11461a327924ac279131525a13fdd9be8ad9cc) as Worker version `37962ef9-0fd8-4142-a64c-6870e6216059`, deployed directly with Wrangler because GitHub has no Cloudflare token. To roll back: `npx wrangler@4.173.0 rollback a9777368-9c22-4b55-9899-e9bc92e7dbcd --name motionleague`.
+- The camera picture fills the window, a bar shows how far each movement still has to go, and a half rep is explained instead of ignored. Players race the rep times of their best round, and results show a rep chart. See [Fitness Arena play screens](docs/FITNESS_ARENA.md).
+- Detectors, thresholds, round lengths, scores and leaderboard categories are unchanged. No migration was needed or applied.
+- `npx vitest run` passed 189 tests in 23 files. TypeScript and `git diff --check` passed. An offline release built in a scratch copy. These runs included the uncommitted Obstacle Run changes in this worktree.
+- `scripts/fitness-smoke.mjs` passed all six scenarios in headless Chrome and headless Firefox: squats, jacks, pushups, practice, failures and leave. They use **synthetic** landmarks. The existing Chrome smoke, all five PhysTris scenarios and the Beat Strike routes and keyboard scenarios passed in Chrome.
+- Two earlier runs failed on timeouts while the Mac was going in and out of sleep. The same checks passed once it was awake, and Beat Strike routes passed on both the old and new code.
+- GitHub's test job passed on the released commit, including all six fitness scenarios. Three earlier attempts failed in the test scripts: one while deleting the temporary browser profile, and two because Chrome took more than 10 seconds to start. Cleanup now retries and the start limit is 30 seconds. The hosted check passed on the public site, where each fitness game opened and handled a refused camera. No round has been played there.
+- Screens were reviewed in Chrome at 1440×900, 1280×680, 768×1024, 390×844, 844×390, 320×568 and 667×375.
+- **NOT RUN**: real camera, sound by ear, real phones and tablets, Safari, screen readers, and private duels and Live Rival, which share the changed `src/fitness.tsx`.
+- Rollback: revert the Fitness Arena redesign commit. It does not touch the Obstacle Run work.
+
+## PhysTris redesign
+
+- Status: PARTIAL. The redesign is built and passes its automated checks. Real camera play, phones and Safari are **NOT RUN**. Released on 23 December 2026 at the owner's request and before physical acceptance. It was first served from commit [8f877a7](https://github.com/idklevi/MotionLeague/commit/8f877a767e65c5c4e0fa3d2599446ceb9e12f607) as Worker version `a9777368-9c22-4b55-9899-e9bc92e7dbcd`, deployed directly with Wrangler because GitHub has no Cloudflare token. To roll back: `npx wrangler@4.173.0 rollback 566d53fa-3ecc-48e8-aaf8-099c3a89bcb3 --name motionleague`.
+- The board fills the window, the landing spot is easy to see, and clears, combos, levels and a new best have their own feedback. The start, setup, pause and result screens are new, with layouts for desktop, tablet and phones both ways up. See [PhysTris](docs/PHYSTRIS.md#december-2026-redesign).
+- Held keys repeat faster, the board accepts touch gestures, and a camera run survives lost tracking, a hidden tab or an unplugged camera.
+- Rules, scores and leaderboard categories are unchanged. A test compares fixed games in all seven modes with results recorded from the previous engine. No migration was needed or applied.
+- `npx vitest run` passed 179 tests in 22 files. TypeScript and `npm run build` passed. An offline release built in a scratch copy, then played a keyboard round to its result with reduced motion on. These runs included the uncommitted Obstacle Run changes in this worktree.
+- `scripts/phystris-smoke.mjs` passed all five scenarios in headless Chrome and headless Firefox: keyboard, touch, camera, failures and leave. The camera scenarios use **synthetic** landmarks. The existing Chrome smoke passed.
+- Screens were reviewed at 1440×900, 768×1024, 390×844 and 844×390, and in Chrome at 1280×680, 1024×768, 320×568 and 667×375.
+- **NOT RUN**: real camera, sound by ear, real phones and tablets, Safari, screen readers and the private PhysTris match, whose screen also changed. GitHub's test job passed on the released commit, and a keyboard round played to its result on the public site with the score service blocked.
+- Rollback: revert the PhysTris redesign commit. It does not touch the Obstacle Run work.
+
+## Beat Strike
+
+- Status: PARTIAL. The game is built and passes its automated checks. Real camera play and listening are **NOT RUN**. Released on 23 December 2026 with the Obstacle Run upgrade, at the owner's request and before physical acceptance. It was first served from commit [2ff6999](https://github.com/idklevi/MotionLeague/commit/2ff6999a8341dc34974cc95082e754859e28a2a3) as Worker version `566d53fa-3ecc-48e8-aaf8-099c3a89bcb3`, deployed directly with Wrangler because GitHub has no Cloudflare token. To remove only the public My Music, run `npx wrangler@4.173.0 rollback 469cb735-fda6-4061-88b6-a976ed27a210 --name motionleague`. Version `141a03ab-1249-435b-a9c6-ef4bfb9d1f05` is the site before Beat Strike.
+- Beat Strike replaces Rapid Dodge in the arcade, with its own route (`#beat-strike`), scoring version (`beat-strike-v1`) and local score table. `#rapid-dodge` links open it. Rapid Dodge scores stay in the Hall of Fame and are not mixed in. Its solo code is no longer reachable from the arcade, and neither is the Rapid Dodge duel link on its card. The duel route itself is unchanged.
+- It has camera, short-reach, keyboard and touch play, a warm-up, three difficulties, ten stages, three original test tracks, and a My Music library with a chart editor. See [Beat Strike](docs/BEAT_STRIKE.md). Players can also add their own songs on the public site. These are held in memory only, never uploaded, and gone when the page closes. A release build was checked with a personal recording in headless Chrome and Firefox. It imported and played in both. In Chrome it also survived switching games, disappeared on reload, and left no stored data or outgoing requests.
+- `npm test` passed 173 tests in 21 files. TypeScript and the production build passed. Hosted and offline release builds passed in a scratch copy with a placeholder backend, and both played a keyboard round under the release content security policy.
+- All seven Beat Strike Chrome scenarios passed: camera, tracking loss, warm-up, keyboard, repeated rounds, My Music and routes. The camera ones use **synthetic** wrists. The existing Chrome smoke passed after its Rapid Dodge cases moved to Obstacle Run and Beat Strike. A run without WebGL stayed playable.
+- Release files contain no song storage code, audio, cover or chart. No scenario sent a request to another origin or made anything but a GET request.
+- One personal recording was imported and played for 34 seconds by a scripted keyboard player in a local build. Its tags, cover, tempo and three charts loaded, and the notes sat within 5 ms (median) of detected onsets. The recording is not in the repository.
+- **NOT RUN**: real camera, audio by ear, a full personal song, Safari, Firefox, phones, tablets, screen readers, `scripts/duel-browser-smoke.mjs` and the Supabase scripts.
+- Rollback: delete `src/beat/`, `scripts/beat-*.mjs` and `docs/BEAT_STRIKE.md`, then reverse the Beat Strike edits in `src/arena.tsx`, `src/arcade-art.tsx`, `src/rankings.tsx`, `src/camera.ts`, `src/video-frames.ts`, `src/squat.ts`, `scripts/build-release.mjs`, `scripts/ci-check.sh`, `scripts/squat-browser-smoke.mjs`, `.gitignore`, `README.md` and `docs/`. Keep the Obstacle Run edits, which are separate and also uncommitted.
+
+## Obstacle Run density and app-wide UI refinement
+
+- Status: PARTIAL. Implementation and automated checks are complete. Physical acceptance is **NOT TESTED**. Local branch `feature/obstacle-run-premium`, from `68a0400`. Committed locally only. Not pushed or deployed.
+- Obstacle Run rule version 2 adds 46 seeded patterns, four separate difficulty settings, denser scenery in every zone and a fairness solver. Version 1 scores stay separate. See [density, method and measurements](docs/OBSTACLE_RUN_DENSITY.md).
+- Every app screen was audited and refined, with camera setup, Settings, PhysTris, push-ups and the runner interface redesigned. Keys, revives, mystery boxes, Lucky Spin, daily rewards and the upgrade shop are retired. See [the audit](docs/UI_AUDIT.md).
+- `npm test` passed 140 tests in 18 files. TypeScript, `npm run build` and `git diff --check` passed. Hosted and offline release builds passed in a scratch copy with a placeholder backend. The four-activity Chrome smoke passed.
+- The solver found a route through all 2,400 final courses, 600 per mode. A scripted player followed the cues through 90 seconds of the shipped physics in all four modes without a crash.
+- Headless Chrome completed start, pause, crash, results, replay and exit. Blocked and stalled model downloads, the release content security policy and repeated runs also passed.
+- Migration `202612230001_runner_v2.sql` is **NOT APPLIED** and has not been run. Local Supabase was not available, so `scripts/test-casual.mjs` was updated but not run. Version 2 scores stay on the device until it is applied.
+- **NOT TESTED**: real camera play, movement comfort, phones, tablets, integrated GPUs, Safari, Firefox, screen readers and audio by ear.
+- Rollback: discard the branch's working changes. The base commit is the previous game.
+
+## Obstacle Run visual upgrade
+
+- Status: PARTIAL. Implementation and automated checks are complete. Physical acceptance is **NOT TESTED**. Local branch `feature/obstacle-run-premium`, from `68a0400`. Committed locally only. Not pushed or deployed.
+- Added a rigged runner for all 26 skins, 26 board colourways, four redesigned environments, new trains, hazards, pickups and effects, and a sweep bot in place of the police chaser. Rules, scoring, storage and motion detection are unchanged. See [details and measurements](docs/SPRINT.md#visual-upgrade) and [asset attributions](docs/ASSET_ATTRIBUTIONS.md).
+- `npm test` passed 118 tests, 10 of them new. `npm run build` passed. Hosted and offline release builds passed in a scratch copy with a placeholder backend. The existing four-activity Chrome smoke passed.
+- Headless Chrome with synthetic input completed start, pause, crash, revive, results, replay and exit at 1280×720 and 390×844. It also passed 18 repeated loads, blocked and stalled model downloads, the release content security policy, and five consecutive runs without geometry growth.
+- **NOT TESTED**: real camera play, phones, tablets, integrated GPUs, Safari, Firefox and audio by ear.
+- Rollback: discard the branch's working changes. The base commit is the previous game.
+
+
 ## Obstacle Run 3D IRLSurfer integration
 
 - Replaced the original Sprint activity detector with IRLSurfer's MIT-licensed browser pose, calibration, and movement engine. Kept Saurabh's Sprint's Three.js player and native MotionLeague UI. Added IRLSurfer's upper-body skeleton and compact recovery. Removed the same-color countdown tile and full-scene scrim.

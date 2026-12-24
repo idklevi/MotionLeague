@@ -24,7 +24,7 @@ export function Rankings() {
   const [history,setHistory] = useState<OnlineResult[]>([]);
   const [matches,setMatches] = useState<MatchStats[]>([]);
   const categories = rules.filter(rule=>rule.casual_game===game);
-  const rule = categories.find(category=>category.id===selected) ?? categories.find(category=>category.id==='casual-jacks-motion-v2' || category.id.endsWith('standard-motion-v1') || category.id.endsWith('classic-motion-v1')) ?? categories[0];
+  const rule = categories.find(category=>category.id===selected) ?? categories.find(category=>category.id==='casual-jacks-motion-v2' || category.id==='casual-runner-standard-motion-v2') ?? categories.find(category=>category.id.endsWith('standard-motion-v1') || category.id.endsWith('classic-motion-v1')) ?? categories[0];
 
   useEffect(()=>{
     if (!competition) return;
@@ -75,36 +75,29 @@ export function Rankings() {
   }
 
   return <section className="catalogue board" aria-labelledby="board-title">
-    <header className="board-header"><div><span className="chip">Casual leaderboard · Beta</span>
+    <header className="board-header"><div><span className="chip">Casual scores · Beta</span>
       <h1 id="board-title">Hall of Fame</h1>
-      <p>Casual scores are reported by the game in each player’s browser. Movement is not independently verified. Verified competitive rankings are closed.</p>
     </div><Trophy/></header>
     <div className="board-paper">
       <nav className="controls board-tabs" aria-label="Leaderboard games">
         {casualGames.map(([id,title])=><button key={id} aria-pressed={game===id}
           onClick={()=>{setGame(id);setSelected('');setOffset(0);}}>{title}</button>)}
       </nav>
-      {rule && <label>Game mode <select value={rule.id} onChange={event=>{setSelected(event.target.value);setOffset(0);}}>
+      <div className="board-filters">{rule && <label>Game mode <select value={rule.id} onChange={event=>{setSelected(event.target.value);setOffset(0);}}>
         {categories.map(category=><option key={category.id} value={category.id}>{category.label}</option>)}
       </select></label>}
       <div className="controls board-tabs" role="group" aria-label="Ranking period">
         {periods.map(([id,label])=><button key={id} aria-pressed={id===period}
           onClick={()=>{setPeriod(id);setOffset(0);}}>{label}</button>)}
-      </div>
-      <p>Daily and weekly periods use UTC.</p>
+      </div></div>
       {!competition ? <p>Online leaderboard unavailable. You can still play locally.</p> : <>
         {error ? <p role="status">Leaderboard could not load. <button onClick={()=>{setError(false);setRetry(retry+1);}}>Retry</button></p>
           : !board && <p role="status">Loading rankings…</p>}
         {board && <><p><strong>{board.total.toLocaleString()}</strong> ranked players
           {board.own && <> · Your rank <strong>#{board.own.position}</strong> · Your best <strong>{board.own.score.toLocaleString()}</strong></>}</p>
-          {board.total===0 && <p>No scores yet. Be the first to set one.</p>}
-          {offset===0 && board.rows.length>0 && <div className="podium casual-podium" aria-label="Top three scores">
-            {board.rows.slice(0,3).map(row=><div key={row.public_id} data-place={row.position}>
-              <span>#{row.position}</span><strong>{row.score.toLocaleString()}</strong><span>{row.display_name}</span>
-            </div>)}
-          </div>}
-          <ol className="board-rows" start={offset+1}>
-            {board.rows.map(row=><li key={row.public_id}><span>#{row.position}</span>
+          {board.total===0 && <div className="board-empty"><h2>No scores yet</h2><p>Play a round and be the first name here.</p></div>}
+          <ol className={'board-rows'+(offset===0?' board-podium':'')} start={offset+1}>
+            {board.rows.map((row,index)=><li key={row.public_id} data-place={offset===0 && index<3 ? index+1 : undefined}><span>#{row.position}</span>
               <span>{row.display_name}{row.public_id===profile?.public_id?' (you)':''}</span><strong>{row.score.toLocaleString()}</strong></li>)}
           </ol>
           {board.total>20 && <div className="controls">
@@ -113,7 +106,9 @@ export function Rankings() {
           </div>}
         </>}
       </>}
-      <a className="button primary" href={'#'+game}>Play {casualGames.find(([id])=>id===game)?.[1] ?? 'a game'}</a>
+      {game==='rapid-dodge' ? <><p>Rapid Dodge has been retired. Its scores stay here, separate from every other game.</p><a className="button primary" href="#beat-strike">Play Beat Strike</a></> :
+        <a className="button primary" href={'#'+game}>Play {casualGames.find(([id])=>id===game)?.[1] ?? 'a game'}</a>}
+      <p className="board-note">Each player’s browser reports its own score, so movement is not independently verified. Days and weeks use UTC.</p>
     </div>
     <details className="board-paper">
       <summary>Local practice bests</summary>

@@ -6,4 +6,4 @@ export function write(key,value,storage=globalThis.localStorage) {
   try { storage.setItem('phystris.'+key,JSON.stringify(value)); }
   catch { /* Storage may be unavailable in private contexts. */ }
 }
-export const defaults={sensitivity:1,mirrored:true,upper:true,repeat:125,sound:.75,music:.2,reduced:false};
+export const defaults={sensitivity:1,mirrored:true,upper:true,repeat:125,sound:.75,music:.2,reduced:false,input:'motion',mode:'classic'};

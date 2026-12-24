@@ -1,7 +1,7 @@
 /**
  * Saurabh's Sprint - Dynamic Missions & Word Hunt Engine
  * Features:
- * 1. Daily Word Hunt (Collect glowing 3D Alphabet Letters on tracks like Subway Surfers)
+ * 1. Word Hunt (collect the letters on the track)
  * 2. Multi-Tier Challenges (Coins, Multipliers, Jumps, Slides, Magnets, High Scores)
  * 3. Instant Coin Rewards & Claim Notifications
  */
@@ -9,7 +9,7 @@
 class MissionManager {
   constructor() {
     this.WORDS_POOL = [
-      'SPRINT', 'SAURABH', 'SUBWAY', 'SURFER', 'SPEED', 'LEGEND',
+      'SPRINT', 'MOTION', 'LEAGUE', 'DODGE', 'SPEED', 'LEGEND',
       'GOLDEN', 'CHAMPION', 'RUNNER', 'METRO', 'TURBO', 'DIAMOND',
       'COSMIC', 'NINJA', 'PHOENIX', 'STORM', 'SHADOW', 'RADAR', 'HERO', 'FLASH'
     ];
@@ -18,7 +18,7 @@ class MissionManager {
       {
         id: 'word_hunt_complete',
         title: 'Word Hunt Master',
-        desc: 'Complete 1 Daily Word Hunt puzzle',
+        desc: 'Spell one Word Hunt word',
         type: 'word_hunt',
         target: 1,
         reward: 500,
@@ -35,7 +35,7 @@ class MissionManager {
       },
       {
         id: 'run_score_5000',
-        title: 'Subway Champion',
+        title: 'High Scorer',
         desc: 'Score 5,000 points in a single run',
         type: 'run_score',
         target: 5000,

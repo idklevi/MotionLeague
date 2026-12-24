@@ -1,5 +1,5 @@
 export type Joint = { x: number; y: number; visibility: number };
-export type PoseFrame = { id: number; time: number; width: number; height: number; joints: Joint[] };
+export type PoseFrame = { id: number; time: number; width: number; height: number; joints: Joint[]; captured?: number };
 type Point = { x: number; y: number };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -48,6 +48,13 @@ export class SquatProbe {
       thresholds: {visibility:this.baseline ? .65 : .70,standingKnee:160,departureKnee:145,
         bottomKnee:105,excursion:50,hipDrop:.15,cycleAnkleTravel:.24,ageMs:150},
     };
+  }
+
+  /** Share of the standing calibration collected so far. Display only. */
+  get progress() {
+    if (this.baseline) return 1;
+    const first = this.samples[0];
+    return first ? Math.min(this.samples.length / 20, (this.time - first.t) / 2000, 1) : 0;
   }
 
   get ready() {

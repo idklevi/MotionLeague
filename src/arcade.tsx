@@ -1,4 +1,5 @@
-import {CasualResult,useCasualScore} from './casual';
+import {CasualResult,casualHref,useCasualScore} from './casual';
+import {ResultTicket} from './results';
 import {useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
 import {Camera} from './camera';
 import type {DuelGame} from './duel-client';
@@ -14,7 +15,7 @@ import {OBSTACLE_PROFILE, RAPID_PROFILE, TACTICAL_PROFILE, ArcadePractice, Arcad
 import {COUNTDOWN_MS} from './round';
 import {competition, fetchCategories, OnlineSolo, readPlayer, type Category, type OnlineResult} from './competition';
 import {ArcadeCover} from './arcade-art';
-import {CameraRecovery,EntryActions,Preparation,cameraAdvanced,cameraCpu,useAutoCountdown,type EntryMode} from './game-entry';
+import {CameraRecovery,EntryActions,IntroFacts,PreviewGuide,Preparation,cameraAdvanced,cameraCpu,useAutoCountdown,type EntryMode} from './game-entry';
 import {MovementDiagnostics} from './movement-diagnostics';
 import {AttackGesture} from './tactical';
 import {ScoreFeedback, ScoreValue, isNewRecord, useScoreFeedback} from './score-feedback';
@@ -67,6 +68,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
   const [message, setMessage] = useState('Enable the camera to begin.');
   const [tracking, setTracking] = useState(false);
   const [ready, setReady] = useState(false);
+  const [part, setPart] = useState(0);
   const [aspect, setAspect] = useState(4/3);
   const [steps, setSteps] = useState({left: false, right: false, duck: false});
   const [diag, setDiag] = useState('');
@@ -435,6 +437,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       report = frame.time;
       setTracking(detector.visible);
       setReady(!!detector.ready);
+      setPart(detector.progress);
       setMessage(detector.message);
       const duration = frame.time - samples[0].time;
       if (duration < 1000) return;
@@ -529,6 +532,7 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
     {!entry && !done && <section className="challenge-intro arcade-intro">
       <div><a href="#arcade">← Motion Arcade</a><h1>{title}</h1>
         <p>{rapid?'Step or duck on nine timed cues.':'Step between three lanes and duck beneath overhead barriers.'}</p>
+        <IntroFacts items={[activity.duration/1000+' seconds','Face the camera','Whole body in view']}/>
         {tactical && <p>Clear obstacles to build charge. Hold both hands up between cues to send an attack.</p>}
         <EntryActions activity={activity.id} duel={!!duel} ranked={!!category && profile} start={enable} options={
           <label className="arcade-quality">Graphics <select value={quality}
@@ -553,14 +557,14 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
       hidden={!entry || done || error || (inGame&&!showCamera)}>
       <div className="squat-preview" style={inGame ? {aspectRatio:aspect} : undefined}>
         <video ref={video} muted playsInline/><canvas ref={overlay} aria-hidden="true"/>
-        {!loaded && <p className="preview-placeholder">Camera preview</p>}
-        {loaded && preparing && <div className="framing-guide" aria-hidden="true"/>}
+        {preparing && phase!=='countdown' && <PreviewGuide live={loaded} waiting={status.startsWith('Waiting')} tracking={tracking} ready={ready} stance="front"/>}
         {phase==='countdown' && <div className="countdown" role="status" aria-label={'Starting in '+seconds}>{seconds}</div>}
       </div>
       {entry && preparing && <Preparation loaded={loaded} waiting={status.startsWith('Waiting')} tracking={tracking}
-        ready={ready} guide="Face the camera. Keep both feet visible." cue={phase==='countdown'?'Stand in center.':message}
+        ready={ready} part={part} guide="Face the camera with both feet visible." cue={phase==='countdown'?'Stand in center.':message}
         mode={entry} busy={starting} duel={!!duel} back={backFromCamera} cancelCountdown={phase==='countdown'} sound={sound} toggleSound={()=>void toggleSound()}>
-        {entry==='practice' && <p role="status">Left {steps.left?'✓':'waiting'} · Right {steps.right?'✓':'waiting'} · Duck {steps.duck?'✓':'waiting'}</p>}
+        {entry==='practice' && <ul className="move-checks" aria-label="Detected movements">{([['Step left',steps.left],['Step right',steps.right],['Duck',steps.duck]] as const).map(([name,seen])=>
+          <li key={name} data-done={seen || undefined}>{name}{seen?' ✓':''}</li>)}</ul>}
         {networkError && <p role="status">{networkError}</p>}
         {advanced && <details className="diagnostics"><summary>Advanced camera tools</summary>
           <p>{status}</p><output>{diag}</output>
@@ -585,20 +589,24 @@ export function Arcade({chrome, duel, rapid = false, tactical = false}: {chrome:
           (duel.snapshot.charge ?? 0)>=3 ? ' · At center between cues, hold both hands above your head' : ' · Clear ordinary obstacles to charge'}
       </p>}
       <div className="game-controls"><p role="status">{cue}</p>
-        <button aria-pressed={showCamera} onClick={()=>setShowCamera(value=>!value)}>{showCamera ? 'Hide preview' : 'Show preview'}</button>
-        <button aria-pressed={sound} onClick={()=>void toggleSound()}>Sound {sound?'on':'off'}</button><button onClick={stop}>Exit</button></div>
+        <button className="quiet" aria-pressed={showCamera} onClick={()=>setShowCamera(value=>!value)}>{showCamera ? 'Hide preview' : 'Show preview'}</button>
+        <button className="quiet" aria-pressed={sound} onClick={()=>void toggleSound()}>Sound {sound?'on':'off'}</button><button className="quiet" onClick={stop}>Exit</button></div>
     </>}
     {done && duel && <p className="notice-panel" role="status">Waiting for the confirmed private match result.</p>}
-    {done && !duel && <section className="results-frame" aria-label="Results"><div className="score-ticket">
-      <span className="chip">{result?.state === 'confirmed' ? 'Confirmed' : sending || pending.current && networkError ? 'Pending' : phase === 'stopped' ? 'Cancelled' : 'Unranked'}</span>
-      <h1>{phase === 'stopped' ? 'Run stopped' : 'Run complete'}</h1><ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/><p className="result-count">{result?.state === 'confirmed' ? result.score : score}</p>
-      <p>Points out of {maximum} · {title}</p>{advanced && <ValidationControls capture={validation.current} label={activity.id} available={false}/>}<p>Local personal best: <strong>{best}</strong></p>
+    {done && !duel && <ResultTicket
+      chip={result?.state === 'confirmed' ? 'Confirmed' : sending || pending.current && networkError ? 'Pending' : phase === 'stopped' ? 'Cancelled' : 'Unranked'}
+      title={phase === 'stopped' ? 'Run stopped' : 'Run complete'}
+      score={result?.state === 'confirmed' ? result.score : score} unit={'points out of '+maximum}
+      record={<ScoreFeedback events={feedback.events.filter(event=>event.kind==='record')} result/>}
+      facts={[['Game',title],[rapid?'Dodged':'Cleared',(result?.state === 'confirmed' ? result.score : score)/100+' / '+activity.course.length],['Personal best',best]]}
+      actions={<><button className="primary" onClick={()=>enable(entry==='ranked'?'ranked':'play')}>Play again</button>
+        <a className="button" href={result?.state==='confirmed' ? '#rankings' : casualHref(rapid?'rapid-dodge':'obstacles',casual.result?.rule)}>Leaderboard</a>
+        <a className="button quiet" href="#arcade">Change game</a></>}>
       {phase==='result' && <CasualResult result={casual.result} game={rapid?'rapid-dodge':'obstacles'}/>}
+      {advanced && <ValidationControls capture={validation.current} label={activity.id} available={false}/>}
       {sending && <p role="status">Confirming score…</p>}
       {networkError && <p role="status">{networkError}</p>}
-      <div className="controls"><button className="primary" onClick={()=>enable(entry==='ranked'?'ranked':'play')}>Play again</button>
-        {pending.current && networkError && <button onClick={() => { if (pending.current) void send(pending.current); }}>Retry confirmation</button>}
-        <a className="button" href={'#arcade'}>Change game</a>{result?.state==='confirmed' && <a href="#rankings">View rankings</a>}<a className="button" href="#home">Return home</a></div>
-    </div></section>}
+      {pending.current && networkError && <button onClick={() => { if (pending.current) void send(pending.current); }}>Retry confirmation</button>}
+    </ResultTicket>}
   </main></>;
 }

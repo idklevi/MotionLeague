@@ -1,11 +1,11 @@
 /* MotionLeague adapter for the MIT-licensed Saurabh's Sprint browser game. */
-(() => {
+(async () => {
   const send=(type,detail)=>{if(window.parent!==window)window.parent.postMessage({source:'motionleague-sprint',type,detail},location.origin);};
   let mode='keyboard', quality='auto', ratio=1, lastSample=0, frames=0, stopped=false;
-  let watched, revivePending=false, recordBefore=0;
-  const audioEvents={playJump:'jump',playSpringJump:'jump',playSlide:'slide',playCoin:'coin',playKey:'coin',
-    playPowerUp:'power',playHoverboard:'power',playCrash:'collision',playRevive:'reward',playReward:'reward',
-    playChestOpen:'reward',playClaimReward:'reward',playWheelWin:'reward',playWhoosh:'move'};
+  let watched, recordBefore=0;
+  const audioEvents={playJump:'jump',playSpringJump:'jump',playSlide:'slide',playCoin:'coin',playKey:'reward',
+    playPowerUp:'power',playHoverboard:'power',playCrash:'collision',playReward:'reward',
+    playClaimReward:'reward',playWhoosh:'move'};
   // The parent owns the only audio context. Keep gameplay's original event sites.
   Audio.enabled=false;
   Audio.init=()=>{};
@@ -33,25 +33,26 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,value));
     renderer.shadowMap.enabled=shadows;
     dirLight.castShadow=shadows;
+    if(Art.fx)Art.fx.budget=shadows?1:.5;
+    if(window.game.world.scenery)window.game.world.scenery.lite=quality==='lite';
   }
+  addEventListener('pagehide',()=>{if(window.sprintHost)dispose();else stopped=true;},{once:true});
+  // Authored models load first. If they cannot, the procedural models still give a complete game.
+  await Art.start(value=>send('progress',value));
+  if(stopped)return;
+  if(!Art.ready)console.warn('Obstacle Run art unavailable, using built-in models:',Art.failed);
   try {
     launchGame();
     if(!window.game?.renderer)throw Error('Could not create a WebGL renderer');
-  }catch(error){send('error',error.message);return;}
+  }catch(error){console.error(error);send('error',error.message);return;}
   const game=window.game;
   const originalResult=game.ui.showGameOver;
-  game.ui.showGameOver=function(score,coins,distance,cost){
-    revivePending=false;
-    originalResult.call(this,score,coins,distance,cost);
-    send('result',{score:Math.floor(score),coins,distance:Math.floor(distance),cost:cost||2,
+  game.ui.showGameOver=function(score,coins,distance){
+    originalResult.call(this,score,coins,distance);
+    send('result',{score:Math.floor(score),coins,distance:Math.floor(distance),
       best:Storage.getHighScore(),record:Storage.getHighScore()>recordBefore});
   };
-  const originalOffer=game.ui.startReviveOffer;
-  game.ui.startReviveOffer=function(score,coins,distance,cost,onRevive,onSkip){
-    revivePending=true;
-    originalOffer.call(this,score,coins,distance,cost,onRevive,onSkip);
-    send('revive',{cost,hasKeys:Storage.getTotalKeys()>=cost});
-  };
+  game.onBonus=points=>send('bonus',points);
 
   let state=game.currentState, previousCoins=0, warning='';
   const looksLikeMotion=()=>mode==='motion'||mode==='low-impact';
@@ -66,36 +67,29 @@
     if(next!==warning){warning=next;send('warning',warning);}
   },110);
 
+  // Cues follow the course's safe route, and only once stepping across is already safe.
   function upcomingCue(){
-    const player=game.player.mesh.position;
-    let nearest, distance=45;
-    for(const obstacle of game.world.activeObstacles){
-      const bounds=obstacle.getBounds();
-      const gap=player.z-bounds.maxZ;
-      if(gap>0&&gap<distance&&player.x>=bounds.minX&&player.x<=bounds.maxX){nearest=obstacle;distance=gap;}
-    }
-    if(watched&&player.z<watched.getBounds().minZ-1){send('dodge');watched=undefined;}
-    if(!nearest)return '';
-    watched=nearest;
-    if(nearest.type==='train')return game.player.currentLane<=0?'STEP RIGHT':'STEP LEFT';
-    if(distance>game.currentSpeed*1.05)return nearest.type==='high_girder'?'Overhead barrier ahead':'Low barrier ahead';
-    return nearest.type==='high_girder'?'DUCK':mode==='low-impact'?'RAISE BOTH HANDS':'JUMP';
+    const at=-game.player.mesh.position.z;
+    if(watched&&at>watched.at+1){send('dodge');watched=undefined;}
+    const {text,step}=game.world.course.cue(at,game.player.currentLane+1,game.currentSpeed);
+    if(step?.action)watched=step;
+    return text;
   }
 
-  const upgrades=['magnet','multiplier','hoverboard','jetpack','sneakers'];
-  function items(set,unlocked,current){
-    return Object.entries(set).map(([id,{name,cost}])=>({id,name,cost:cost||0,owned:unlocked.includes(id),selected:id===current}));
+  // Aliases such as 'default' point at the same object, so list each design once.
+  function items(set,unlocked,current,colors){
+    const seen=new Set();
+    return Object.entries(set).filter(([,item])=>!seen.has(item)&&seen.add(item)).map(([id,item])=>({id,name:item.name,cost:item.cost||0,
+      owned:unlocked.includes(id)||!item.cost,selected:id===current,colors:colors.map(name=>item[name]).filter(Number.isInteger)}));
   }
   function profile(){
     const stats=Storage.getStats();
     const claimed=Storage.getAchievementsData().claimed;
     return {
-      coins:Storage.getTotalCoins(),keys:Storage.getTotalKeys(),best:Storage.getHighScore(),boxes:Storage.getMysteryBoxes(),
-      skins:items(game.player.skins,Storage.getUnlockedSkins(),Storage.getSelectedSkin()),
-      boards:items(game.player.boards,Storage.getUnlockedBoards(),Storage.getSelectedBoard()),
-      upgrades:upgrades.map(id=>({id,level:Storage.getUpgradeLevel(id),cost:Storage.getUpgradeCost(id,Storage.getUpgradeLevel(id))})),
-      daily:Storage.getDailyRewardsData(),freeSpin:Storage.getSpinWheelData().canFreeSpin,
-      themes:game.world.THEMES.map(theme=>theme.name),theme:game.world.selectedTheme||0,
+      coins:Storage.getTotalCoins(),best:Storage.getHighScore(),
+      skins:items(game.player.skins,Storage.getUnlockedSkins(),Storage.getSelectedSkin(),['hoodie','accent','pants','shoes']),
+      boards:items(game.player.boards,Storage.getUnlockedBoards(),Storage.getSelectedBoard(),['deck','neon','thruster']),
+      themes:game.world.THEMES.map(theme=>({name:theme.name,colors:[theme.skyColor,theme.ballastColor,theme.railColor]})),theme:game.world.selectedTheme||0,
       missions:Missions.missions.map(mission=>({...mission,...Missions.getProgress(mission)})),
       achievements:game.ui.getAchievementsList().map(achievement=>({...achievement,current:stats[achievement.stat]||0,
         isClaimed:claimed.includes(achievement.id)}))
@@ -125,41 +119,6 @@
         if(game.currentState===game.STATE.MENU)game.world.clear();
         return 'Environment selected';
       }
-      case 'upgrade':{
-        if(id==='keys'){
-          if(Storage.getTotalCoins()<150)return 'Earn 150 coins for a bundle of three keys.';
-          game.ui.handleBuyKeys();
-          return 'Bought three revive keys';
-        }
-        if(!upgrades.includes(id))return 'Unavailable';
-        const level=Storage.getUpgradeLevel(id);
-        if(level>=5||!Storage.spendCoins(Storage.getUpgradeCost(id,level)))return 'Upgrade unavailable';
-        Storage.setUpgradeLevel(id,level+1);
-        send('sound','reward');
-        return 'Upgrade purchased';
-      }
-      case 'daily':{
-        const daily=Storage.getDailyRewardsData();
-        if(!daily.canClaim)return 'Already claimed today';
-        send('sound','reward');
-        return Storage.claimDailyReward(daily.streak).label;
-      }
-      case 'spin':{
-        if(Storage.getSpinWheelData().canFreeSpin)Storage.useFreeSpin();
-        else if(!Storage.spendCoins(200))return 'Earn 200 coins for another spin.';
-        if(!game.ui.spinSectors)game.ui.initSpinWheel();
-        const sectors=game.ui.spinSectors;
-        const reward=sectors[Math.floor(Math.random()*sectors.length)];
-        game.ui.onSpinWheelLanded(reward);
-        send('sound','reward');
-        return reward.label;
-      }
-      case 'mystery':{
-        const reward=Storage.openMysteryBox();
-        if(!reward)return 'No mystery boxes available';
-        send('sound','reward');
-        return reward.title;
-      }
       case 'mission':return Missions.claim(id)?'Mission reward claimed':'Mission reward unavailable';
       case 'achievement':{
         const item=game.ui.getAchievementsList().find(entry=>entry.id===id);
@@ -175,7 +134,7 @@
   function dispose(){
     if(stopped)return;
     stopped=true;clearInterval(reporting);
-    clearInterval(game.ui.reviveInterval);cancelAnimationFrame(game.frameId);
+    clearTimeout(game.crashTimer);cancelAnimationFrame(game.frameId);
     game.scene.traverse(object=>{
       object.geometry?.dispose();
       const materials=Array.isArray(object.material)?object.material:[object.material];
@@ -184,10 +143,10 @@
         material.dispose();
       }
     });
+    Art.dispose();
     game.renderer.dispose();
     game.renderer.forceContextLoss();
   }
-  addEventListener('pagehide',dispose,{once:true});
   game.renderer.domElement.addEventListener('webglcontextlost',event=>{
     event.preventDefault();if(!stopped)send('error','WebGL context was lost.');
   });
@@ -195,22 +154,22 @@
     configure(input,graphics){
       mode=input;game.input.mode=mode;quality=graphics;
       game.world.bodyControls=looksLikeMotion();
-      game.baseSpeed=looksLikeMotion()?11:13;
-      game.maxSpeed=looksLikeMotion()?20:38;
-      Storage.KEYS.HIGH_SCORE='ss_highscore_'+mode;
+      game.world.mode=mode;
+      const {speed,ramp}=Course.MODES[mode];
+      [game.baseSpeed,game.maxSpeed]=speed;
+      game.speedAcceleration=ramp;
+      // Older bests stay in localStorage under their original key. A new course is a new record table.
+      Storage.KEYS.HIGH_SCORE='ss_highscore_v'+Course.RULES+'_'+mode;
       setResolution(quality==='lite'?.7:quality==='high'?1.5:1.2,quality!=='lite');
     },
     profile,progress,
-    start(revive=false){
+    start(seed){
+      game.world.seed=seed; // Undefined in play: every run is a new course.
       watched=undefined;
-      if(revive){game.ui.handleRevive();stateChanged();return;}
-      if(revivePending)game.ui.endReviveCountdown(false);
       recordBefore=Storage.getHighScore();previousCoins=0;
       game.startGame();stateChanged();
     },
-    holdRevive(){if(revivePending){clearInterval(game.ui.reviveInterval);game.ui.reviveInterval=null;}},
-    skipRevive(){if(revivePending)game.ui.endReviveCountdown(false);},
-    menu(){clearInterval(game.ui.reviveInterval);revivePending=false;game.quitToMenu();stateChanged();},
+    menu(){game.quitToMenu();stateChanged();},
     move(action){
       if(!looksLikeMotion()||game.currentState!==game.STATE.PLAYING)return false;
       const {player}=game;

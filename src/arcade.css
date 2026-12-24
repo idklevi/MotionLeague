@@ -2,7 +2,6 @@
 .branch-hero.arcade-hero { background: var(--purple); color: var(--white); }
 .branch-hero.arcade-hero h1 { color: var(--yellow); text-shadow: 3px 3px var(--ink); }
 .arcade-cover { background: var(--purple); }
-.catalogue-cards { display: flex; flex-wrap: wrap; gap: 16px; }
 .arcade-intro .arcade-cover { background: var(--purple); }
 .arcade-game .game-hud > div:first-child strong { color: var(--yellow); }
 .arcade-stage { position: relative; width: min(100%, 960px); min-height: 160px; height: min(52dvh, 515px); border: 3px solid var(--cyan); border-radius: 18px; overflow: hidden; background: #30205b; }
@@ -47,3 +46,11 @@
   .arcade-game .game-controls { flex-wrap: wrap; }
   .arcade-game .game-controls p { flex-basis: 100%; }
 }
+
+/* Course fills the screen; score pops and the preview sit on its edges. */
+.game-screen.arcade-game .arcade-stage { width: min(100%, 1280px); height: auto; }
+.game-screen.arcade-game .game-hud, .game-screen.arcade-game .game-controls { width: min(100%, 1280px); }
+.game-screen.arcade-game .score-feedback { position: absolute; top: 24%; z-index: 3; }
+.game-screen.arcade-game .arcade-live { top: auto; bottom: 96px; right: max(28px, calc((100% - 1260px) / 2)); width: clamp(84px, 13vw, 168px); }
+@media (max-width: 640px) { .game-screen.arcade-game .arcade-live { bottom: 140px; } }
+@media (max-height: 520px) { .game-screen.arcade-game .arcade-live { bottom: 76px; } }

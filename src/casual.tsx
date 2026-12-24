@@ -63,8 +63,10 @@ export function useCasualScore(record: () => void) {
       if (round.current !== active) return;
       setResult({rule:active.rule,status:'Saving casual score…'});
       try {
-        const id = await active.session;
+        // A round that never registered cannot be submitted later, so do not offer a retry for it.
+        const id = await active.session.catch(() => undefined);
         if (round.current !== active) return;
+        if (id === undefined) { setResult({rule:active.rule,status:'Score saved on this browser. The online leaderboard was not available for this round.'}); return; }
         if (!id) { setResult({rule:active.rule,status:'Score saved on this browser.'}); return; }
         const {data,error} = await competition!.rpc('finish_casual',{
           p_session:id,p_score:score,p_elapsed:elapsed,p_distance:details?.distance ?? null,p_coins:details?.coins ?? null,
@@ -84,18 +86,22 @@ export function useCasualScore(record: () => void) {
   return {start,finish,result};
 }
 
+export function casualHref(game:string,rule?:string) {
+  return '#rankings?game='+game+(rule ? '&category='+encodeURIComponent(rule) : '');
+}
+
 export function CasualResult({result,game}: {result:ReturnType<typeof useCasualScore>['result'];game:string}) {
   const [shared,setShared] = useState('');
-  const href = '#rankings?game='+game+(result?.rule ? '&category='+encodeURIComponent(result.rule) : '');
-  return <div>
-    {result && <p role="status">{result.status}</p>}
-    {result?.receipt && <p>Global casual rank <strong>#{result.receipt.own.position}</strong> ·
+  const href = casualHref(game,result?.rule);
+  if (!result) return null;
+  return <div className="casual-result">
+    <p role="status">{result.status}</p>
+    {result.receipt && <p>Global casual rank <strong>#{result.receipt.own.position}</strong> ·
       Casual personal best <strong>{result.receipt.own.score.toLocaleString()}</strong>
       {result.receipt.record && <strong> · New casual record!</strong>}</p>}
-    <div className="controls">
-      <a className="button" href={href}>View Leaderboard</a>
-      {result?.retry && <button onClick={result.retry}>Retry submission</button>}
-      {result?.share && <button onClick={async ()=>{
+    {(result.retry || result.share) && <div className="controls">
+      {result.retry && <button onClick={result.retry}>Retry submission</button>}
+      {result.share && <button className="quiet" onClick={async ()=>{
         try {
           const text = result.share+' '+new URL(href,location.href).href;
           if (navigator.share) await navigator.share({text});
@@ -103,7 +109,7 @@ export function CasualResult({result,game}: {result:ReturnType<typeof useCasualS
           setShared('Score shared.');
         } catch { setShared('Score sharing unavailable or cancelled.'); }
       }}>Share score</button>}
-    </div>
+    </div>}
     {shared && <p role="status">{shared}</p>}
   </div>;
 }

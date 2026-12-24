@@ -112,21 +112,26 @@ export class ArenaAudio {
     sounds[kind].forEach((frequency,index)=>this.play(frequency,delay+index*.067));
   }
 
-  play(frequency: number, delay = 0) {
+  /** `to` slides the pitch, for thuds and rises. */
+  play(frequency: number, delay = 0, {length=.17,level=.11,to}:{length?:number;level?:number;to?:number} = {}) {
     const context=this.context, output=this.effectsGain, prefs=getAudioPreferences();
     if (context?.state!=='running' || !output || !prefs.enabled || prefs.muted || document.hidden || this.sounds.size>=12) return;
     const start=context.currentTime+delay, oscillator=context.createOscillator(), gain=context.createGain();
     oscillator.type='triangle';
     oscillator.frequency.value=frequency;
+    if (to) {
+      oscillator.frequency.setValueAtTime(frequency,start);
+      oscillator.frequency.exponentialRampToValueAtTime(to,start+length);
+    }
     gain.gain.setValueAtTime(.001,start);
-    gain.gain.linearRampToValueAtTime(.11,start+.009);
-    gain.gain.exponentialRampToValueAtTime(.001,start+.17);
+    gain.gain.linearRampToValueAtTime(level,start+.009);
+    gain.gain.exponentialRampToValueAtTime(.001,start+length);
     oscillator.connect(gain);
     gain.connect(output);
     this.sounds.add(oscillator);
     oscillator.onended=()=>{this.sounds.delete(oscillator);oscillator.disconnect();gain.disconnect();};
     oscillator.start(start);
-    oscillator.stop(start+.18);
+    oscillator.stop(start+length+.01);
   }
 
   resetEvents() {this.seen.clear();}

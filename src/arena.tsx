@@ -1,10 +1,11 @@
 import {lazy, Suspense, useEffect, useRef, useState} from 'react';
 import {AdvancedCameraSettings} from './game-entry';
 import {AudioSettings} from './audio-settings';
-import {ArcadeCover,PhysTrisCover} from './arcade-art';
+import {ArcadeCover,BeatStrikeCover,PhysTrisCover} from './arcade-art';
 
 const Sprint=lazy(()=>import('./sprint'));
 const PhysTris=lazy(()=>import('./phystris'));
+const BeatStrike=lazy(()=>import('./beat'));
 const LIVE_RIVAL=import.meta.env.VITE_LIVE_RIVAL_VALIDATION === 'true';
 const PRIVATE_DUEL = import.meta.env.VITE_PRIVATE_DUEL_VALIDATION === 'true';
 const Duel = lazy(() => import('./duel').then(module => ({default: module.Duel})));
@@ -30,7 +31,7 @@ function Sticker({kind, className = ''}: {kind: ArtKind; className?: string}) {
 }
 
 export function PushupArt() {
-  return <svg className="squat-art" viewBox="0 0 320 240" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
+  return <svg className="squat-art" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
     <rect width="320" height="240" fill="#6900c8"/>
     <circle cx="214" cy="108" r="70" fill="#ffd900" stroke="#18151b" strokeWidth="4"/>
     <path d="M22 192h276" stroke="#18151b" strokeWidth="7"/>
@@ -43,7 +44,7 @@ export function PushupArt() {
 }
 
 export function SquatArt() {
-  return <svg className="squat-art" viewBox="0 0 320 240" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
+  return <svg className="squat-art" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
     <rect width="320" height="240" fill="#a7d82e"/>
     <path d="M0 35h320M0 70h320M0 105h320M0 140h320M0 175h320M0 210h320M35 0v240M70 0v240M105 0v240M140 0v240M175 0v240M210 0v240M245 0v240M280 0v240" stroke="#18151b" opacity=".16"/>
     <circle cx="222" cy="121" r="79" fill="#ffd900" stroke="#18151b" strokeWidth="3"/>
@@ -69,7 +70,7 @@ export function SquatArt() {
 }
 
 export function JackArt() {
-  return <svg className="squat-art" viewBox="0 0 320 240" aria-hidden="true" stroke="#18151b" strokeWidth="6" strokeLinecap="round">
+  return <svg className="squat-art" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true" stroke="#18151b" strokeWidth="6" strokeLinecap="round">
     <rect width="320" height="240" fill="#ffd900" stroke="none"/>
     <circle cx="172" cy="121" r="82" fill="#f50092"/>
     <path d="M34 204h252" fill="none"/>
@@ -81,14 +82,16 @@ export function JackArt() {
   </svg>;
 }
 
-export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'jacks' | 'pushups' | 'rapid-dodge' | 'duel' | 'settings' | 'rival' | 'phystris';
+export type Page = 'home' | 'fitness' | 'squats' | 'arcade' | 'rankings' | 'obstacles' | 'jacks' | 'pushups' | 'beat-strike' | 'duel' | 'settings' | 'rival' | 'phystris';
 function currentPage(): Page {
   const hash = location.hash.slice(1).split('?')[0];
   if (PRIVATE_DUEL && hash === 'duel') return 'duel';
   if (PRIVATE_DUEL && LIVE_RIVAL && hash==='rival') return 'rival';
   if (hash === 'settings') return 'settings';
   if (hash === 'phystris') return 'phystris';
-  return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' || hash === 'jacks' || hash === 'pushups' || hash === 'rapid-dodge' ? hash : 'home';
+  // Rapid Dodge was retired. Old links and bookmarks open its replacement under the new address.
+  if (hash === 'rapid-dodge') {history.replaceState(null,'','#beat-strike');return 'beat-strike';}
+  return hash === 'fitness' || hash === 'squats' || hash === 'arcade' || hash === 'rankings' || hash === 'obstacles' || hash === 'jacks' || hash === 'pushups' || hash === 'beat-strike' ? hash : 'home';
 }
 
 export function Shell() {
@@ -110,8 +113,8 @@ export function Shell() {
   const header = <header className="site-header wrap">
     <a className="brand" href="#home" aria-label="MotionLeague home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="m6 28 7-16 5 10 8-10-2 15h10" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"/></svg>MotionLeague</a>
     <nav aria-label="Main navigation">
-      <a href="#rankings" aria-current={page==='rankings' ? 'page' : undefined}>Hall of Fame</a>
-      <a href="#settings" aria-current={page==='settings' ? 'page' : undefined}>Settings</a>
+      <a href="#rankings" aria-current={page==='rankings' ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"><path d="M7 4h10v6a5 5 0 0 1-10 0Zm0 2H3q0 5 4.5 5M17 6h4q0 5-4.5 5M12 15v4m-5 2h10"/></svg><span>Hall of Fame</span></a>
+      <a href="#settings" aria-current={page==='settings' ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M3 7h9m6 0h3M3 17h3m6 0h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><span>Settings</span></a>
     </nav>
   </header>;
   const footer = <footer className="wrap site-footer"><strong>MotionLeague</strong><span>Camera processing stays in your browser.</span></footer>;
@@ -119,9 +122,10 @@ export function Shell() {
   const loader = <main className="wrap"><p className="notice-panel" role="status">Loading arena…</p></main>;
   if (page==='obstacles' && import.meta.env.VITE_SPRINT_VALIDATION==='true') return <Suspense fallback={<>{header}{loader}</>}><Sprint chrome={header}/></Suspense>;
   if (page==='phystris') return <Suspense fallback={<>{header}{loader}</>}><PhysTris chrome={header}/></Suspense>;
+  if (page==='beat-strike') return <Suspense fallback={<>{header}{loader}</>}><BeatStrike chrome={header}/></Suspense>;
   if (PRIVATE_DUEL && (page==='duel' || page==='rival')) return <Suspense fallback={loader}><Duel key={page} chrome={header} rival={page==='rival'}/></Suspense>;
-  if (page === 'obstacles' || page === 'rapid-dodge' || page === 'squats' || page === 'jacks' || page === 'pushups') return <Suspense fallback={<>{header}{loader}</>}>
-    {page === 'obstacles' || page === 'rapid-dodge' ? <Arcade key={page} chrome={header} rapid={page === 'rapid-dodge'}/> :
+  if (page === 'obstacles' || page === 'squats' || page === 'jacks' || page === 'pushups') return <Suspense fallback={<>{header}{loader}</>}>
+    {page === 'obstacles' ? <Arcade key={page} chrome={header}/> :
       <Fitness key={page} chrome={header} jacks={page === 'jacks'} pushups={page === 'pushups'}/>}
   </Suspense>;
   return <>{header}<main className={page==='home' ? "wrap home-arena" : "wrap"} tabIndex={-1}>
@@ -152,14 +156,15 @@ export function Shell() {
       </section>
       <Catalogue title="Fitness challenges"/>
     </>}
-    {page === 'settings' && <section className="catalogue"><h1>Settings</h1>
-      <p>Camera access is requested when you enable it inside a game.</p>
-      <AudioSettings/><AdvancedCameraSettings/>
+    {page === 'settings' && <section className="catalogue settings"><h1>Settings</h1>
+      <div className="settings-grid"><AudioSettings/>
+        <div className="audio-settings"><h2>Camera</h2><p>A game asks for your camera when you press Play. Video is processed on this device and never uploaded.</p>
+          <AdvancedCameraSettings/></div></div>
     </section>}
     {page === 'rankings' && <Suspense fallback={<p className="notice-panel" role="status">Loading rankings…</p>}><Rankings/></Suspense>}
     {page === 'arcade' && <>
       <section className="branch-hero arcade-hero">
-        <div><span className="chip">Motion Arcade</span><h1>You are the controller.</h1><p>Move between lanes and duck beneath the blocks.</p></div><ArcadeCover/>
+        <div><span className="chip">Motion Arcade</span><h1>You are the controller.</h1><p>Run, strike and stack with your whole body.</p></div><ArcadeCover/>
       </section>
       <Catalogue title="Arcade challenges" arcade fitness={false}/>
     </>}
@@ -167,13 +172,12 @@ export function Shell() {
 }
 
 const fitnessGames = [
-  {route:'squats', title:'Squat Challenge', time:45, cue:'Lower into a squat, then return to standing.', rule:'fitness-squat-standard-45s-solo-v1', art:<SquatArt/>},
-  {route:'jacks', title:'Jumping Jacks', time:30, cue:'Jump lightly with arms up and feet apart, then return to standing.', rule:'jumping-jacks-v2', art:<JackArt/>},
-  {route:'pushups', title:'Push-up Battle', time:45, cue:'Face a low camera. Lower from a raised push-up and press back up.', rule:'pushups-v1', art:<PushupArt/>},
+  {route:'squats', title:'Squat Challenge', time:45, cue:'Lower into a squat, then stand tall.', rule:'fitness-squat-standard-45s-solo-v1', art:<SquatArt/>},
+  {route:'jacks', title:'Jumping Jacks', time:30, cue:'Arms up, feet apart, then back to standing.', rule:'jumping-jacks-v2', art:<JackArt/>},
+  {route:'pushups', title:'Push-up Battle', time:45, cue:'Face a low camera. Lower, then press back up.', rule:'pushups-v1', art:<PushupArt/>},
 ];
 const arcadeGames = [
-  {route:'obstacles', title:'Obstacle Run', time:45, cue:'Step between three lanes and duck under overhead barriers.', rule:'obstacle-run-v1', art:<ArcadeCover/>},
-  {route:'rapid-dodge', title:'Rapid Dodge', time:30, cue:'Read nine timed cues and dodge as each hazard approaches.', rule:'rapid-dodge-v1', art:<ArcadeCover rapid/>},
+  {route:'obstacles', title:'Obstacle Run', time:45, cue:'Dodge trains, jump barriers and chase coins.', rule:'obstacle-run-v1', endless:import.meta.env.VITE_SPRINT_VALIDATION==='true', art:<ArcadeCover/>},
 ];
 
 function Catalogue({title, arcade = false}: {title: string; arcade?: boolean; fitness?: boolean}) {
@@ -181,18 +185,23 @@ function Catalogue({title, arcade = false}: {title: string; arcade?: boolean; fi
     <h2>{title}</h2>
     <div className="catalogue-cards">{(arcade ? arcadeGames : fitnessGames).map(game=><article className="activity-card" key={game.route}>
       {game.art}
-      <div><h3>{game.title}</h3><p>{game.time} seconds · {game.cue}</p>
+      <div><h3>{game.title}</h3><p>{game.cue}</p><p className="card-meta"><span className="chip">{'endless' in game && game.endless ? 'Endless' : game.time+' sec'}</span></p>
         <div className="controls mode-links" aria-label={game.title+' modes'}>
-          <a className="button primary" href={'#'+game.route}>Solo</a>
+          <a className="button primary" href={'#'+game.route} aria-label={'Play '+game.title}>Play</a>
           {PRIVATE_DUEL && <a className="button" href={'#duel?activity='+game.rule}>Private Duel</a>}
           {PRIVATE_DUEL && LIVE_RIVAL && <a className="button" href={'#rival?activity='+game.rule}>Live Rival</a>}
           {PRIVATE_DUEL && game.route==='obstacles' && <a className="button" href="#duel?activity=obstacle-duel-v1">Tactical Duel</a>}
         </div>
       </div>
     </article>)}{arcade && <article className="activity-card">
+      <BeatStrikeCover/>
+      <div><h3>Beat Strike</h3><p>Hit every target on the beat with your hands.</p><p className="card-meta"><span className="chip">Full songs</span></p>
+        <div className="controls mode-links"><a className="button primary" href="#beat-strike" aria-label="Play Beat Strike">Play</a></div>
+      </div>
+    </article>}{arcade && <article className="activity-card">
       <PhysTrisCover/>
-      <div><h3>PhysTris</h3><p>Stack falling blocks with motion, keyboard or touch controls.</p>
-        <div className="controls mode-links"><a className="button primary" href="#phystris">Play PhysTris</a></div>
+      <div><h3>PhysTris</h3><p>Lean, reach and stack falling blocks.</p><p className="card-meta"><span className="chip">7 modes</span></p>
+        <div className="controls mode-links"><a className="button primary" href="#phystris" aria-label="Play PhysTris">Play</a></div>
       </div>
     </article>}</div>
   </section>;

@@ -1,8 +1,7 @@
 /**
  * Saurabh's Sprint - Main Engine & Game Loop
  * Features:
- * - Subway Surfers Spray Painting Intro Cutscene
- * - Police Whistle & Dog Bark on Start
+ * - Start-line intro and close chase
  * - 5-7s Close Chase, Stumble Near-Miss Chase, and Catch Sequence
  * - 26 Unique Gaming Heroes & Power-Up Upgrades
  */
@@ -62,7 +61,8 @@ class Game {
       this.renderer = new THREE.WebGLRenderer({
         antialias: true,
         powerPreference: 'high-performance',
-        precision: 'mediump'
+        // Art shaders bend the far track, which overflows medium precision on phones.
+        precision: window.Art?.ready ? 'highp' : 'mediump'
       });
     } catch (e) {
       console.warn('High-perf WebGLRenderer fallback:', e);
@@ -95,7 +95,36 @@ class Game {
     this.dirLight.shadow.camera.bottom = -6;
     this.scene.add(this.dirLight);
 
+    if (window.Art?.ready) this.initArt();
     window.addEventListener('resize', () => this.onWindowResize());
+  }
+
+  // Colour-managed rendering for the authored models. Without them the original look is unchanged.
+  initArt() {
+    this.reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    this.renderer.outputEncoding = THREE.sRGBEncoding;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    Art.init(this.renderer);
+    Art.fx = new Effects(this.scene, this.reducedMotion);
+    this.scene.remove(this.ambientLight);
+    this.hemiLight = new THREE.HemisphereLight(0xffffff, 0x8888aa, 0.7);
+    this.scene.add(this.hemiLight);
+    const { shadow } = this.dirLight;
+    shadow.mapSize.set(1024, 1024);
+    Object.assign(shadow.camera, { left: -11, right: 11, top: 18, bottom: -10, near: 1, far: 70 });
+    shadow.camera.updateProjectionMatrix();
+    shadow.bias = -0.0006;
+    shadow.normalBias = 0.03;
+    this.keyTarget = new THREE.Object3D();
+    this.scene.add(this.keyTarget);
+    this.dirLight.target = this.keyTarget;
+  }
+
+  placeKeyLight() {
+    const { x, z } = this.player.mesh.position;
+    const ahead = this.currentState === this.STATE.MENU ? 0 : 5;
+    this.keyTarget.position.set(this.currentState === this.STATE.MENU ? x : 0, 0, z - ahead);
+    this.dirLight.position.set(this.keyTarget.position.x + 9, 24, this.keyTarget.position.z + 13);
   }
 
   initSubsystems() {
@@ -108,6 +137,7 @@ class Game {
 
     const savedSkin = Storage.getSelectedSkin();
     this.player.applySkin(savedSkin);
+    if (this.world.scenery) this.updateEnvironmentalLighting(1);
   }
 
   initSpeedLines() {
@@ -185,6 +215,7 @@ class Game {
 
   updateSpeedLines(delta) {
     if (!this.speedLines) return;
+    if (Art.fx) return; // Effects draws its own streaks.
 
     // Show stars only when speed is above 60% of the way to max speed
     const speedRatio = (this.currentSpeed - this.baseSpeed) / (this.maxSpeed - this.baseSpeed);
@@ -246,15 +277,13 @@ class Game {
     }
   }
 
-  // Authentic Subway Surfers Intro Sequence (Spray Painting -> Whistle -> Close Chase)
+  // Start-line sequence with a short close chase
   startGame() {
     if (this.currentState === this.STATE.PLAYING) return;
     this.currentState = this.STATE.PLAYING;
     this.score = 0;
     this.coins = 0;
     this.distance = 0;
-    this.runReviveCount = 0;
-    this.keysCollected = 0;
     this.currentSpeed = this.baseSpeed;
     this.savedSpeedBeforeCrash = this.baseSpeed;
     this.clock.getDelta(); // Flush any accumulated clock time
@@ -274,6 +303,12 @@ class Game {
     // Snap camera immediately behind player so no lerp lag or blue void
     this.camera.position.set(0, 3.2, 5.8);
     this.camera.lookAt(0, 1.4, -4);
+    this.shake = 0;
+    if (this.world.scenery) {
+      Art.fx.clear();
+      this.updateEnvironmentalLighting(1);
+      this.camera.position.set(0, 2.1, 4.4); // Eases out to the run framing.
+    }
 
     // Sound FX & Start Intro Close Chase (5-7 seconds)
     Audio.playWhistle();
@@ -305,6 +340,7 @@ class Game {
   }
 
   quitToMenu() {
+    clearTimeout(this.crashTimer);
     this.currentState = this.STATE.MENU;
     this.player.reset();
     this.chaser.hide();
@@ -348,14 +384,9 @@ class Game {
     }
   }
 
-  onCollectKey(keyItem) {
-    this.keysCollected = (this.keysCollected || 0) + 1;
-    const total = Storage.addKeys(1);
+  onCollectBonus() {
     this.score += 250;
-    if (this.ui) {
-      this.ui.showToast(`🗝️ KEY COLLECTED! (${total} TOTAL)`);
-      this.ui.refreshMenuStats();
-    }
+    this.onBonus?.(250);
   }
 
   onPlayerCrash(obstacle) {
@@ -384,57 +415,29 @@ class Game {
 
     this.chaser.triggerCatchAnimation();
 
-    const neededKeys = (this.runReviveCount + 1) * 2;
-
-    let shakeCount = 0;
-    const shakeInterval = setInterval(() => {
-      this.camera.position.x += (Math.random() - 0.5) * 0.35;
-      this.camera.position.y += (Math.random() - 0.5) * 0.35;
-      shakeCount++;
-      if (shakeCount > 8) {
-        clearInterval(shakeInterval);
-        this.ui.startReviveOffer(
-          this.score,
-          this.coins,
-          this.distance,
-          neededKeys,
-          () => this.revivePlayer(),
-          () => this.ui.showGameOver(this.score, this.coins, this.distance, neededKeys)
-        );
-      }
-    }, 30);
+    this.shake = this.reducedMotion ? 0 : 1;
+    if (Art.fx) {
+      const { x, y, z } = this.player.mesh.position;
+      Art.fx.burst(x, y + 0.9, z - 0.3, 0xffd900, 16, 5);
+      Art.fx.ring(x, y + 0.9, z - 0.3, 0xffffff, { size: 1.8, flat: false });
+    }
+    // Let the knockdown finish before the result covers it.
+    this.crashTimer = setTimeout(() => {
+      if (this.currentState === this.STATE.GAMEOVER) this.ui.showGameOver(this.score, this.coins, this.distance);
+    }, 900);
   }
 
-  revivePlayer() {
-    this.currentState = this.STATE.PLAYING;
-    this.runReviveCount = (this.runReviveCount || 0) + 1;
-    this.currentSpeed = this.savedSpeedBeforeCrash || Math.min(this.maxSpeed, this.baseSpeed + (this.distance / 100) * this.speedAcceleration);
-
-    // Properly stand up the character — resets isDead, body rotations, physics
-    this.player.revive();
-
-    // Clear nearby obstacles around player so they don't instantly re-crash
-    const pZ = this.player.mesh.position.z;
-    for (let i = this.world.activeObstacles.length - 1; i >= 0; i--) {
-      const obs = this.world.activeObstacles[i];
-      if (obs.mesh.position.z < pZ + 10 && obs.mesh.position.z > pZ - 45) {
-        this.collectibles.createPickupParticles(obs.mesh.position.x, 1.0, obs.mesh.position.z, 0x00d2d3);
-        this.scene.remove(obs.mesh);
-        this.world.activeObstacles.splice(i, 1);
-      }
+  // Crash settle: the knockdown, chaser and camera finish moving while the run is stopped.
+  updateCrash(delta) {
+    this.player.animate(delta, 0);
+    this.chaser.update(delta, this.player, 0);
+    this.updateCamera(delta);
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - delta * 3.2);
+      const t = performance.now() * 0.05, force = this.shake * this.shake * 0.16;
+      this.camera.position.x += Math.sin(t * 1.7) * force;
+      this.camera.position.y += Math.sin(t * 2.3) * force;
     }
-
-    // Activate hoverboard for brief invincibility
-    this.player.activateHoverboard();
-
-    Audio.startBGM();
-    this.chaser.startChase();
-
-    this.ui.showScreen(null);
-    this.ui.showHUD(true);
-
-    // Flush clock delta LAST so no large delta causes speed spike on first frame
-    this.clock.getDelta();
   }
 
   // --- GAME LOOP ---
@@ -496,15 +499,17 @@ class Game {
           Storage.incrementStat('totalPowerUpsCollected', 1);
         },
         (letter) => this.onCollectLetter(letter),
-        (keyItem) => this.onCollectKey(keyItem)
+        () => this.onCollectBonus()
       );
 
       // 6. VFX & HUD
       this.updateSpeedLines(delta);
       this.ui.updateHUD(this.score, this.coins, this.multiplier, this.player);
 
-      this.dirLight.position.set(10, 25, this.player.mesh.position.z + 15);
-      this.dirLight.target = this.player.mesh;
+      if (!this.keyTarget) {
+        this.dirLight.position.set(10, 25, this.player.mesh.position.z + 15);
+        this.dirLight.target = this.player.mesh;
+      }
 
       this.updateCamera(delta);
 
@@ -547,7 +552,16 @@ class Game {
         this.dirLight.position.set(3, 8, 5);
       }
 
-      this.dirLight.target = this.player.mesh;
+      if (!this.keyTarget) this.dirLight.target = this.player.mesh;
+      if (this.world.scenery) this.updateEnvironmentalLighting(delta);
+    } else if (this.currentState === this.STATE.GAMEOVER) {
+      this.updateCrash(delta);
+    }
+
+    if (this.keyTarget) this.placeKeyLight();
+    if (Art.fx && this.currentState !== this.STATE.PAUSED) {
+      const ratio = (this.currentSpeed - this.baseSpeed) / (this.maxSpeed - this.baseSpeed);
+      Art.fx.update(delta, this.player.mesh.position, ratio, this.currentState === this.STATE.PLAYING && !this.world.bodyControls);
     }
 
     this.renderer.render(this.scene, this.camera);
@@ -555,6 +569,10 @@ class Game {
 
   updateEnvironmentalLighting(delta) {
     const theme = this.world.getCurrentTheme();
+    if (this.world.scenery) {
+      this.world.scenery.mood(theme.id, { hemi: this.hemiLight, key: this.dirLight }, Math.min(1, delta * 2));
+      return;
+    }
 
     if (!this._tempSkyColor) {
       this._tempSkyColor = new THREE.Color();
@@ -582,6 +600,10 @@ class Game {
 
   updateCamera(delta) {
     const pPos = this.player.mesh.position;
+    if (this.player.rig) {
+      this.updateArtCamera(delta, pPos);
+      return;
+    }
 
     let targetCamY = pPos.y + this.cameraOffset.y;
     let targetCamZ = pPos.z + this.cameraOffset.z;
@@ -606,6 +628,35 @@ class Game {
       pPos.y + this.cameraLookOffset.y,
       pPos.z + this.cameraLookOffset.z
     );
+    this.camera.lookAt(this._tempLookTarget);
+  }
+
+  // Frame-rate independent follow. Body play and reduced motion keep a fixed lens.
+  updateArtCamera(delta, pPos) {
+    const ease = rate => 1 - Math.exp(-rate * delta);
+    const portrait = THREE.MathUtils.clamp((1.1 - this.camera.aspect) / 0.6, 0, 1);
+    const steady = this.reducedMotion || this.world.bodyControls;
+    const flying = this.player.hasJetpack;
+    const roof = this.player.groundHeight || 0;
+    const speed = THREE.MathUtils.clamp((this.currentSpeed - this.baseSpeed) / 25, 0, 1);
+    // Above the 3.2 m train roofs, so the next few groups of obstacles stay in view behind the nearest one.
+    const height = 4.45 + portrait * 1.0 - (flying ? 1.9 : 0);
+    const back = 6.1 + portrait * 1.6 + (flying ? 0.4 : 0);
+
+    // Follow most of a jump, not all of it, so the hop still reads on screen.
+    const followY = flying ? pPos.y : roof + (pPos.y - roof) * 0.45;
+    this.camera.position.x += (pPos.x * (0.72 + portrait * 0.12) - this.camera.position.x) * ease(7);
+    this.camera.position.y += (followY + height - this.camera.position.y) * ease(6);
+    this.camera.position.z += (pPos.z + back - this.camera.position.z) * ease(this.currentState === this.STATE.GAMEOVER ? 3 : 16);
+
+    const fov = (flying ? 70 : 60) + (steady ? 0 : speed * 9);
+    if (Math.abs(fov - this.camera.fov) > 0.02) {
+      this.camera.fov += (fov - this.camera.fov) * ease(4);
+      this.camera.updateProjectionMatrix();
+    }
+    this._lookY = this._lookY === undefined ? followY : this._lookY + (followY - this._lookY) * ease(8);
+    if (!this._tempLookTarget) this._tempLookTarget = new THREE.Vector3();
+    this._tempLookTarget.set(this.camera.position.x * 0.9, this._lookY + 1.5 + portrait * 0.35, this.camera.position.z - 13 - portrait * 1.6);
     this.camera.lookAt(this._tempLookTarget);
   }
 
