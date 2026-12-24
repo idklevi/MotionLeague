@@ -15,7 +15,7 @@ const processExited = Promise.withResolvers();
 const browser = spawn(chrome, ['--headless', '--no-first-run', '--disable-dev-shm-usage', '--use-fake-device-for-media-stream', '--remote-debugging-port=0',
   ...localTls ? ['--ignore-certificate-errors'] : [],
   '--user-data-dir=' + profile, 'about:blank']);
-browser.once('close', processExited.resolve);
+browser.once('exit', processExited.resolve);
 let socket;
 try {
   const endpoint = await new Promise((resolve, reject) => {
@@ -90,7 +90,7 @@ try {
     assert.fail('Browser condition timed out: ' + expression + '; ' + await evaluate("JSON.stringify({status:document.querySelector('.setup-status')?.textContent, fixture:window.arcadeFixture})") + '; ' + [...new Set(errors)].slice(0, 3).join(', '));
   }
 
-  const press = label => evaluate(`[...document.querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(label)} && b.getBoundingClientRect().height>0).click()`);
+  const press = label => evaluate(`[...document.querySelectorAll('button')].find(b=>(b.getAttribute("aria-label")??b.textContent)===${JSON.stringify(label)} && b.getBoundingClientRect().height>0).click()`);
   const denied = "document.querySelector('dialog[open] h2')?.textContent==='Camera permission denied'";
   const noCamera = "document.querySelector('video')?.srcObject === null";
   const homeIntro = "document.querySelector('.challenge-intro h1')!==null";

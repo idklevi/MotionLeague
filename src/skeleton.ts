@@ -20,7 +20,8 @@ export class SkeletonPreview {
     this.time = -Infinity;
   }
 
-  draw(frame: PoseFrame) {
+  /** `reached` recolors the body once the movement has gone far enough. */
+  draw(frame: PoseFrame, reached=false) {
     const {canvas, context} = this;
     if (canvas.width !== frame.width || canvas.height !== frame.height) {
       canvas.width = frame.width;
@@ -44,7 +45,7 @@ export class SkeletonPreview {
     const connections=PoseLandmarker.POSE_CONNECTIONS.filter(({start,end})=>visible(start)&&visible(end));
     const unit=Math.max(1,Math.max(frame.width,frame.height)/640);
     this.drawing.drawConnectors(points, connections, {color: '#18151b', lineWidth: 9*unit});
-    this.drawing.drawConnectors(points, connections, {color: '#a7d82e', lineWidth: 5*unit});
+    this.drawing.drawConnectors(points, connections, {color: reached ? '#00d4e8' : '#a7d82e', lineWidth: 5*unit});
     this.drawing.drawLandmarks(points.filter((_,index)=>visible(index)&&(index<17||index>22&&index<29)),
       {color: '#18151b', fillColor: '#ffd900', lineWidth: 2*unit, radius: 5*unit});
   }

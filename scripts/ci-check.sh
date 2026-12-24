@@ -34,3 +34,6 @@ done
 for scenario in keyboard touch camera failures leave; do
   MOTIONLEAGUE_URL=http://127.0.0.1:5173 node scripts/phystris-smoke.mjs "$scenario"
 done
+for scenario in squats jacks pushups practice failures leave; do
+  MOTIONLEAGUE_URL=http://127.0.0.1:5173 node scripts/fitness-smoke.mjs "$scenario"
+done

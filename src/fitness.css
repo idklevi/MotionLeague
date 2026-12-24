@@ -1,0 +1,99 @@
+/* Fitness Arena play screens. The camera is as large as the window allows; everything else sits beside it. */
+.fit-live { position: fixed !important; inset: 0; z-index: 40; overflow: hidden !important; height: 100dvh; min-height: 0 !important; display: grid; justify-content: stretch; align-items: start; gap: 14px;
+  grid-template: "reps stage time" auto "pace stage tools" auto ". stage ." minmax(0, 1fr) / clamp(130px, 15vw, 210px) minmax(0, 1fr) clamp(130px, 15vw, 210px);
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: linear-gradient(#ffffff0a 2px, transparent 2px) 0 0 / 52px 52px, linear-gradient(90deg, #ffffff0a 2px, transparent 2px) 0 0 / 52px 52px, var(--fitness-stage); }
+.fit-card { display: block; width: auto; min-width: 0; padding: 10px 14px 12px; color: var(--ink); background: var(--paper); border: var(--line-card); border-radius: var(--r-m); box-shadow: var(--shadow-m); }
+.fit-card h2 { font-size: 1.05rem; letter-spacing: -.02em; }
+.fit-card strong { display: block; font: 950 clamp(3rem, 6.4vw, 6rem)/.95 "Space Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -.06em; }
+.fit-reps { grid-area: reps; background: var(--lime); }
+.game-hud.fit-reps strong { font-size: clamp(4.4rem, 9.4vw, 9rem); color: var(--ink) !important; transform-origin: 0 60%; }
+.fit-time { grid-area: time; }
+.fit-time > i { display: block; height: 14px; margin-top: 8px; border: var(--line); border-radius: 5px; background: var(--white); overflow: hidden; }
+.fit-time > i::before { content: ""; display: block; height: 100%; background: var(--purple); transform: scaleX(var(--left)); transform-origin: left; transition: transform 1s linear; will-change: transform; }
+.fit-time[data-late] { background: var(--pink); }
+.fit-time[data-late] > i::before { background: var(--yellow); }
+.fit-pace { grid-area: pace; }
+.fit-pace strong { font-size: clamp(1.7rem, 3vw, 2.7rem); line-height: 1.2; }
+.fit-pace[data-lead="1"] { background: var(--yellow); }
+.fit-pace > div { display: grid; gap: 5px; }
+.fit-pace span { height: 12px; min-width: 6px; background: #c9a6ef; border: 2px solid var(--ink); border-radius: 4px; transition: width 200ms; }
+.fit-pace span[data-you] { background: var(--lime); }
+.fit-tools { grid-area: tools; display: flex; justify-content: flex-end; gap: 12px; }
+.fit-tools button { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; }
+
+.game-screen.fit-live .preview-set { grid-area: stage; container-type: size; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; overflow: visible; background: none; }
+.game-screen.fit-live .squat-preview { width: min(100cqw, 100cqh * var(--aspect)); max-width: none; aspect-ratio: var(--aspect); align-self: center; overflow: hidden; border: 6px solid var(--paper); border-radius: var(--r-l); outline: 3px solid var(--ink); transition: border-color 160ms; background: #1c2618; }
+.fit-live .squat-preview[data-state=moving] { border-color: var(--yellow); }
+.fit-live .squat-preview[data-state=reached] { border-color: var(--lime); }
+.fit-live .squat-preview:has(.fit-lost) { border-color: var(--pink); }
+/* Numbers sit in a corner so players can still see themselves. */
+.fit-live .countdown { inset: 14px auto auto 14px; margin: 0; width: 1.3em; height: 1.3em; font-size: clamp(2.6rem, 17cqmin, 11rem); }
+
+.move-gauge { --travel: 0; position: absolute; z-index: 2; right: 14px; top: 12%; bottom: 12%; width: clamp(24px, 4cqw, 40px); min-width: 24px; border: var(--line-card); border-radius: 10px; background: #fff9edcc; overflow: hidden; }
+.move-gauge > i { position: absolute; inset: 0; background: var(--yellow); transform: scaleY(calc(var(--travel) * .86)); transform-origin: top; }
+.move-gauge > b { position: absolute; left: 0; right: 0; top: 86%; height: 5px; margin-top: -2px; background: var(--ink); }
+.move-gauge[data-way=up] > i { transform-origin: bottom; }
+.move-gauge[data-way=up] > b { top: 14%; }
+.move-gauge[data-reached] > i { background: var(--lime); }
+.move-word { position: absolute; z-index: 3; right: calc(26px + clamp(24px, 4cqw, 40px)); bottom: 12%; padding: 6px 14px; font: 950 clamp(1.25rem, 5cqw, 3.4rem)/1.05 var(--display); letter-spacing: -.03em; color: var(--ink); background: var(--warning); border: var(--line-card); border-radius: var(--r-m); box-shadow: var(--shadow-m); animation: word-in 200ms cubic-bezier(.2,1.5,.4,1) both; }
+.move-word[data-way=up] { bottom: auto; top: 12%; }
+@keyframes word-in { from { transform: translateX(16px) scale(.8); opacity: 0; } }
+.rep-burst { position: absolute; z-index: 2; left: 2%; top: 2%; min-width: 1.5em; height: 1.5em; display: grid; place-items: center; pointer-events: none; font: 950 clamp(2.4rem, 17cqmin, 10rem)/1 var(--display); color: var(--lime); -webkit-text-stroke: .05em var(--ink); paint-order: stroke fill; animation: burst 620ms ease-out both; }
+.rep-burst::before { content: ""; position: absolute; inset: 0; margin: auto; width: 1.5em; height: 1.5em; border: .07em solid var(--lime); border-radius: 50%; animation: ring 620ms ease-out both; }
+.rep-burst[data-five] { color: var(--yellow); animation-duration: 950ms; }
+.rep-burst[data-five]::before { border-color: var(--yellow); border-width: .14em; }
+@keyframes burst { 0% { transform: scale(.55); opacity: 0; } 20% { transform: scale(1.06); opacity: 1; } 55% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes ring { from { transform: scale(.4); } to { transform: scale(1.5); opacity: 0; } }
+.fit-lost { position: absolute; z-index: 3; inset: auto 0 10%; margin-inline: auto; width: fit-content; max-width: 86%; padding: 10px 20px; text-align: center; font: 950 clamp(1.25rem, 5cqw, 3rem)/1.05 var(--display); letter-spacing: -.03em; color: var(--ink); background: var(--pink); border: var(--line-card); border-radius: var(--r-m); box-shadow: var(--shadow-m); animation: word-in 200ms 300ms ease-out both; }
+.fit-tip { position: absolute; z-index: 2; left: 14px; bottom: 14px; max-width: 60%; padding: 6px 12px; font-weight: 800; color: var(--ink); background: var(--paper); border: var(--line); border-radius: var(--r-s); }
+.game-screen.fit-live .score-feedback { position: absolute; z-index: 4; top: 4%; left: 0; right: 0; width: auto; height: auto; }
+/* The big number already says a rep counted. */
+.fit-live .score-popup-rep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (orientation: portrait) {
+  .fit-live { gap: 12px; grid-template: "reps time tools" auto "pace pace pace" auto "stage stage stage" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .fit-card { padding: 8px 12px 10px; }
+  .fit-reps, .fit-time { align-self: stretch; }
+  .fit-card strong { font-size: clamp(2.7rem, 12vw, 6rem); }
+  .game-hud.fit-reps strong { font-size: clamp(3.2rem, 16vw, 8rem); }
+  .fit-tools { flex-direction: column; }
+  .fit-pace { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+  .fit-pace strong { order: 3; font-size: 1.5rem; line-height: 1; min-width: 2.6em; text-align: right; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .fit-live { gap: 8px 12px; padding-block: 8px; grid-template-columns: 118px minmax(0, 1fr) 118px; }
+  .fit-card { padding: 6px 10px 8px; }
+  .fit-card h2 { font-size: .9rem; }
+  .fit-card strong { font-size: 2.6rem; }
+  .game-hud.fit-reps strong { font-size: 4.6rem; }
+  .fit-pace strong { font-size: 1.4rem; }
+  .fit-tools { justify-content: center; }
+  .fit-tools button { width: 48px; height: 48px; }
+}
+
+/* Start, practice and result */
+.challenge-intro .move-figure { border: var(--line-card); border-radius: var(--r-m); }
+.intro-facts li[data-best] { background: var(--pink); }
+.practice-count { display: flex; align-items: baseline; gap: 12px; font-weight: 800; font-size: 1.2rem; }
+.practice-count strong { font: 950 clamp(3.4rem, 7vw, 5.6rem)/.9 "Space Mono", ui-monospace, monospace; letter-spacing: -.06em; color: var(--purple); }
+.game-preparing .move-gauge { right: 22px; }
+.game-preparing .preview-set:has(.move-gauge) .preview-stamp { right: 84px; }
+.fit-stamp { width: fit-content; margin: 8px auto 0 !important; padding: 5px 14px; font: 950 1.35rem/1.1 var(--display); background: var(--lime); border: var(--line-card); border-radius: var(--r-s); box-shadow: var(--shadow-s); rotate: -2deg; animation: stamp 300ms cubic-bezier(.2,1.5,.4,1) both; }
+.rep-chart { margin-block: 0 14px; }
+.rep-chart svg { display: block; width: 100%; }
+.rep-chart figcaption { display: flex; justify-content: center; gap: 18px; font-size: .85rem; font-weight: 750; }
+.rep-chart span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; background: #c9a6ef; border: 2px solid var(--ink); border-radius: 3px; vertical-align: -1px; }
+.rep-chart span[data-you]::before { background: var(--lime); }
+@media (max-width: 640px) {
+  .challenge-intro .squat-art.move-figure { aspect-ratio: 2 / 1; }
+}
+/* A phone on its side: keep Play on the first screen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  main:has(.challenge-intro .move-figure) { padding-top: 8px; }
+  .challenge-intro:has(.move-figure) { margin-top: 0; padding: 10px 18px; grid-template-columns: minmax(0, 1fr) 150px; gap: 16px; }
+  .challenge-intro:has(.move-figure) h1 { font-size: 1.9rem; margin-block: 2px; }
+  .challenge-intro:has(.move-figure) p { margin-block: 4px; }
+  .challenge-intro:has(.move-figure) .intro-facts { margin-block: 4px; gap: 6px; font-size: .85rem; }
+  .challenge-intro:has(.move-figure) .entry-actions { padding-top: 6px; gap: 8px; }
+}

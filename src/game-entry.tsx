@@ -156,6 +156,6 @@ export function Preparation({loaded,waiting,tracking,ready,guide,cue,part,mode,b
   </section>;
 }
 
-export function IntroFacts({items}:{items:string[]}) {
-  return <ul className="intro-facts" aria-label="Before you start">{items.map(item=><li key={item}>{item}</li>)}</ul>;
+export function IntroFacts({items,best=0}:{items:string[];best?:number}) {
+  return <ul className="intro-facts" aria-label="Before you start">{items.map(item=><li key={item}>{item}</li>)}{best>0 && <li data-best>Your best {best}</li>}</ul>;
 }

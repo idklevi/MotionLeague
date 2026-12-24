@@ -1,5 +1,17 @@
 # Implementation status
 
+## Fitness Arena redesign
+
+- Status: PARTIAL. Squat Challenge, Jumping Jacks and Push-up Battle have a new shared play screen that passes its automated checks. Real camera play is **NOT RUN**. This work is a local commit and has not been released.
+- The camera picture fills the window, a bar shows how far each movement still has to go, and a half rep is explained instead of ignored. Players race the rep times of their best round, and results show a rep chart. See [Fitness Arena play screens](docs/FITNESS_ARENA.md).
+- Detectors, thresholds, round lengths, scores and leaderboard categories are unchanged. No migration was needed or applied.
+- `npx vitest run` passed 189 tests in 23 files. TypeScript and `git diff --check` passed. An offline release built in a scratch copy. These runs included the uncommitted Obstacle Run changes in this worktree.
+- `scripts/fitness-smoke.mjs` passed all six scenarios in headless Chrome and headless Firefox: squats, jacks, pushups, practice, failures and leave. They use **synthetic** landmarks. The existing Chrome smoke, all five PhysTris scenarios and the Beat Strike routes and keyboard scenarios passed in Chrome.
+- Two earlier runs failed on timeouts while the Mac was going in and out of sleep. The same checks passed once it was awake, and Beat Strike routes passed on both the old and new code.
+- Screens were reviewed in Chrome at 1440×900, 1280×680, 768×1024, 390×844, 844×390, 320×568 and 667×375.
+- **NOT RUN**: real camera, sound by ear, real phones and tablets, Safari, screen readers, and private duels and Live Rival, which share the changed `src/fitness.tsx`.
+- Rollback: revert the Fitness Arena redesign commit. It does not touch the Obstacle Run work.
+
 ## PhysTris redesign
 
 - Status: PARTIAL. The redesign is built and passes its automated checks. Real camera play, phones and Safari are **NOT RUN**. Released on 23 December 2026 at the owner's request and before physical acceptance. Production serves commit [8f877a7](https://github.com/idklevi/MotionLeague/commit/8f877a767e65c5c4e0fa3d2599446ceb9e12f607) as Worker version `a9777368-9c22-4b55-9899-e9bc92e7dbcd`, deployed directly with Wrangler because GitHub has no Cloudflare token. To roll back: `npx wrangler@4.173.0 rollback 566d53fa-3ecc-48e8-aaf8-099c3a89bcb3 --name motionleague`.
